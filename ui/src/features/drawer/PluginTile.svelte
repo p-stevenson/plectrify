@@ -4,18 +4,16 @@
   import type { DrawerPluginSize, PluginInfo } from '../../lib/engine/types';
   import RowButton from '../../lib/components/RowButton.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
-  import { patchCoverBox } from './drawerPicture';
+  import { PICTURE_PADDING_PX, patchCoverBox } from './drawerPicture';
   import TileCorner from './TileCorner.svelte';
 
   /**
    * One plugin in the module drawer, drawn like a patch
    * tile (PatchTile) and so like a module card with its cover showing: the
-   * plugin's picture fills the tile, and its name and one line below it sit
+   * plugin's picture, whole and padded, with its name and one line below it
    * on the black scrim. Every tile at a size is one box (`patchCoverBox`, the
-   * patch tiles' box), so a row of plugins lines up as a row of patches does
-   * — a wide equaliser is cropped at its sides and a narrow pedal top and
-   * bottom, rather than either deciding how wide its tile is. A plugin with
-   * no picture yet keeps a quiet placeholder above its name.
+   * patch tiles' box), so a row of plugins lines up whatever shape their
+   * pictures are. A plugin with no picture yet keeps a quiet placeholder above its name.
    *
    * The line below the name is the plugin's tags, else its maker. A click
    * on the tile opens its tag menu. The ⋯ and the star sit in its top-right
@@ -151,6 +149,7 @@
     <span class="tile-cover" aria-hidden="true">
       {#if shownPicture}
         <img
+          style:padding="{PICTURE_PADDING_PX}px"
           src={shownPicture}
           alt=""
           loading="lazy"
@@ -191,7 +190,7 @@
             draggable="false"
             loading="lazy"
             decoding="async"
-            class="pointer-events-none h-5 w-[30px] flex-none rounded-[3px] object-cover ring-1 ring-ink/15"
+            class="pointer-events-none h-5 w-[30px] flex-none object-contain"
             onerror={() => (pictureFailed = true)}
           />
         {/if}
@@ -273,8 +272,9 @@
   .tile-cover img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    object-position: 50% 40%;
+    object-fit: contain;
+    /* Above centre, so a wide, short picture stays clear of the caption. */
+    object-position: 50% 25%;
   }
   .tile-placeholder {
     display: flex;

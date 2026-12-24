@@ -27,7 +27,7 @@
     type PictureSize,
     type PluginThumbnailState,
   } from '../../lib/engine/pluginThumbnails';
-  import { drawnPictureHeight, patchCoverBox, type PictureBox } from './drawerPicture';
+  import { patchCoverBox, pluginPictureBox, wholePictureHeight } from './drawerPicture';
   import { devicePixelRatio } from '../../lib/devicePixels.svelte';
   import {
     HIDE_PLUGIN_DRAG_TYPE,
@@ -851,7 +851,7 @@
   );
 
   /** A small tile's picture: h-5 by 30px. */
-  const CHIP_PICTURE: PictureBox = { height: 20, minWidth: 30 };
+  const CHIP_PICTURE = { width: 30, height: 20 };
 
   /** Device pixels per CSS pixel inside the drawer. */
   const pictureScale = $derived(devicePixelRatio() * (uiScale || 1));
@@ -859,8 +859,12 @@
   /** What a plugin's picture is drawn from in `box`: the shortest of the
       engine's copies tall enough for it at this scale. A picture whose size
       the engine did not send is taken for its own 600×400. */
-  function drawnPicture(plugin: PluginInfo, size: PictureSize | undefined, box: PictureBox) {
-    const height = drawnPictureHeight(size ?? { width: 600, height: 400 }, box, pictureScale);
+  function drawnPicture(
+    plugin: PluginInfo,
+    size: PictureSize | undefined,
+    box: { width: number; height: number },
+  ) {
+    const height = wholePictureHeight(size ?? { width: 600, height: 400 }, box, pictureScale);
     return drawerPictureFor(thumbnails, plugin, height) ?? '';
   }
 
@@ -874,18 +878,16 @@
     const plugin = { name: patch.pluginName, format: patch.pluginFormat };
     const picture = pluginPictureFor(thumbnails, plugin);
     if (!picture) return undefined;
-    // The picture covers the whole tile, caption band included.
-    const box: PictureBox = { height: cover.height, minWidth: cover.width };
-    const height = drawnPictureHeight(
+    const height = wholePictureHeight(
       picture.size ?? { width: 600, height: 400 },
-      box,
+      pluginPictureBox(cover),
       pictureScale,
     );
     return { src: pictureCopyFor(picture, height) };
   }
 
   /** The picture menu's preview box (`w-64` less its padding, at 3:2). */
-  const MENU_PREVIEW: PictureBox = { height: 163, minWidth: 244 };
+  const MENU_PREVIEW = { width: 244, height: 163 };
 
   function startPluginDrag(e: DragEvent, plugin: PluginInfo) {
     if (!e.dataTransfer) return;
@@ -1093,8 +1095,8 @@
       {#snippet pictureAnchor(cls: string)}
         {@render pluginPictureMenu(plugin, picture, size, cls)}
       {/snippet}
-      <!-- Drawn like a patch tile (PluginTile): the picture fills one box per
-           size, the name on its scrim; at small one line with the picture at
+      <!-- Drawn like a patch tile (PluginTile): one box per size, the picture
+           whole and padded, the name on its scrim; at small one line with the picture at
            chip size. The tooltip says what the tile is for (issue #66); small
            and medium add the picture large, since large and xlarge already
            show it at that size. -->
@@ -1102,11 +1104,7 @@
         {plugin}
         size={pluginSize}
         picture={picture
-          ? drawnPicture(
-              plugin,
-              size,
-              cover ? { height: cover.height, minWidth: cover.width } : CHIP_PICTURE,
-            )
+          ? drawnPicture(plugin, size, cover ? pluginPictureBox(cover) : CHIP_PICTURE)
           : undefined}
         tooltipImage={pluginSize === 'small' || pluginSize === 'medium' ? picture : undefined}
         tooltipImageSize={size}

@@ -12,7 +12,7 @@
   import type { Snippet } from 'svelte';
   import type { DrawerPluginSize, Patch, RackPictures } from '../../lib/engine/types';
   import { showsCardPicture } from '../module/cardPicture';
-  import { patchCoverBox } from './drawerPicture';
+  import { PICTURE_PADDING_PX, patchCoverBox } from './drawerPicture';
   import { applyLookChange, type LookChange } from '../../lib/engine/moduleAppearance';
   import Popover from '../../lib/components/Popover.svelte';
   import LookPicker from '../module/LookPicker.svelte';
@@ -26,9 +26,9 @@
 
   /**
    * One patch in the module drawer, drawn like a module card with its cover
-   * showing: the picture fills the tile edge to edge, and the title and one
-   * line below it sit on the same black scrim the rack lays over a card's
-   * cover. No header or footer bar; every tile at a size is the same size
+   * showing: a tone's photo fills the tile edge to edge, a plugin's picture is
+   * whole and padded, and the title and one line below it sit on the same
+   * black scrim the rack lays over a card's cover. No header or footer bar; every tile at a size is the same size
    * (`patchCoverBox`), so a row of them lines up whatever pictures they show.
    * Purely presentational — the full ModuleCard is interactive down to every
    * knob, and none of that belongs in a picker tile. The patch's colour is
@@ -330,6 +330,8 @@
       {:else if picture}
         <img
           src={picture.src}
+          class="whole-picture"
+          style:padding="{PICTURE_PADDING_PX}px"
           alt=""
           loading="lazy"
           decoding="async"
@@ -574,6 +576,11 @@
     height: 100%;
     object-fit: cover;
     object-position: 50% 40%;
+  }
+  /* Above centre, so a wide, short picture stays clear of the caption. */
+  .tile-cover .whole-picture {
+    object-fit: contain;
+    object-position: 50% 25%;
   }
   /* No picture: a quiet mark in the space above the caption. */
   .tile-placeholder {
