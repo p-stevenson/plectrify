@@ -12,7 +12,25 @@
  * arbitrary slot without disturbing the rest.
  */
 
+import type { SwitchLabels } from './types';
+
 export const ROWS = 2;
+
+/** About what a switch can show in its two lines. */
+export const MAX_SWITCH_LABEL_LENGTH = 24;
+
+/** Usable switch labels from user input or a stored file, or undefined when
+    neither side says anything. */
+export function asSwitchLabels(value: unknown): SwitchLabels | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const clean = (text: unknown) =>
+    typeof text === 'string'
+      ? text.trim().slice(0, MAX_SWITCH_LABEL_LENGTH).trim() || undefined
+      : undefined;
+  const { off, on } = value as Record<keyof SwitchLabels, unknown>;
+  const labels = { off: clean(off), on: clean(on) };
+  return labels.off || labels.on ? labels : undefined;
+}
 
 /** The mapping-defining fields of a knob — everything a patch captures, minus
     live values and ids. Both live knobs (`MappedParam`) and saved patch knobs
@@ -23,6 +41,7 @@ export interface SignableKnob {
   label: string;
   isMeter?: boolean;
   meterBipolar?: boolean;
+  switchLabels?: SwitchLabels;
   pos?: number;
 }
 
@@ -37,6 +56,7 @@ export function knobSignature(knobs: SignableKnob[]): string {
         label: k.label,
         isMeter: !!k.isMeter,
         meterBipolar: !!k.meterBipolar,
+        switchLabels: asSwitchLabels(k.switchLabels),
         pos: k.pos ?? null,
       }))
       .sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || a.paramIndex - b.paramIndex),

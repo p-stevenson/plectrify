@@ -31,6 +31,7 @@ import type {
   SceneState,
   StatusState,
   TemplateParamValue,
+  SwitchLabels,
 } from './types';
 import { looperSessionName, normalizeLooperSessions, pruneLooperSessions } from './looperSessions';
 import { DEFAULT_STATUS_STATE } from './types';
@@ -48,7 +49,7 @@ import {
   asStyleVariant,
   type CardPicture,
 } from './moduleAppearance';
-import { firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
+import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import { moveModuleInRack, resolveInsert, swapModulesInRack } from './rackMove';
 import {
@@ -533,6 +534,7 @@ function knobsFromPatch(patch: StoredPatch): MappedParam[] {
       isBoolean: isBooleanParam(k.label),
       isMeter: k.isMeter,
       meterBipolar: k.meterBipolar,
+      switchLabels: asSwitchLabels(k.switchLabels),
       pos: k.pos,
     })),
   );
@@ -2337,6 +2339,7 @@ export class MockEngine implements EngineBridge {
                 ...p,
                 paramIndex,
                 label: ref.name,
+                switchLabels: undefined,
                 value: isBooleanParam(ref.name) ? 0 : 0.5,
                 text: valueText(ref.name, isBooleanParam(ref.name) ? 0 : 0.5),
                 isBoolean: isBooleanParam(ref.name),
@@ -2393,6 +2396,19 @@ export class MockEngine implements EngineBridge {
             params: m.params.map((p) =>
               p.knobId === knobId ? { ...p, meterBipolar: bipolar } : p,
             ),
+          },
+    );
+    this.emit();
+  }
+
+  setKnobSwitchLabels(moduleId: string, knobId: string, labels: SwitchLabels): void {
+    const switchLabels = asSwitchLabels(labels);
+    this.rack = this.rack.map((m) =>
+      m.id !== moduleId
+        ? m
+        : {
+            ...m,
+            params: m.params.map((p) => (p.knobId === knobId ? { ...p, switchLabels } : p)),
           },
     );
     this.emit();

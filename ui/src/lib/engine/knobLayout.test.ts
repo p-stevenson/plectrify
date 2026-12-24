@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asSwitchLabels,
+  MAX_SWITCH_LABEL_LENGTH,
   cellOf,
   firstFreePos,
   knobSignature,
@@ -94,6 +96,9 @@ describe('knobSignature', () => {
     expect(knobSignature(base)).not.toBe(knobSignature([{ ...base[0], label: 'Drive' }]));
     expect(knobSignature(base)).not.toBe(knobSignature([{ ...base[0], isMeter: true }]));
     expect(knobSignature(base)).not.toBe(knobSignature([{ ...base[0], pos: 1 }]));
+    expect(knobSignature(base)).not.toBe(
+      knobSignature([{ ...base[0], switchLabels: { on: 'Rock' } }]),
+    );
   });
 
   it('treats explicit false flags like absent ones', () => {
@@ -102,5 +107,20 @@ describe('knobSignature', () => {
       { paramIndex: 1, label: 'Gain', pos: 0, isMeter: false, meterBipolar: false },
     ];
     expect(knobSignature(implicit)).toBe(knobSignature(explicit));
+  });
+});
+
+describe('asSwitchLabels', () => {
+  it('trims, and drops a blank side', () => {
+    expect(asSwitchLabels({ off: ' Jazz ', on: '  ' })).toEqual({ off: 'Jazz' });
+  });
+
+  it('is nothing when neither side says anything', () => {
+    for (const value of [undefined, null, 'x', {}, { off: '', on: ' ' }, { off: 3 }])
+      expect(asSwitchLabels(value)).toBeUndefined();
+  });
+
+  it('cuts text too long for a switch', () => {
+    expect(asSwitchLabels({ on: 'x'.repeat(99) })?.on).toHaveLength(MAX_SWITCH_LABEL_LENGTH);
   });
 });

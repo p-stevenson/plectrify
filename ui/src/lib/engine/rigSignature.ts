@@ -209,6 +209,7 @@ export function rigSignature(rack: RackModule[], routing: RoutingState, scenes: 
         value: p.isMeter ? undefined : quant(p.value),
         isMeter: p.isMeter,
         meterBipolar: p.meterBipolar,
+        switchLabels: p.switchLabels,
         pos: p.pos,
         midi: p.midi,
       })),

@@ -18,11 +18,12 @@
     CameraIcon,
     ImageIcon,
     CaretRightIcon,
+    TextAaIcon,
     CaretLeftIcon,
     DotsThreeVerticalIcon,
     WarningIcon,
   } from 'phosphor-svelte';
-  import type { RackModule, RackPictures } from '../../lib/engine/types';
+  import type { RackModule, RackPictures, SwitchLabels } from '../../lib/engine/types';
   import {
     describeThumbnailFailure,
     pictureCopyFor,
@@ -49,6 +50,7 @@
   import { formatTrimDb } from '../../lib/engine/autoLevel';
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
+  import SwitchLabelFields from '../knob/SwitchLabelFields.svelte';
   import Meter from '../knob/Meter.svelte';
   import Select from '../../lib/components/Select.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
@@ -97,6 +99,7 @@
     onRenameKnob: (knobId: string, label: string) => void;
     onSetKnobMeter: (knobId: string, isMeter: boolean) => void;
     onSetKnobMeterBipolar: (knobId: string, bipolar: boolean) => void;
+    onSetSwitchLabels: (knobId: string, labels: SwitchLabels) => void;
     onRenameModule: (name: string) => void;
     /** Apply a partial update to the card's look — colour, style variant,
         icon, texture. See `ModuleStyleUpdate` for the undefined/null rules. */
@@ -225,6 +228,7 @@
     onRenameKnob,
     onSetKnobMeter,
     onSetKnobMeterBipolar,
+    onSetSwitchLabels,
     onRenameModule,
     onSetStyle,
     knobMidiLearningId = null,
@@ -350,6 +354,8 @@
   // True while the patch menu is open. Both keep the docks revealed after the
   // pointer leaves the card, so an open menu never floats over hidden controls.
   let patchMenuOpen = $state(false);
+  /** The switch whose text is being edited. */
+  let labellingKnobId = $state<string | null>(null);
   // Knob drag state (see the drag handlers below): the knob being dragged,
   // which drives the lifted visual and reveals the drop targets, and the cell
   // currently under it. Declared here because `expanded` reads them.
@@ -1262,6 +1268,7 @@
                       label={p.label}
                       value={p.value}
                       text={p.text}
+                      labels={p.switchLabels}
                       onChange={(v) => onParam(p.paramIndex, v)}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />
@@ -1303,8 +1310,8 @@
                   {/if}
                   {#if editingKnobs && !draggingKnobId}
                     <!-- The two display options stack down the right edge, under the drag
-               handle: the meter toggle, and — only once it is a meter — the
-               centred-meter toggle directly below it. -->
+               handle: the meter toggle, and directly below it the centred-meter
+               toggle (a meter) or the text editor (a switch). -->
                     <button
                       class={[
                         'knob-hover-control knob-option-btn knob-option-mid absolute -right-7 z-50',
@@ -1334,6 +1341,36 @@
                       >
                         <ArrowsInLineVerticalIcon size={15} weight="bold" aria-hidden="true" />
                       </button>
+                    {:else if p.isBoolean}
+                      <Popover
+                        bind:open={
+                          () => labellingKnobId === p.knobId,
+                          (open) => (labellingKnobId = open ? p.knobId : null)
+                        }
+                        maxHeight={160}
+                        gap={6}
+                        ariaHasPopup="dialog"
+                      >
+                        {#snippet trigger(props)}
+                          <button
+                            {...props}
+                            class={[
+                              'knob-hover-control knob-option-btn knob-option-below absolute -right-7 z-50',
+                              { 'knob-option-active': !!p.switchLabels },
+                            ]}
+                            aria-label="Edit {p.label} switch text"
+                            {@attach tooltip('Edit switch text', { placement: 'right' })}
+                          >
+                            <TextAaIcon size={15} weight="bold" aria-hidden="true" />
+                          </button>
+                        {/snippet}
+                        <SwitchLabelFields
+                          label={p.label}
+                          labels={p.switchLabels}
+                          onChange={(labels) => onSetSwitchLabels(p.knobId, labels)}
+                          onDone={() => (labellingKnobId = null)}
+                        />
+                      </Popover>
                     {/if}
                     <button
                       class="knob-hover-control knob-remove-btn absolute -top-7 -left-7 z-50"
