@@ -1212,7 +1212,7 @@
              all, for the one frame in which a tile under the pointer starts or
              ends its hover fade, which while scrolling is most frames. -->
         <div
-          class="isolate min-h-0 flex-1 overflow-y-auto bg-chrome-solid px-3 pb-3"
+          class="isolate min-h-0 flex-1 overflow-y-auto bg-space px-3 pb-3"
           role="tabpanel"
           aria-label={TAB_LABELS[storedOpen]}
           {@attach keepScroll(storedOpen)}
@@ -1408,17 +1408,16 @@
 </div>
 
 <style>
-  /* Same chrome family as the toolbar and status bar: a hairline frame over
-     the chrome wash, rounded at the top like a sheet rising from the
-     status bar, so the drawer reads as app furniture rather than as part of
-     the rack canvas it borders.
+  /* The rack's own background colour, so tiles sit on it as cards do in the
+     rack. The hairline frame, the rounded top and the raised lid
+     (DrawerShelf) are what set the drawer apart from the canvas it borders.
 
      The class is also a contract with DrawerResize, which reads the chrome
      zoom off this element by name — zoom does not inherit, so the shelf's own
      computed value is always 1. */
   .drawer-root {
     border-color: var(--edge-hair);
-    background: var(--color-chrome-solid);
+    background: var(--color-space);
     /* Its own stacking context, so the tiles' z-indexed buttons stay inside it. */
     isolation: isolate;
     /* The drawer's whole type scale, four rungs, inherited by the tiles and
