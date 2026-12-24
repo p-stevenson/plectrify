@@ -27,7 +27,13 @@
     type PictureSize,
     type PluginThumbnailState,
   } from '../../lib/engine/pluginThumbnails';
-  import { patchCoverBox, pluginPictureBox, wholePictureHeight } from './drawerPicture';
+  import {
+    patchCoverBox,
+    pluginPictureBox,
+    stretchedTileBox,
+    TILE_GAP_PX,
+    wholePictureHeight,
+  } from './drawerPicture';
   import { devicePixelRatio } from '../../lib/devicePixels.svelte';
   import {
     HIDE_PLUGIN_DRAG_TYPE,
@@ -842,12 +848,24 @@
       line, an even grid: each tile fills a cell at least 12rem wide, so rows
       line up as a table's do, a long name is cut at the same width as its
       neighbours rather than stretching its tile, and the ⋯ and star always
-      have room at the end of the line (TileCorner). Above small, the tiles'
-      own boxes decide, wrapped. */
+      have room at the end of the line (TileCorner). Above small, the same
+      even grid with cells at least `smallestTile` wide: the tiles grow, keeping
+      their shape, until the row is full. */
   const tileList = $derived(
     pluginSize === 'small'
       ? 'grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-1.5'
-      : 'flex flex-wrap items-start gap-2',
+      : 'grid grid-cols-[repeat(auto-fill,minmax(min(var(--tile-min),100%),1fr))] items-start gap-[var(--tile-gap)]',
+  );
+
+  const smallestTile = $derived(patchCoverBox(pluginSize));
+
+  /** The scrolling panel's inner width, its `px-3` included. */
+  let panelWidth = $state(0);
+  const PANEL_PADDING_PX = 24;
+
+  /** The size tiles are drawn at now, which picks their pictures' copies. */
+  const drawnTile = $derived(
+    smallestTile && stretchedTileBox(smallestTile, panelWidth - PANEL_PADDING_PX),
   );
 
   /** A small tile's picture: h-5 by 30px. */
@@ -873,14 +891,13 @@
       drop creates uses, at the height the drawer's size switch asks for and
       the copy that covers that box at this scale. None at small. */
   function patchTilePicture(patch: Patch) {
-    const cover = patchCoverBox(pluginSize);
-    if (cover === undefined) return undefined;
+    if (drawnTile === undefined) return undefined;
     const plugin = { name: patch.pluginName, format: patch.pluginFormat };
     const picture = pluginPictureFor(thumbnails, plugin);
     if (!picture) return undefined;
     const height = wholePictureHeight(
       picture.size ?? { width: 600, height: 400 },
-      pluginPictureBox(cover),
+      pluginPictureBox(drawnTile),
       pictureScale,
     );
     return { src: pictureCopyFor(picture, height) };
@@ -1090,12 +1107,11 @@
       picture: string | undefined,
       size: PictureSize | undefined,
     )}
-      {@const cover = patchCoverBox(pluginSize)}
       {@const subject = pluginSubject(plugin)}
       {#snippet pictureAnchor(cls: string)}
         {@render pluginPictureMenu(plugin, picture, size, cls)}
       {/snippet}
-      <!-- Drawn like a patch tile (PluginTile): one box per size, the picture
+      <!-- Drawn like a patch tile (PluginTile): one shape per size, the picture
            whole and padded, the name on its scrim; at small one line with the picture at
            chip size. The tooltip says what the tile is for (issue #66); small
            and medium add the picture large, since large and xlarge already
@@ -1104,7 +1120,7 @@
         {plugin}
         size={pluginSize}
         picture={picture
-          ? drawnPicture(plugin, size, cover ? pluginPictureBox(cover) : CHIP_PICTURE)
+          ? drawnPicture(plugin, size, drawnTile ? pluginPictureBox(drawnTile) : CHIP_PICTURE)
           : undefined}
         tooltipImage={pluginSize === 'small' || pluginSize === 'medium' ? picture : undefined}
         tooltipImageSize={size}
@@ -1215,6 +1231,9 @@
           class="isolate min-h-0 flex-1 overflow-y-auto bg-space px-3 pb-3"
           role="tabpanel"
           aria-label={TAB_LABELS[storedOpen]}
+          style:--tile-min={smallestTile && `${smallestTile.width}px`}
+          style:--tile-gap="{TILE_GAP_PX}px"
+          bind:clientWidth={panelWidth}
           {@attach keepScroll(storedOpen)}
           {@attach favSort.area}
         >

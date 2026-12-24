@@ -11,8 +11,8 @@
    * One plugin in the module drawer, drawn like a patch
    * tile (PatchTile) and so like a module card with its cover showing: the
    * plugin's picture, whole and padded, with its name and one line below it
-   * on the black scrim. Every tile at a size is one box (`patchCoverBox`, the
-   * patch tiles' box), so a row of plugins lines up whatever shape their
+   * on the black scrim. Every tile fills its grid cell at one shape (`patchCoverBox`,
+   * the patch tiles' too), so a row of plugins lines up whatever shape their
    * pictures are. A plugin with no picture yet keeps a quiet placeholder above its name.
    *
    * The line below the name is the plugin's tags, else its maker. A click
@@ -77,7 +77,8 @@
     pictureMenu,
   }: Props = $props();
 
-  /** The tile's box, or undefined at small (one line in a grid cell). */
+  /** The tile's smallest box, whose shape it keeps as its grid cell grows, or
+      undefined at small (one line). */
   const box = $derived(patchCoverBox(size));
   const compact = $derived(box === undefined);
 
@@ -118,14 +119,13 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class={[
-    'plugin-tile drawer-tile group relative flex flex-none cursor-grab overflow-hidden border bg-panel select-none',
-    compact ? 'compact-tile h-8 w-full items-center rounded-lg' : 'flex-col rounded-xl',
+    'plugin-tile drawer-tile group relative flex w-full flex-none cursor-grab overflow-hidden border bg-panel select-none',
+    compact ? 'compact-tile h-8 items-center rounded-lg' : 'flex-col rounded-xl',
     compact && favorite && 'is-favorite',
     !compact && shownPicture && 'on-picture',
     revealed && 'animate-reveal-pulse',
   ]}
-  style:width={box && `${box.width}px`}
-  style:height={box && `${box.height}px`}
+  style:aspect-ratio={box && `${box.width} / ${box.height}`}
   data-reveal-id={plugin.id}
   bind:this={tileEl}
   draggable="true"

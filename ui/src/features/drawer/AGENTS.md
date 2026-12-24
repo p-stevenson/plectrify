@@ -151,11 +151,14 @@ patches, read through `asModulePicture`. **Drawer tiles show it too** (issue #90
 plugin alike: the plugin's picture whole, never cropped, with 8 px of padding
 (`pluginPictureBox`), the title and one line on a scrim over its foot (fork
 change; upstream filled the tile and cropped). Only a TONE3000 tone's photo
-fills its tile. One box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
+fills its tile. One shape per size (`patchCoverBox`, the smallest a tile gets): above Small
+the tiles sit in an even grid and grow, keeping that shape, until the row is full (fork
+change; upstream wrapped fixed-size tiles). A short last row keeps the same column width.
+`stretchedTileBox` repeats the grid's arithmetic only to pick a sharp enough picture copy. A ⋯ menu and the star in the corner
 (`TileCorner`). A patch's picture is its plugin's by name + format, under the same rule — the patch's own Picture choice,
 overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
 drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
-chosen by the S/M/L/XL switch in the drawer's view menu, beside the
+at the smallest tile, chosen by the S/M/L/XL switch in the drawer's view menu, beside the
 plugin-type switch. **Small is one line per item**: every patch,
 plugin and the TONE3000 card is the same one-line tile in an even grid
 (`tileList` in `ModuleDrawer`, cells at least 12rem), patches with no picture and
