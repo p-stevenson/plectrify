@@ -4,15 +4,16 @@
   import type { DrawerPluginSize, PluginInfo } from '../../lib/engine/types';
   import RowButton from '../../lib/components/RowButton.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
-  import { PLUGIN_PICTURE_PADDING, patchCoverBox } from './drawerPicture';
+  import { PICTURE_PADDING_PX, patchCoverBox } from './drawerPicture';
   import TileCorner from './TileCorner.svelte';
 
   /**
-   * One plugin in the module drawer, drawn like a patch tile (PatchTile): the
-   * plugin's picture whole and padded, its name and one line below it. Every
-   * tile at a size is one box (`patchCoverBox`, the patch tiles' box), so a
-   * row of plugins lines up whatever shape their pictures are. A plugin with
-   * no picture yet keeps a quiet placeholder above its name.
+   * One plugin in the module drawer, drawn like a patch
+   * tile (PatchTile) and so like a module card with its cover showing: the
+   * plugin's picture, whole and padded, with its name and one line below it
+   * on the black scrim. Every tile at a size is one box (`patchCoverBox`, the
+   * patch tiles' box), so a row of plugins lines up whatever shape their
+   * pictures are. A plugin with no picture yet keeps a quiet placeholder above its name.
    *
    * The line below the name is the plugin's tags, else its maker. A click
    * on the tile opens its tag menu. The ⋯ and the star sit in its top-right
@@ -120,6 +121,7 @@
     'plugin-tile drawer-tile group relative flex flex-none cursor-grab overflow-hidden border bg-panel select-none',
     compact ? 'compact-tile h-8 w-full items-center rounded-lg' : 'flex-col rounded-xl',
     compact && favorite && 'is-favorite',
+    !compact && shownPicture && 'on-picture',
     revealed && 'animate-reveal-pulse',
   ]}
   style:width={box && `${box.width}px`}
@@ -142,10 +144,12 @@
   )}
 >
   {#if box}
-    <!-- A plain lazy image of the copy the drawer picked for this box. -->
-    <span class="tile-cover" style:padding={PLUGIN_PICTURE_PADDING} aria-hidden="true">
+    <!-- The cover, as on a patch tile: a plain lazy image of the copy the
+         drawer picked for this box. -->
+    <span class="tile-cover" aria-hidden="true">
       {#if shownPicture}
         <img
+          style:padding="{PICTURE_PADDING_PX}px"
           src={shownPicture}
           alt=""
           loading="lazy"
@@ -259,6 +263,7 @@
     --color-panel-solid: #eef2f7;
   }
 
+  /* The cover and its scrim: PatchTile's, which explains both. */
   .tile-cover {
     position: absolute;
     inset: 0;
@@ -268,10 +273,12 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+    /* Above centre, so a wide, short picture stays clear of the caption. */
+    object-position: 50% 25%;
   }
   .tile-placeholder {
     display: flex;
-    height: 100%;
+    height: calc(100% - 2.75rem);
     align-items: center;
     justify-content: center;
     color: color-mix(in srgb, var(--color-ink) 24%, transparent);
@@ -281,6 +288,12 @@
   }
   .plugin-tile:not(.compact-tile) .tile-caption {
     margin-top: auto;
+  }
+  .on-picture .tile-caption {
+    padding-top: 1.5rem;
+    background: linear-gradient(to top, rgb(0 0 0 / 0.86), rgb(0 0 0 / 0.55) 60%, transparent);
+    --color-ink: #ffffff;
+    --color-muted: rgb(255 255 255 / 0.72);
   }
 
   .plugin-tile :global(.tile-anchor) {

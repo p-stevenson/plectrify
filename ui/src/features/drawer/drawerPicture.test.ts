@@ -45,8 +45,8 @@ describe('wholePictureHeight', () => {
 });
 
 describe('pluginPictureBox', () => {
-  it('keeps the picture clear of the caption and the tile edges', () => {
-    expect(pluginPictureBox({ width: 176, height: 116 })).toEqual({ width: 160, height: 60 });
+  it('pads the picture on every side', () => {
+    expect(pluginPictureBox({ width: 176, height: 116 })).toEqual({ width: 160, height: 100 });
   });
 });
 

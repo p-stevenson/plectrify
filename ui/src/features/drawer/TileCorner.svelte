@@ -14,8 +14,8 @@
    * corner alone.
    *
    * The tile carries the `drawer-tile` class (what reveals the buttons on
-   * hover) and `on-picture` while a tone's photo fills it (what backs
-   * them in the scrim's black). A panel the menu opens on its own — tags, look, picture —
+   * hover) and `on-picture` while a picture fills it (what backs them in the
+   * scrim's black). A panel the menu opens on its own — tags, look, picture —
    * is the tile's: the menu's row closes the menu and presses that panel's
    * unseen anchor, so the panel hangs from the tile rather than from a row
    * that has just gone.

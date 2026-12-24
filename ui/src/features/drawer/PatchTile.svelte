@@ -12,7 +12,7 @@
   import type { Snippet } from 'svelte';
   import type { DrawerPluginSize, Patch, RackPictures } from '../../lib/engine/types';
   import { showsCardPicture } from '../module/cardPicture';
-  import { PLUGIN_PICTURE_PADDING, patchCoverBox } from './drawerPicture';
+  import { PICTURE_PADDING_PX, patchCoverBox } from './drawerPicture';
   import { applyLookChange, type LookChange } from '../../lib/engine/moduleAppearance';
   import Popover from '../../lib/components/Popover.svelte';
   import LookPicker from '../module/LookPicker.svelte';
@@ -25,10 +25,10 @@
   import Tone3000Badge from '../tone3000/Tone3000Badge.svelte';
 
   /**
-   * One patch in the module drawer. A plugin's picture is shown whole, padded,
-   * above the title and one line; a tone's photo fills the tile, with that
-   * text on the same black scrim the rack lays over a card's cover. No
-   * header or footer bar; every tile at a size is the same size
+   * One patch in the module drawer, drawn like a module card with its cover
+   * showing: a tone's photo fills the tile edge to edge, a plugin's picture is
+   * whole and padded, and the title and one line below it sit on the same
+   * black scrim the rack lays over a card's cover. No header or footer bar; every tile at a size is the same size
    * (`patchCoverBox`), so a row of them lines up whatever pictures they show.
    * Purely presentational — the full ModuleCard is interactive down to every
    * knob, and none of that belongs in a picker tile. The patch's colour is
@@ -196,9 +196,9 @@
         ? pluginPicture
         : undefined),
   );
-  /** A tone's photo fills the tile: the caption sits on the black scrim, in
-      light text whatever the theme, as a card's header does over its cover. */
-  const onPicture = $derived(artwork !== undefined);
+  /** A picture fills the tile: the caption sits on the black scrim, in light
+      text whatever the theme, as a card's header does over its cover. */
+  const onPicture = $derived(artwork !== undefined || picture !== undefined);
 
   /** Draggable only with an installed plugin: dropping it could otherwise
       create nothing. */
@@ -309,18 +309,14 @@
   )}
 >
   {#if cover}
-    <!-- The tone's photo fills the tile behind the caption; a plugin's
-         picture sits whole above it. Plain lazy images: the plugin picture is
-         the copy the drawer picked for this box, so a library of hundreds of patches
+    <!-- The cover: the picture behind the whole tile, the caption laid over
+         its foot. Plain lazy images: the plugin picture is the copy the
+         drawer picked for this box, so a library of hundreds of patches
          decodes only small copies of what comes near view. The tone's photo
          takes no crossOrigin, same reasoning as Tone3000Badge: a plain image
          load succeeds where a CORS request would fail on any CDN response
          that happens to lack the header. -->
-    <span
-      class="tile-cover"
-      style:padding={picture && !artwork ? PLUGIN_PICTURE_PADDING : undefined}
-      aria-hidden="true"
-    >
+    <span class="tile-cover" aria-hidden="true">
       {#if artwork}
         <img
           src={artwork}
@@ -335,6 +331,7 @@
         <img
           src={picture.src}
           class="whole-picture"
+          style:padding="{PICTURE_PADDING_PX}px"
           alt=""
           loading="lazy"
           decoding="async"
@@ -566,8 +563,8 @@
   }
 
   /* --- The cover ----------------------------------------------------------
-     A tone's photo fills the tile behind the caption, positioned like the
-     module card's cover: amps and pedals are photographed with the subject above
+     The picture fills the tile behind the caption, positioned like the module
+     card's cover: amps and pedals are photographed with the subject above
      centre. */
   .tile-cover {
     position: absolute;
@@ -580,9 +577,10 @@
     object-fit: cover;
     object-position: 50% 40%;
   }
+  /* Above centre, so a wide, short picture stays clear of the caption. */
   .tile-cover .whole-picture {
     object-fit: contain;
-    object-position: center;
+    object-position: 50% 25%;
   }
   /* No picture: a quiet mark in the space above the caption. */
   .tile-placeholder {
@@ -632,9 +630,9 @@
   /* --- Colour ------------------------------------------------------------
      The patch's colour is the tile's edge and its icon's colour, as on a
      tinted module card, through the same --module-tint indirection and the
-     same lightness clamps in both themes. A tile filled by a tone's
-     photo shows no fill. Every other tile takes the tinted card's fill, so the
-     colour still reads. A patch's
+     same lightness clamps in both themes. A cover tile shows no fill: the
+     picture is the tile. A tile without one — at small, or with no picture —
+     takes the tinted card's fill, so the colour still reads. A patch's
      *texture* is deliberately not mirrored: at tile scale the patterns alias
      into noise; it shows once the patch is loaded. */
   .tile-tinted {

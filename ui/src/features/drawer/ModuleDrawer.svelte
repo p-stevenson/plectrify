@@ -1096,7 +1096,7 @@
         {@render pluginPictureMenu(plugin, picture, size, cls)}
       {/snippet}
       <!-- Drawn like a patch tile (PluginTile): one box per size, the picture
-           whole above the name; at small one line with the picture at
+           whole and padded, the name on its scrim; at small one line with the picture at
            chip size. The tooltip says what the tile is for (issue #66); small
            and medium add the picture large, since large and xlarge already
            show it at that size. -->

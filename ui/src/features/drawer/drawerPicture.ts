@@ -72,8 +72,8 @@ export const PATCH_TILE_MIN_WIDTH_CAP = 176;
 export const TONE_PHOTO_ASPECT = 16 / 9;
 
 /** How much taller a patch tile is than the drawer's picture height: the band
-    its caption (title and credit) takes. A tone's photo runs behind the caption
-    on a scrim; a plugin's picture sits above it. */
+    its caption (title and credit) is laid over. The picture runs behind the
+    caption on a scrim. */
 export const PATCH_COVER_CAPTION_PX = 44;
 
 /**
@@ -96,20 +96,16 @@ export function patchCoverBox(
 }
 
 /** The space kept around a plugin's picture inside its tile, in CSS pixels. */
-const PICTURE_PADDING_PX = 8;
-const PICTURE_CAPTION_GAP_PX = 4;
+export const PICTURE_PADDING_PX = 8;
 
-/** That space as CSS padding, the caption's band included. */
-export const PLUGIN_PICTURE_PADDING = `${PICTURE_PADDING_PX}px ${PICTURE_PADDING_PX}px ${PATCH_COVER_CAPTION_PX + PICTURE_CAPTION_GAP_PX}px`;
-
-/** The room a plugin's picture has inside a tile of `patchCoverBox` size:
-    above the caption, padded on the other three sides. */
+/** The room a plugin's picture has inside a tile of `patchCoverBox` size. The
+    caption is laid over its foot. */
 export function pluginPictureBox(tile: { width: number; height: number }): {
   width: number;
   height: number;
 } {
   return {
     width: tile.width - 2 * PICTURE_PADDING_PX,
-    height: tile.height - PICTURE_PADDING_PX - PATCH_COVER_CAPTION_PX - PICTURE_CAPTION_GAP_PX,
+    height: tile.height - 2 * PICTURE_PADDING_PX,
   };
 }

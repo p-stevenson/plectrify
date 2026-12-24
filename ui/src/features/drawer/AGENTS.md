@@ -142,9 +142,9 @@ and only at `perModule`, the default, does the card's own choice count —
 `hide` written, saved with the card's look in rigs, sessions, host state and
 patches, read through `asModulePicture`. **Drawer tiles show it too** (issue #90), patch and
 plugin alike: the plugin's picture whole, never cropped, with 8 px of padding
-(`pluginPictureBox`) above the title and one line (fork change; upstream filled
-the tile and cropped). Only a TONE3000 tone's photo fills its tile, title and
-credit on its scrim. One box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
+(`pluginPictureBox`), the title and one line on a scrim over its foot (fork
+change; upstream filled the tile and cropped). Only a TONE3000 tone's photo
+fills its tile. One box per size (`patchCoverBox`), a ⋯ menu and the star in the corner
 (`TileCorner`). A patch's picture is its plugin's by name + format, under the same rule — the patch's own Picture choice,
 overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
 drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
