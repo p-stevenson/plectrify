@@ -40,6 +40,9 @@
 
 ---
 
+> This is a fork. [CHANGELOG.md](CHANGELOG.md) lists what it adds, changes and removes; the rest of
+> this page describes the original.
+
 A free guitar rig for Windows, macOS and Linux. Plug in and play through your own
 plugin amp sims and pedals. No DAW, no session to set up.
 

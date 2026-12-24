@@ -72,4 +72,5 @@ All of these run automatically in `pnpm app --dist`:
   [AGENTS.md](AGENTS.md#code-style).
 - Run `pnpm app --dist --no-run` before opening a PR — it is the same gate the
   release build uses.
+- Add a line to [CHANGELOG.md](CHANGELOG.md) for anything a user would notice, removals included.
 - Never commit `third_party/`, `build*/`, `ui/dist/`, or any `node_modules/`.
