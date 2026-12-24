@@ -70,6 +70,9 @@
   /* Neutral elevation. Colour is never a halo: accents and module colours are
      solid fills and solid edges, and depth is light and shade alone. */
   --shadow-panel: 0 25px 50px color-mix(in srgb, var(--color-void) 60%, transparent);
+  --shadow-tile:
+    0 4px 8px color-mix(in srgb, var(--color-void) 60%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent); /* drawer tile */
   --shadow-dialog: 0 30px 90px color-mix(in srgb, var(--color-void) 75%, transparent);
 
   --radius-xl: 8px; /* drawer tiles and the drawer itself */

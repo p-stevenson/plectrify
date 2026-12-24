@@ -4,6 +4,13 @@ Guidance for AI coding agents working in this folder. It continues the root
 [AGENTS.md](../../../../AGENTS.md), which keeps a short summary of this slice and the
 rules that hold everywhere; the reasoning lives here.
 
+## Surface and tiles
+
+The drawer uses the rack's own background, `--color-space`; only its lid is raised.
+Plugin and patch tiles take `--shadow-tile` (`app.css`), a tight version of the rack
+card's drop shadow and top highlight. A tile rule that sets its own `box-shadow` (the
+open-menu ring, a bold patch) must list `--shadow-tile` too, or the tile goes flat.
+
 ## Tags, headings and favourites
 
 **The drawer's headings are automatic; tags are the user's** (`drawerGroups.ts`,

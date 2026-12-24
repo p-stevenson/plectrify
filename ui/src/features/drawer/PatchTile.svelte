@@ -546,6 +546,7 @@
      tiles and BrowseTone3000Tile). */
   .patch-tile {
     transform: translate(0, 0);
+    box-shadow: var(--shadow-tile);
     border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
     transition: border-color 0.15s ease;
   }
@@ -559,7 +560,8 @@
   .patch-tile:has(:global([aria-expanded='true'])) {
     box-shadow:
       0 0 0 2px var(--drawer-accent, var(--color-accent)),
-      0 0 0 4px color-mix(in srgb, var(--drawer-accent, var(--color-accent)) 25%, transparent);
+      0 0 0 4px color-mix(in srgb, var(--drawer-accent, var(--color-accent)) 25%, transparent),
+      var(--shadow-tile);
   }
 
   /* --- The cover ----------------------------------------------------------
@@ -650,7 +652,9 @@
   }
   .tile-tinted.variant-bold {
     border-color: var(--module-tint);
-    box-shadow: inset 0 0 0 1px var(--module-tint);
+    box-shadow:
+      inset 0 0 0 1px var(--module-tint),
+      var(--shadow-tile);
   }
   .tile-tinted.variant-bold:not(.on-picture) {
     background: color-mix(in srgb, var(--module-tint) 26%, var(--color-panel));

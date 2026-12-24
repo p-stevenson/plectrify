@@ -246,6 +246,7 @@
   /* The no-op transform is the drag-ghost fix PatchTile explains. */
   .plugin-tile {
     transform: translate(0, 0);
+    box-shadow: var(--shadow-tile);
     border-color: color-mix(in srgb, var(--color-ink) 14%, transparent);
     transition: border-color 0.15s ease;
   }
@@ -256,7 +257,8 @@
   .plugin-tile:has(:global([aria-expanded='true'])) {
     box-shadow:
       0 0 0 2px var(--drawer-accent, var(--color-accent)),
-      0 0 0 4px color-mix(in srgb, var(--drawer-accent, var(--color-accent)) 25%, transparent);
+      0 0 0 4px color-mix(in srgb, var(--drawer-accent, var(--color-accent)) 25%, transparent),
+      var(--shadow-tile);
   }
   :global(:root[data-theme='light']) .plugin-tile {
     --color-panel: color-mix(in srgb, var(--color-tile) 94%, transparent);
