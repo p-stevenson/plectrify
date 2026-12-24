@@ -21,6 +21,7 @@ the card. What kind of control follows from the parameter:
 - **Knob**: a continuous value such as gain, tone or mix. A parameter with a few named positions
   snaps to them.
 - **Switch**: a parameter the plugin reports as on/off, such as bright, boost, cab on/off.
+  A switch that chooses between two things can say so; see below.
 - **Meter**: any mapped control can be turned into a read-only display instead, for something
   the plugin reports rather than something you set: gain reduction, output level, a tuner's
   cents (drawn from the centre outward).
@@ -31,6 +32,11 @@ another cell, or remove it. **Controls** again folds the card back up.
 Then make it yours. Rename it: the plugin's `Param 47` can simply be **Grit**. Give the module
 a title and an accent colour, so the amp is unmistakably the amp when you glance at the rack
 mid-song.
+
+A switch can read something better than on and off, too. Hover it while the editor is open, click
+**Aa**, and type what each position should say, such as **Jazz** and **Rock**. Leave a side blank
+to keep the plugin's own text. The text is saved with your rigs and patches. Pointing the switch
+at a different parameter clears it.
 
 Mapped knobs and the plugin's own editor stay in sync in both directions. Turn a dial in the
 plugin's window and your mapped knob follows it, because the app polls the plugin's parameters

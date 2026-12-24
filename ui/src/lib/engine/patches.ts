@@ -208,6 +208,7 @@ export function storedFromModule(module: RackModule, name: string): StoredPatch 
       label: p.label,
       isMeter: p.isMeter,
       meterBipolar: p.meterBipolar,
+      switchLabels: p.switchLabels,
       pos: p.pos,
     })),
   };

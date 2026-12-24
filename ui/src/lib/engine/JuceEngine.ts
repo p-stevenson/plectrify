@@ -32,6 +32,7 @@ import type {
   SceneState,
   StatusState,
   TemplateParamValue,
+  SwitchLabels,
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
 import { normalizeLevelCapture, type LevelCaptureResult } from './autoLevel';
@@ -92,7 +93,7 @@ import {
   type UpdateInstallState,
 } from './updateInstall';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
-import { firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
+import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import {
   LEGACY_INDEX_FILE,
@@ -253,6 +254,8 @@ interface KnobMeta {
   isMeter?: boolean;
   /** Whether the meter fills from the centre (bipolar). See `MappedParam.meterBipolar`. */
   meterBipolar?: boolean;
+  /** A switch's own text. See `MappedParam.switchLabels`. */
+  switchLabels?: SwitchLabels;
   /** Column-major cell on the module's 2-row knob grid. See `knobLayout.ts`. */
   pos?: number;
   /** Learned MIDI trigger driving this knob's parameter. See `MappedParam.midi`. */
@@ -1167,7 +1170,9 @@ export class JuceEngine implements EngineBridge {
     if (!ap) return;
     const m = this.meta.get(moduleId);
     if (!m) return;
-    m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, paramIndex, label: ap.name } : k));
+    m.knobs = m.knobs.map((k) =>
+      k.knobId === knobId ? { ...k, paramIndex, label: ap.name, switchLabels: undefined } : k,
+    );
     this.afterMetaChange(moduleId, true);
   }
 
@@ -1202,6 +1207,14 @@ export class JuceEngine implements EngineBridge {
     if (!m) return;
     m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, meterBipolar: bipolar } : k));
     this.afterMetaChange(moduleId, false); // display mode only: watch set unchanged
+  }
+
+  setKnobSwitchLabels(moduleId: string, knobId: string, labels: SwitchLabels): void {
+    const m = this.meta.get(moduleId);
+    if (!m) return;
+    const switchLabels = asSwitchLabels(labels);
+    m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, switchLabels } : k));
+    this.afterMetaChange(moduleId, false);
   }
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
@@ -1682,6 +1695,7 @@ export class JuceEngine implements EngineBridge {
         label: k.label,
         isMeter: k.isMeter,
         meterBipolar: k.meterBipolar,
+        switchLabels: asSwitchLabels(k.switchLabels),
         pos: k.pos,
       })),
     );
@@ -3338,6 +3352,7 @@ export class JuceEngine implements EngineBridge {
           isBoolean,
           isMeter: k.isMeter,
           meterBipolar: k.meterBipolar,
+          switchLabels: k.switchLabels,
           pos: k.pos,
           midi: k.midi,
         };
@@ -3563,6 +3578,7 @@ export class JuceEngine implements EngineBridge {
             label: k.label,
             isMeter: k.isMeter,
             meterBipolar: k.meterBipolar,
+            switchLabels: asSwitchLabels(k.switchLabels),
             pos: k.pos,
           })),
         ),
@@ -3880,6 +3896,7 @@ export class JuceEngine implements EngineBridge {
         ...k,
         knobId: uid('knob'),
         midi: sanitizeTrigger(k.midi),
+        switchLabels: asSwitchLabels(k.switchLabels),
       }));
       nextMeta.set(clientId, {
         displayName: m.displayName,
@@ -4178,7 +4195,12 @@ export class JuceEngine implements EngineBridge {
         cardPicture: asCardPicture(m.cardPicture),
         midi: sanitizeTrigger(m.midi),
         tone3000: isTone3000Provenance(m.tone3000) ? m.tone3000 : undefined,
-        knobs: m.knobs.map((k) => ({ ...k, knobId: uid('knob'), midi: sanitizeTrigger(k.midi) })),
+        knobs: m.knobs.map((k) => ({
+          ...k,
+          knobId: uid('knob'),
+          midi: sanitizeTrigger(k.midi),
+          switchLabels: asSwitchLabels(k.switchLabels),
+        })),
       });
     }
     this.meta = nextMeta;

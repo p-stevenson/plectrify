@@ -33,6 +33,13 @@ export interface ParamRef {
   isReadOnly?: boolean;
 }
 
+/** What a switch reads in each position instead of the plugin's own text. A
+    missing side keeps the plugin's. */
+export interface SwitchLabels {
+  off?: string;
+  on?: string;
+}
+
 /** A user-mapped knob: a hosted plugin parameter surfaced with a friendly
     label. `value` is normalised 0..1, matching AudioProcessorParameter::getValue().
     `knobId` is a stable id for this mapping (two knobs may target the same
@@ -56,6 +63,8 @@ export interface MappedParam {
       from the left edge — for signed readouts like a tuner's ±cents, where 0.5
       normalised is the zero point. Ignored unless `isMeter`. */
   meterBipolar?: boolean;
+  /** The user's own text for a switch's two positions. */
+  switchLabels?: SwitchLabels;
   /** Column-major cell index on the module's 2-row knob grid. Sparse: a knob
       keeps its cell when siblings change. See `knobLayout.ts`. */
   pos?: number;
@@ -293,6 +302,8 @@ export interface KnobDef {
   isMeter?: boolean;
   /** Whether the saved meter renders from the centre (bipolar). See `MappedParam.meterBipolar`. */
   meterBipolar?: boolean;
+  /** The saved switch's own text. See `MappedParam.switchLabels`. */
+  switchLabels?: SwitchLabels;
   /** Grid cell to restore the knob to when the patch is applied. */
   pos?: number;
 }

@@ -64,6 +64,7 @@ export function knobsFromTemplate(
       knobId: lent?.knobId ?? newId(),
       paramIndex: t.paramIndex,
       label: t.label,
+      ...(t.switchLabels ? { switchLabels: t.switchLabels } : {}),
       pos: t.pos!,
       ...(lent?.midi ? { midi: lent.midi } : {}),
     };

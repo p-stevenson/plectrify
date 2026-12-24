@@ -12,7 +12,7 @@ import type {
 } from './types';
 import { TONE3000_ARCHITECTURES } from './types';
 import { isMidiTrigger } from './midi';
-import { normalizePositions } from './knobLayout';
+import { asSwitchLabels, normalizePositions } from './knobLayout';
 import { isLegacyNamDefault, namDefaultKnobs } from './tone3000';
 import { normalizeHiddenPlugins } from './hiddenPlugins';
 import { normalizeTagMap } from './drawerTags';
@@ -296,7 +296,7 @@ function templateKnobs(value: unknown): KnobDef[] {
   if (!Array.isArray(value)) return namDefaultKnobs();
   const knobs = value
     .filter(
-      (k): k is { paramIndex: number; label?: unknown; pos?: unknown } =>
+      (k): k is { paramIndex: number; label?: unknown; pos?: unknown; switchLabels?: unknown } =>
         typeof k === 'object' &&
         k !== null &&
         Number.isInteger((k as { paramIndex?: unknown }).paramIndex) &&
@@ -307,6 +307,7 @@ function templateKnobs(value: unknown): KnobDef[] {
     .map((k) => ({
       paramIndex: k.paramIndex as number,
       label: typeof k.label === 'string' && k.label.trim() !== '' ? k.label : `P${k.paramIndex}`,
+      switchLabels: asSwitchLabels(k.switchLabels),
       pos:
         Number.isInteger(k.pos) && (k.pos as number) >= 0 && (k.pos as number) <= MAX_TEMPLATE_POS
           ? (k.pos as number)

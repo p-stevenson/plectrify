@@ -1197,6 +1197,7 @@
       tone3000TemplateKnobs: knobs.map((k) => ({
         paramIndex: k.paramIndex,
         label: k.label,
+        switchLabels: k.switchLabels,
         pos: k.pos,
       })),
       tone3000TemplateValues: knobs.map((k) => ({ paramIndex: k.paramIndex, value: k.value })),
@@ -1844,6 +1845,8 @@
                 onSetKnobMeter={(knobId, isMeter) => engine.setKnobMeter(m.id, knobId, isMeter)}
                 onSetKnobMeterBipolar={(knobId, bipolar) =>
                   engine.setKnobMeterBipolar(m.id, knobId, bipolar)}
+                onSetSwitchLabels={(knobId, labels) =>
+                  engine.setKnobSwitchLabels(m.id, knobId, labels)}
                 onRenameModule={(name) => engine.renameModule(m.id, name)}
                 onSetStyle={(style) => engine.setModuleStyle(m.id, style)}
                 knobMidiLearningId={contentLearn?.kind === 'knob' && contentLearn.moduleId === m.id

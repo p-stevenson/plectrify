@@ -18,6 +18,7 @@ import type {
   SceneState,
   StatusState,
   TemplateParamValue,
+  SwitchLabels,
 } from './types';
 import type { BackupState, SafetyCopy } from './backup';
 import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails';
@@ -201,6 +202,9 @@ export interface EngineBridge {
   /** Toggle a meter between left-origin (unipolar) and centre-origin (bipolar)
       fill. Only meaningful for a mapping already flagged as a meter. */
   setKnobMeterBipolar(moduleId: string, knobId: string, bipolar: boolean): void;
+  /** Set what a switch reads in each position. A blank side falls back to the
+      plugin's own text. */
+  setKnobSwitchLabels(moduleId: string, knobId: string, labels: SwitchLabels): void;
   /** Bind (or clear with null) the MIDI trigger driving a knob's parameter.
       Meters never carry a binding. Persisted with the rig content; patches
       never carry it. */
