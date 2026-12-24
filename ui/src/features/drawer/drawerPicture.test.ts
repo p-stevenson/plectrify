@@ -5,6 +5,8 @@ import {
   PATCH_TILE_MIN_WIDTH_CAP,
   drawnPictureHeight,
   patchCoverBox,
+  pluginPictureBox,
+  wholePictureHeight,
 } from './drawerPicture';
 
 const engine = { width: 600, height: 400 };
@@ -25,6 +27,26 @@ describe('drawnPictureHeight', () => {
 
   it('never asks for more than the picture has', () => {
     expect(drawnPictureHeight(engine, { height: 192, minWidth: 144 }, 2.5)).toBe(400);
+  });
+});
+
+describe('wholePictureHeight', () => {
+  const box = { width: 160, height: 64 };
+
+  it('fits the box by whichever side is tighter', () => {
+    expect(wholePictureHeight(engine, box, 1)).toBe(64);
+    expect(wholePictureHeight({ width: 600, height: 100 }, box, 1)).toBe(27);
+  });
+
+  it('follows the screen scale up to what the picture has', () => {
+    expect(wholePictureHeight(engine, box, 2)).toBe(128);
+    expect(wholePictureHeight(engine, box, 10)).toBe(400);
+  });
+});
+
+describe('pluginPictureBox', () => {
+  it('keeps the picture clear of the caption and the tile edges', () => {
+    expect(pluginPictureBox({ width: 176, height: 116 })).toEqual({ width: 160, height: 60 });
   });
 });
 
