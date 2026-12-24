@@ -889,9 +889,7 @@ const MOCK_APP_INFO: AppInfo = {
           metronome: true,
           outputLimiter: true,
           backup: true,
-          // Offered whatever the browser's OS, so the notice's install path is
-          // drivable in `pnpm dev` on a Mac too.
-          selfUpdate: true,
+          selfUpdate: false,
           thumbnailBatch: true,
         },
   juceVersion: '—',

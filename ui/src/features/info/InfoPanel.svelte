@@ -94,11 +94,11 @@
     if (install.phase === 'failed') return describeUpdateInstallError(install.error, info.platform);
     if (checking) return 'Checking for updates…';
     if (updatePhase() === 'failed') return "Couldn't reach GitHub. Check your connection.";
-    if (updateAvailable) return `Plectrify ${latest} is available.`;
+    if (updateAvailable) return `The original Plectrify has released ${latest}.`;
     // An unparseable version — the mock's 'dev', a hand-built binary — cannot
     // be compared, so it gets the fact rather than a reassurance we can't back.
     if (parseVersion(info.version) === null) return `Plectrify ${latest} is the newest release.`;
-    return "You're up to date.";
+    return 'Nothing newer from the original Plectrify.';
   });
 
   const links = [
@@ -223,11 +223,8 @@
         </RowButton>
       {/if}
     {:else if updateAvailable}
-      <RowButton
-        class="gap-2 rounded-none text-[.8rem]"
-        onclick={() => onOpenUrl(LATEST_RELEASE_URL)}
-      >
-        Download {latest}
+      <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={() => onOpenUrl(CHANGELOG_URL)}>
+        See what changed
         <ArrowSquareOutIcon size={12} class="ml-auto opacity-55" />
       </RowButton>
     {/if}
