@@ -38,6 +38,17 @@ export function drawnPictureHeight(picture: PictureSize, box: PictureBox, scale:
   return Math.min(picture.height, Math.max(1, Math.ceil(picture.height * cover * scale)));
 }
 
+/** `drawnPictureHeight` for a picture shown whole inside `box` rather than
+    filling it. */
+export function wholePictureHeight(
+  picture: PictureSize,
+  box: { width: number; height: number },
+  scale: number,
+): number {
+  const fit = Math.min(box.height / picture.height, box.width / picture.width);
+  return Math.min(picture.height, Math.max(1, Math.ceil(picture.height * fit * scale)));
+}
+
 /** The height of every picture in the drawer at each of its sizes
     (`AppSettings.drawerPluginSize`, chosen by its size switch): the plugin
     tiles' pictures, the plugin picture on a patch tile and a TONE3000 tile's
@@ -62,8 +73,7 @@ export const TONE_PHOTO_ASPECT = 16 / 9;
 
 /** How much taller a patch tile is than the drawer's picture height: the band
     its caption (title and credit) is laid over. The picture runs behind the
-    caption on a scrim, so what shows above it is as tall as every other
-    picture in the drawer at this size. */
+    caption on a scrim. */
 export const PATCH_COVER_CAPTION_PX = 44;
 
 /**
@@ -82,5 +92,20 @@ export function patchCoverBox(
   return {
     width: Math.max(PATCH_TILE_MIN_WIDTH_CAP, Math.round(height * TONE_PHOTO_ASPECT)),
     height: height + PATCH_COVER_CAPTION_PX,
+  };
+}
+
+/** The space kept around a plugin's picture inside its tile, in CSS pixels. */
+export const PICTURE_PADDING_PX = 8;
+
+/** The room a plugin's picture has inside a tile of `patchCoverBox` size. The
+    caption is laid over its foot. */
+export function pluginPictureBox(tile: { width: number; height: number }): {
+  width: number;
+  height: number;
+} {
+  return {
+    width: tile.width - 2 * PICTURE_PADDING_PX,
+    height: tile.height - 2 * PICTURE_PADDING_PX,
   };
 }

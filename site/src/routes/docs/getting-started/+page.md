@@ -87,7 +87,8 @@ open **Settings → Plugins** and drag it from the drawer onto **Hidden**. That 
 bring it back; a rescan does not, and a rig or patch that uses a hidden plugin keeps working.
 
 The first time you open a plugin's editor, Plectrify takes a picture of it for the drawer, so
-the plugin is easier to spot next time; hover it for a larger view. To take or retake the
+the plugin is easier to spot next time; the drawer shows it whole, whatever its shape. Hover it for
+a larger view. To take or retake the
 picture, choose an image file for a plugin whose editor cannot be captured, or remove it, hover
 the plugin in the drawer and click its picture button. **Settings → Plugins → Pictures** takes
 the missing pictures in one go: each plugin opens in its own window for a couple of seconds.
