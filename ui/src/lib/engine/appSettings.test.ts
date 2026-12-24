@@ -290,14 +290,6 @@ describe('normalizeAppSettings', () => {
     expect(normalizeAppSettings({ tone3000Architecture: 1 }).tone3000Architecture).toBe('2');
   });
 
-  it('keeps a known theme and falls back to dark for anything else', () => {
-    expect(normalizeAppSettings({ theme: 'light' }).theme).toBe('light');
-    expect(normalizeAppSettings({ theme: 'dark' }).theme).toBe('dark');
-    expect(normalizeAppSettings({ theme: 'sepia' }).theme).toBe('dark');
-    expect(normalizeAppSettings({ theme: 7 }).theme).toBe('dark');
-    expect(normalizeAppSettings({}).theme).toBe('dark');
-  });
-
   it('keeps a known tuner readout and falls back to the needle for anything else', () => {
     expect(normalizeAppSettings({ tunerDisplay: 'strobe' }).tunerDisplay).toBe('strobe');
     expect(normalizeAppSettings({ tunerDisplay: 'needle' }).tunerDisplay).toBe('needle');

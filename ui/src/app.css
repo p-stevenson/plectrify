@@ -307,7 +307,7 @@
   }
 }
 
-/* Light theme. Not an inversion: white surfaces on a pale page, separated by
+/* Light themes, which only users make: the base their palette is laid over. Not an inversion: white surfaces on a pale page, separated by
    real elevation shadows, with ink near-black and the mint taken down to a teal
    dark enough to be text — the logo's colour itself is 1.1:1 on white and can
    only ever be a fill there. The page/card lightness step does the work the

@@ -37,26 +37,18 @@ export interface Appearance {
   customPalettes: Palette[];
 }
 
-const DEFAULT_DARK = 'plectrify-dark';
-const DEFAULT_LIGHT = 'plectrify-light';
+const DEFAULT_PALETTE = 'plectrify-dark';
 
-/** The first two are the stylesheet's own themes (app.css): listed so they can
-    be picked and copied, but never expanded into tokens. */
+/** All dark; a light theme is one the user makes. The first is the stylesheet's
+    own (app.css): listed so it can be picked and copied, but never expanded
+    into tokens. */
 export const PRESET_PALETTES: readonly Palette[] = [
   {
-    id: DEFAULT_DARK,
+    id: DEFAULT_PALETTE,
     name: 'Plectrify Dark',
     background: '#090a0d',
     card: '#1a1d22',
     text: '#ffffff',
-    accent: '#00ffcc',
-  },
-  {
-    id: DEFAULT_LIGHT,
-    name: 'Plectrify Light',
-    background: '#eef0f3',
-    card: '#ffffff',
-    text: '#0b0d10',
     accent: '#00ffcc',
   },
   {
@@ -66,14 +58,6 @@ export const PRESET_PALETTES: readonly Palette[] = [
     card: '#1e1e2e',
     text: '#cdd6f4',
     accent: '#cba6f7',
-  },
-  {
-    id: 'catppuccin-latte',
-    name: 'Catppuccin Latte',
-    background: '#dce0e8',
-    card: '#eff1f5',
-    text: '#4c4f69',
-    accent: '#8839ef',
   },
   {
     id: 'dracula',
@@ -122,14 +106,6 @@ export const PRESET_PALETTES: readonly Palette[] = [
     card: '#073642',
     text: '#eee8d5',
     accent: '#2aa198',
-  },
-  {
-    id: 'solarized-light',
-    name: 'Solarized Light',
-    background: '#eee8d5',
-    card: '#fdf6e3',
-    text: '#073642',
-    accent: '#268bd2',
   },
   {
     id: 'tokyo-night',
@@ -245,17 +221,17 @@ function accentTokens(accent: string, surfaces: string[], target: string) {
 }
 
 /** The CSS custom properties that turn app.css's theme into this one. Empty
-    for the stylesheet's own themes with their own accent. */
+    for the stylesheet's own theme with its own accent. */
 export function paletteTokens(appearance: Appearance): Record<string, string> {
   const palette = activePalette(appearance);
   const light = paletteMode(palette) === 'light';
   const extreme = light ? '#000000' : '#ffffff';
   const { background } = palette;
 
-  if (palette.id === DEFAULT_DARK || palette.id === DEFAULT_LIGHT) {
+  if (palette.id === DEFAULT_PALETTE) {
     if (!appearance.accentColor) return {};
-    // The lightest surface in dark, the darkest in light: app.css's own.
-    return accentTokens(palette.accent, [light ? background : '#23272c'], extreme);
+    // The menu, app.css's lightest surface.
+    return accentTokens(palette.accent, ['#23272c'], extreme);
   }
 
   // A card on the other side of the light/dark divide could not carry the same
@@ -292,7 +268,7 @@ export function paletteTokens(appearance: Appearance): Record<string, string> {
   };
 }
 
-/** Null for the stylesheet's own themes, whose colours the native side has. */
+/** Null for the stylesheet's own theme, whose colours the native side has. */
 export function windowColors(appearance: Appearance): WindowColors | null {
   const tokens = paletteTokens(appearance);
   if (!tokens['--color-space']) return null;
@@ -317,11 +293,9 @@ function normalizePalette(value: unknown): Palette | null {
   return { id, name: trimmed || 'My theme', background, card, text, accent };
 }
 
-/** The appearance keys of a settings document. `theme` alone is what files
-    from before the presets hold, so it picks between the two original themes. */
-export function normalizeAppearance(
-  value: (Partial<Appearance> & { theme?: unknown }) | null | undefined,
-): Appearance {
+/** The appearance keys of a settings document. A theme that no longer exists
+    falls back to the default. */
+export function normalizeAppearance(value: Partial<Appearance> | null | undefined): Appearance {
   const customPalettes: Palette[] = [];
   for (const entry of Array.isArray(value?.customPalettes) ? value.customPalettes : []) {
     const palette = normalizePalette(entry);
@@ -331,11 +305,7 @@ export function normalizeAppearance(
   const known = [...PRESET_PALETTES, ...customPalettes].some((p) => p.id === value?.paletteId);
   const accent = value?.accentColor;
   return {
-    paletteId: known
-      ? (value?.paletteId as string)
-      : value?.theme === 'light'
-        ? DEFAULT_LIGHT
-        : DEFAULT_DARK,
+    paletteId: known ? (value?.paletteId as string) : DEFAULT_PALETTE,
     accentColor: typeof accent === 'string' && HEX.test(accent) ? accent : '',
     cardCorners: value?.cardCorners === 'square' ? 'square' : 'rounded',
     customPalettes,

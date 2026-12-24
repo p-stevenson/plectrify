@@ -26,9 +26,9 @@ the percentage between them; click the percentage to go straight back to 100%.
 
 ### Themes
 
-**Plectrify Dark** is the default. The others are **Plectrify Light**, **Catppuccin Mocha** and
-**Latte**, **Dracula**, **Gruvbox Dark**, **Monokai**, **Nord**, **Rosé Pine**, **Solarized Dark**
-and **Light**, and **Tokyo Night**.
+**Plectrify Dark** is the default. The others are **Catppuccin Mocha**, **Dracula**, **Gruvbox
+Dark**, **Monokai**, **Nord**, **Rosé Pine**, **Solarized Dark** and **Tokyo Night**. All of them are
+dark; for a light one, make your own with a light background.
 
 Click the **Accent** swatch to use a highlight colour of your own; the arrow beside it goes back to
 the theme's. Choosing another theme also starts from that theme's own accent.

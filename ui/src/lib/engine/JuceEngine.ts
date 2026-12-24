@@ -4139,6 +4139,11 @@ export class JuceEngine implements EngineBridge {
 
     const parsed = safeParse<unknown>(text);
     this.appSettings = normalizeAppSettings(parsed);
+    // The native side paints its first frame from the file, so a theme that no
+    // longer exists has to leave it.
+    const storedTheme = (parsed as Partial<AppSettings> | null)?.theme;
+    if (storedTheme === 'light' && this.appSettings.theme === 'dark')
+      this.persistAppSettings({});
     this.pushStandbyConfig();
     this.pushWindowTheme();
     this.emitAppSettings();

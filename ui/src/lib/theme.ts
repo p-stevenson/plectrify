@@ -19,14 +19,15 @@ const MIRROR_KEY = 'plectrify.appearance';
     matches the DOM. Without this the first render would flip an already
     themed page to the default and back again on every launch. */
 export function bootAppearance(): Appearance & { theme: ThemeName } {
-  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-  let mirror: Record<string, unknown> | null = null;
+  const painted = document.documentElement.dataset.theme;
+  let mirror: (Partial<Appearance> & { theme?: unknown }) | null = null;
   try {
     mirror = JSON.parse(localStorage.getItem(MIRROR_KEY) ?? 'null');
   } catch {
-    // No usable mirror: the plain theme is what the boot script painted.
+    // No usable mirror: start from the default.
   }
-  return { ...normalizeAppearance(mirror?.theme === theme ? mirror : { theme }), theme };
+  const appearance = normalizeAppearance(mirror?.theme === painted ? mirror : null);
+  return { ...appearance, theme: paletteMode(activePalette(appearance)) };
 }
 
 /** Paint the look and keep the boot mirror in step. */

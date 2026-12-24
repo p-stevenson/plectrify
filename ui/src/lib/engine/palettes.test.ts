@@ -51,12 +51,10 @@ function expectReadable(tokens: Record<string, string>) {
 }
 
 describe('palette tokens', () => {
-  it("leaves the stylesheet's own themes alone", () => {
-    for (const paletteId of ['plectrify-dark', 'plectrify-light']) {
-      const appearance = normalizeAppearance({ paletteId });
-      expect(paletteTokens(appearance)).toEqual({});
-      expect(windowColors(appearance)).toBeNull();
-    }
+  it("leaves the stylesheet's own theme alone", () => {
+    const appearance = normalizeAppearance({ paletteId: 'plectrify-dark' });
+    expect(paletteTokens(appearance)).toEqual({});
+    expect(windowColors(appearance)).toBeNull();
   });
 
   it('changes only the accent when only the accent was changed', () => {
@@ -67,7 +65,7 @@ describe('palette tokens', () => {
     expect(tokens['--color-space']).toBeUndefined();
   });
 
-  it.each(PRESET_PALETTES.slice(2).map((p) => [p.name, p] as const))(
+  it.each(PRESET_PALETTES.slice(1).map((p) => [p.name, p] as const))(
     'keeps %s readable',
     (_, palette) => expectReadable(paletteTokens(normalizeAppearance({ paletteId: palette.id }))),
   );
@@ -77,6 +75,7 @@ describe('palette tokens', () => {
     ['a light card on a dark background', custom({ card: '#ffffff' })],
     ['a dark card on a light background', custom({ background: '#ffffff', card: '#000000' })],
     ['an accent the colour of the card', custom({ accent: '#202020' })],
+    ['light colours', custom({ background: '#eee8d5', card: '#fdf6e3', text: '#073642' })],
     ['everything mid-grey', custom({ background: '#757575', card: '#777777', text: '#777777' })],
     ['everything a lighter grey', custom({ background: '#7c7c7c', card: '#707070' })],
   ])('keeps a custom theme readable with %s', (_, palette) => expectReadable(tokensOf(palette)));
@@ -88,17 +87,25 @@ describe('palette tokens', () => {
 });
 
 describe('appearance settings', () => {
-  it('reads a settings file from before the presets', () => {
-    expect(normalizeAppSettings({ theme: 'light' })).toMatchObject({
-      paletteId: 'plectrify-light',
-      theme: 'light',
-      cardCorners: 'rounded',
+  it.each([
+    [{ theme: 'light' }],
+    [{ theme: 'light', paletteId: 'plectrify-light' }],
+    [{ theme: 'light', paletteId: 'catppuccin-latte' }],
+    [{ theme: 'light', paletteId: 'solarized-light' }],
+  ])('moves the removed light theme %o to the default', (stored) => {
+    expect(normalizeAppSettings(stored)).toMatchObject({
+      paletteId: 'plectrify-dark',
+      theme: 'dark',
+      windowColors: null,
     });
-    expect(normalizeAppSettings({ theme: 'dark' }).paletteId).toBe('plectrify-dark');
   });
 
   it('takes light or dark from the palette, not from what was stored', () => {
-    const settings = normalizeAppSettings({ theme: 'dark', paletteId: 'solarized-light' });
+    const settings = normalizeAppSettings({
+      theme: 'dark',
+      paletteId: 'custom-1',
+      customPalettes: [custom({ background: '#eee8d5' })],
+    });
     expect(settings.theme).toBe('light');
     expect(settings.windowColors?.space).toBe('#eee8d5');
   });
@@ -140,8 +147,7 @@ describe('appearance settings', () => {
     expect(normalizeAppearance({ customPalettes: [first] }).customPalettes).toEqual([first]);
   });
 
-  it('calls each preset dark or light by its background', () => {
-    const light = PRESET_PALETTES.filter((p) => paletteMode(p) === 'light').map((p) => p.id);
-    expect(light).toEqual(['plectrify-light', 'catppuccin-latte', 'solarized-light']);
+  it('offers only dark presets', () => {
+    expect(PRESET_PALETTES.map(paletteMode)).not.toContain('light');
   });
 });

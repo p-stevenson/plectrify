@@ -624,8 +624,9 @@ before shipping or refreshing one.
 A theme (`Palette` in `ui/src/lib/engine/palettes.ts`) is four colours:
 background, card, text and accent. `paletteTokens` works out every other CSS
 token from them, holding text to 4.5:1 and meter fills to 3:1, and `theme.ts`
-sets the result inline on `<html>`, over `app.css`. The two original themes stay
-in `app.css` and expand to nothing. To add a preset, add one entry to
+sets the result inline on `<html>`, over `app.css`. The default theme stays
+in `app.css` and expands to nothing. Presets are all dark; `app.css`'s light
+block serves custom themes with a light background. To add a preset, add one entry to
 `PRESET_PALETTES`; its id is stored, so never change it. Custom themes are the
 same shape, in `AppSettings.customPalettes`. `AppSettings.theme` (dark or light)
 and `windowColors` (the Windows title bar's colours, read by
