@@ -535,7 +535,7 @@
            the browse that was asked for, module and drop position intact. -->
       <div class="absolute inset-0 z-40 flex items-stretch bg-void/60 backdrop-blur-[2px]">
         <div
-          class="m-auto max-w-[min(34rem,94%)] overflow-hidden rounded-xl border border-ink/15 bg-panel shadow-2xl"
+          class="m-auto max-w-[min(34rem,94%)] overflow-hidden rounded-2xl border border-ink/15 bg-panel shadow-2xl"
         >
           <PartnershipSplash
             onContinue={() => {

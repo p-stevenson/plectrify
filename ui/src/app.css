@@ -72,6 +72,9 @@
   --shadow-panel: 0 25px 50px color-mix(in srgb, var(--color-void) 60%, transparent);
   --shadow-dialog: 0 30px 90px color-mix(in srgb, var(--color-void) 75%, transparent);
 
+  --radius-xl: 8px; /* drawer tiles and the drawer itself */
+  --radius-2xl: 10px; /* module cards and dialogs */
+
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 }
