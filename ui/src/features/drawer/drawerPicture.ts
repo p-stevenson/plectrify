@@ -77,8 +77,9 @@ export const TONE_PHOTO_ASPECT = 16 / 9;
 export const PATCH_COVER_CAPTION_PX = 44;
 
 /**
- * The box a drawer tile — patch or plugin — fills at the drawer's `size`, in
- * CSS pixels, or undefined at small, which is names only. Every tile is this one size,
+ * The smallest box of a drawer tile — patch or plugin — at the drawer's `size`,
+ * in CSS pixels, or undefined at small, which is names only. Tiles grow from it,
+ * keeping its shape, to fill the row (`stretchedTileBox`). Every tile is the same size,
  * whatever picture it shows, so a row of them lines up: as wide as a tone's
  * photo at the drawer's picture height (and never narrower than
  * `PATCH_TILE_MIN_WIDTH_CAP`), as tall as that height plus the caption band.
@@ -93,6 +94,25 @@ export function patchCoverBox(
     width: Math.max(PATCH_TILE_MIN_WIDTH_CAP, Math.round(height * TONE_PHOTO_ASPECT)),
     height: height + PATCH_COVER_CAPTION_PX,
   };
+}
+
+/** The gap between tiles above small, in CSS pixels. */
+export const TILE_GAP_PX = 8;
+
+/** The box a tile is drawn at once the drawer's grid has stretched it: as many
+    columns of `smallest` as fit in `listWidth`, sharing the width left over.
+    The grid does the layout; this only says how large a picture it needs. */
+export function stretchedTileBox(
+  smallest: { width: number; height: number },
+  listWidth: number,
+): { width: number; height: number } {
+  if (listWidth <= 0) return smallest;
+  const columns = Math.max(
+    1,
+    Math.floor((listWidth + TILE_GAP_PX) / (smallest.width + TILE_GAP_PX)),
+  );
+  const width = (listWidth + TILE_GAP_PX) / columns - TILE_GAP_PX;
+  return { width, height: (width * smallest.height) / smallest.width };
 }
 
 /** The space kept around a plugin's picture inside its tile, in CSS pixels. */

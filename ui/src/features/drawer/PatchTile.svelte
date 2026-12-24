@@ -162,7 +162,8 @@
       in the patch (the default, asked for outright) draws as the default. */
   const shown = $derived(applyLookChange(patch, lookPreview));
 
-  /** The tile's box at this size, or undefined at small (names only). */
+  /** The tile's smallest box at this size, whose shape it keeps as its grid
+      cell grows, or undefined at small (names only). */
   const cover = $derived(patchCoverBox(size));
   const compact = $derived(cover === undefined);
 
@@ -279,8 +280,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <div
   class={[
-    'patch-tile drawer-tile group relative flex flex-none cursor-grab flex-col overflow-hidden border bg-panel select-none',
-    compact ? 'compact-tile h-8 w-full rounded-lg' : 'rounded-xl',
+    'patch-tile drawer-tile group relative flex w-full flex-none cursor-grab flex-col overflow-hidden border bg-panel select-none',
+    compact ? 'compact-tile h-8 rounded-lg' : 'rounded-xl',
     compact && favorite && 'is-favorite',
     onPicture && 'on-picture',
     shown.color && 'tile-tinted',
@@ -290,8 +291,7 @@
     revealed && 'animate-reveal-pulse',
   ]}
   style={shown.color ? `--module-color:${shown.color}` : undefined}
-  style:width={cover ? `${cover.width}px` : undefined}
-  style:height={cover ? `${cover.height}px` : undefined}
+  style:aspect-ratio={cover && `${cover.width} / ${cover.height}`}
   data-reveal-id={patch.id}
   bind:this={tileEl}
   {draggable}

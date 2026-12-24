@@ -82,22 +82,21 @@
      hold another, and the press of the star is not the press of the card. -->
 <div
   class={[
-    'drawer-tile relative flex-none',
-    compact && ['compact-tile w-full', favorite && 'is-favorite'],
+    'drawer-tile relative w-full flex-none',
+    compact && ['compact-tile', favorite && 'is-favorite'],
   ]}
 >
   <button
     type="button"
     class={[
-      't3k-tile group relative flex min-w-0 flex-none border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
+      't3k-tile group relative flex w-full min-w-0 flex-none border border-dashed border-ink/25 bg-transparent text-left transition-colors hover:border-solid hover:border-accent/60 hover:bg-control-hover',
       compact
-        ? 'h-8 w-full items-center gap-2 rounded-lg pr-[calc(var(--corner-room)+0.25rem)] pl-1.5'
+        ? 'h-8 items-center gap-2 rounded-lg pr-[calc(var(--corner-room)+0.25rem)] pl-1.5'
         : 'flex-col items-center justify-center gap-2 rounded-xl px-3 py-4 text-center',
       draggable ? 'cursor-grab' : 'cursor-pointer',
       revealed && 'animate-reveal-pulse',
     ]}
-    style:width={box && `${box.width}px`}
-    style:height={box && `${box.height}px`}
+    style:aspect-ratio={box && `${box.width} / ${box.height}`}
     {draggable}
     ondragstart={startDrag}
     ondragend={onDragEnd}

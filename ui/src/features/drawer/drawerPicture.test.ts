@@ -6,6 +6,7 @@ import {
   drawnPictureHeight,
   patchCoverBox,
   pluginPictureBox,
+  stretchedTileBox,
   wholePictureHeight,
 } from './drawerPicture';
 
@@ -47,6 +48,28 @@ describe('wholePictureHeight', () => {
 describe('pluginPictureBox', () => {
   it('pads the picture on every side', () => {
     expect(pluginPictureBox({ width: 176, height: 116 })).toEqual({ width: 160, height: 100 });
+  });
+});
+
+describe('stretchedTileBox', () => {
+  const smallest = { width: 200, height: 100 };
+
+  it('shares the leftover width between the columns that fit', () => {
+    // Three columns and two 8 px gaps in 676: 220 each.
+    expect(stretchedTileBox(smallest, 676)).toEqual({ width: 220, height: 110 });
+  });
+
+  it('adds a column as soon as one fits', () => {
+    expect(stretchedTileBox(smallest, 616)).toEqual(smallest);
+    expect(stretchedTileBox(smallest, 615).width).toBeCloseTo(303.5);
+  });
+
+  it('shrinks to a list narrower than one tile', () => {
+    expect(stretchedTileBox(smallest, 150)).toEqual({ width: 150, height: 75 });
+  });
+
+  it('is the smallest box until the list is measured', () => {
+    expect(stretchedTileBox(smallest, 0)).toEqual(smallest);
   });
 });
 
