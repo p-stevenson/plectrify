@@ -121,7 +121,7 @@ import {
   type InstallProgress,
   type CatalogueState,
 } from './catalogue';
-import { decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
+import { AUTO_INSTALL_STARTER, decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
 import type { Tone3000InstallEvent, Tone3000Provenance, Tone3000State } from './tone3000';
 import {
   findTone3000Patch,
@@ -2696,6 +2696,7 @@ export class JuceEngine implements EngineBridge {
       read, so this await is ordinarily already resolved — it is here to make
       that ordering a fact rather than a race. */
   private async maybeAutoInstallStarter(): Promise<void> {
+    if (!AUTO_INSTALL_STARTER) return;
     if (this.starterChecked) return;
     await this.appSettingsLoaded;
     if (this.starterChecked) return;

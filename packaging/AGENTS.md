@@ -38,7 +38,8 @@ distributor, so its MIT notice and source pointer are in
 rebuild with `build-plugin`, an upload, and a new version/url/sha256 in that
 file — the catalogue is not involved.
 
-**A fresh installation installs the starter bundle by itself**, once, without
+**Upstream, a fresh installation installs the starter bundle by itself** (this fork
+turns that off with `AUTO_INSTALL_STARTER` in `starterBundle.ts`), once, without
 being asked. An app whose rack accepts anything and whose drawer offers nothing
 is not a product on the first launch, and the bundle is already the answer the
 Packages panel gives — so the page gives it unprompted rather than making the

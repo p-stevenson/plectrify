@@ -7,6 +7,11 @@ import type { CatalogueState } from './catalogue';
     names a bundle rather than a list of plugins. */
 export const STARTER_BUNDLE_ID = 'starter';
 
+/** Whether a fresh installation fetches that bundle without being asked. Off in
+    this fork: the bundle is prebuilt third-party plugins, so installing them is
+    left to the Packages panel's own button. */
+export const AUTO_INSTALL_STARTER: boolean = false;
+
 /** What a launch owes the starter bundle, if anything.
 
     `markAttempted` is the "never again" half and is deliberately set for cases
