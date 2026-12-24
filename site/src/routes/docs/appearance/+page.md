@@ -61,14 +61,27 @@ has its own **Look…** entry in its ⋯ menu, with the same pickers plus **Pict
 
 ### The card's picture
 
-A card can carry a picture across its top, under the title:
+A card can carry a picture across its top, under the title. It shows the first of these it has:
 
+- A picture taken for this card alone.
 - On a [TONE3000](/docs/tone3000) module, the tone's own photo.
-- Otherwise, the plugin's picture from the module drawer, if it has one. That picture belongs to
+- The plugin's picture from the module drawer, if it has one. That picture belongs to
   the plugin, so every module hosting the same plugin shows it.
 
 In **Module options**, the **Picture** row has a switch for whether this card shows its picture,
-and an image button that opens the **Picture** page for the plugin's picture:
+and an image button that opens the **Picture** page.
+
+Under **This card**, which matters when several modules host the same plugin for different jobs:
+
+- **Take a new picture** photographs this module's editor as it is set now, for this card only. The
+  camera button on the card's picture does the same in Edit mode. Standalone only. It is a
+  snapshot: change the settings and you take it again.
+- **Use plugin picture** (or **Use the tone's photo**) goes back to the shared one.
+
+The picture is saved with the rig and with any patch you save from the module. Loading a patch
+that has none puts the card back on the shared picture.
+
+Under **Every … card**, for the plugin's shared picture:
 
 - **Capture from editor** opens the plugin's editor and takes a picture of it. Standalone only.
 - **Choose image…** uses a file of your own instead.

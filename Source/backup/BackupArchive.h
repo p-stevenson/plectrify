@@ -21,12 +21,13 @@
         patches/<id>.patch
         backgrounds/<id>.jpg       the user's own rack backgrounds (issue #92),
         backgrounds/<id>.preview.jpg   with the picker's small copies
+        card-pictures/<id>.jpg     module cards' own pictures
 
-    Backgrounds are in it, unlike the drawer's plugin pictures, because they
-    cannot be made again — the file the user chose may be long gone — and a
+    Backgrounds and card pictures are in it, unlike the drawer's plugin pictures, because they
+    cannot be made again as they were — the file or the tone may be long gone — and a
     restored rig that names one would otherwise lose its look.
 
-    WHAT IS NOT IN IT, AND WHY. writeArchive names those five sources
+    WHAT IS NOT IN IT, AND WHY. writeArchive names those six sources
     explicitly rather than walking the data root, so nothing can be swept in by
     a folder appearing beside them later. Deliberately absent:
 
@@ -50,7 +51,7 @@
     THREADING. Everything here runs on the message thread and blocks it. That
     is deliberate and only defensible because the payload is JSON text measured
     in hundreds of kilobytes — the operation is over well inside a frame. The
-    backgrounds are the one exception in size, a few hundred kilobytes each,
+    pictures are the one exception in size, up to a few hundred kilobytes each,
     and are stored rather than deflated (a JPEG does not compress), so what
     they add is a file copy. If
     looper WAVs, captures or anything else measured in megabytes ever joins the
@@ -116,8 +117,8 @@ struct Result
     Calls isSafeArchiveEntryName (Catalogue.h) first — the traversal, drive
     letter and UNC gate CatalogueInstaller already puts over juce::ZipFile —
     and then narrows to this format's own shape: the manifest, settings.json,
-    working-rack.json, or exactly one file directly inside rigs/, patches/ or
-    backgrounds/.
+    working-rack.json, or exactly one file directly inside rigs/, patches/,
+    backgrounds/ or card-pictures/.
     No deeper nesting, no dotfiles, no directory entries, nothing else at all.
 
     An allow-list rather than a deny-list because the destination is the web
@@ -143,7 +144,7 @@ bool parseManifest (const juce::var& document, Manifest& out);
 //==============================================================================
 // The I/O.
 
-/** Writes the five sources under `dataRoot` into `destination`.
+/** Writes the six sources under `dataRoot` into `destination`.
 
     Through a juce::TemporaryFile, so a failure or a full disk never leaves a
     truncated archive at a path the user will later trust — the same care

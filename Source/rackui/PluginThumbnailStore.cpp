@@ -269,15 +269,8 @@ std::optional<PluginThumbnailStore::Picture> PluginThumbnailStore::load (const E
     return picture;
 }
 
-std::optional<PluginThumbnailStore::Picture> PluginThumbnailStore::store (const juce::String& name, const juce::String& format,
-                                                                          const juce::Image& picture)
+juce::Image PluginThumbnailStore::writePicture (const juce::Image& picture, const juce::File& target)
 {
-    if (name.isEmpty() || ! picture.isValid())
-        return std::nullopt;
-
-    if (! directory.createDirectory())
-        return std::nullopt;
-
     const auto size = fitWithin (picture.getWidth(), picture.getHeight(), maxWidth, maxHeight);
     auto scaled = scaleDown (picture.convertedToFormat (juce::Image::ARGB), size);
 
@@ -289,12 +282,24 @@ std::optional<PluginThumbnailStore::Picture> PluginThumbnailStore::store (const 
     }
 
     juce::MemoryOutputStream jpeg;
-    if (! encodeJpeg (flat, jpeg))
+    if (! encodeJpeg (flat, jpeg) || ! writeAtomically (target, jpeg.getData(), jpeg.getDataSize()))
+        return {};
+    return flat;
+}
+
+std::optional<PluginThumbnailStore::Picture> PluginThumbnailStore::store (const juce::String& name, const juce::String& format,
+                                                                          const juce::Image& picture)
+{
+    if (name.isEmpty() || ! picture.isValid())
+        return std::nullopt;
+
+    if (! directory.createDirectory())
         return std::nullopt;
 
     const auto stem = fileStemFor (name, format);
     const auto imageFile = imageFor (directory, stem);
-    if (! writeAtomically (imageFile, jpeg.getData(), jpeg.getDataSize()))
+    const auto flat = writePicture (picture, imageFile);
+    if (! flat.isValid())
         return std::nullopt;
 
     // The copies before the sidecar: a picture is listed by its sidecar, and

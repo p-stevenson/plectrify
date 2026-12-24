@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { flip } from 'svelte/animate';
   import { cubicOut } from 'svelte/easing';
   import {
+    ArrowCounterClockwiseIcon,
     CircleNotchIcon,
     PowerIcon,
     ArrowSquareOutIcon,
@@ -14,6 +15,7 @@
     SlidersHorizontalIcon,
     PaletteIcon,
     TrayIcon,
+    CameraIcon,
     ImageIcon,
     CaretRightIcon,
     CaretLeftIcon,
@@ -22,8 +24,10 @@
   } from 'phosphor-svelte';
   import type { RackModule, RackPictures } from '../../lib/engine/types';
   import {
+    describeThumbnailFailure,
     pictureCopyFor,
     type PluginPicture,
+    type ThumbnailFailure,
     type ThumbnailStatus,
   } from '../../lib/engine/pluginThumbnails';
   import PluginPicturePanel from '../drawer/PluginPicturePanel.svelte';
@@ -51,6 +55,7 @@
   import Popover from '../../lib/components/Popover.svelte';
   import InlineRenameInput from '../../lib/components/InlineRenameInput.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
+  import RowButton from '../../lib/components/RowButton.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
   import PatchBar from './PatchBar.svelte';
   import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
@@ -177,6 +182,13 @@
         (pluginThumbnails.ts). Shared by every module hosting that plugin, and
         managed from the drawer, not from here (issue #84). */
     pluginPicture?: PluginPicture;
+    /** This card's own picture, shown instead of the tone's photo or the
+        plugin's picture. */
+    cardPicture?: PluginPicture;
+    /** Photograph this module's editor for this card alone. Resolves with why
+        it failed, or null. Absent where capturing is not offered. */
+    onCaptureCardPicture?: () => Promise<ThumbnailFailure | null>;
+    onClearCardPicture: () => void;
     /** Settings → Rack pictures: each card's own choice, or Show all / Hide
         all over every card (`AppSettings.rackPictures`). */
     rackPictures?: RackPictures;
@@ -245,6 +257,9 @@
     showInDrawerBlocked,
     pluginPicture,
     pictureActions,
+    cardPicture,
+    onCaptureCardPicture,
+    onClearCardPicture,
     rackPictures = 'perModule',
     pictureScale = 1,
     onRemove,
@@ -407,7 +422,15 @@
   /** Whether this card shows a picture at all: Settings' Show all or Hide
       all, else its own Show / Hide (issue #84). */
   const pictureShown = $derived(showsCardPicture(module.picture, rackPictures));
-  const artwork = $derived(pictureShown && !artworkFailed ? module.tone3000?.imageUrl : undefined);
+  /** The card's own picture; one whose file is gone falls back like the rest. */
+  let cardPictureFailed = $derived.by(() => {
+    void cardPicture?.image;
+    return false;
+  });
+  const ownArt = $derived(pictureShown && !cardPictureFailed ? cardPicture : undefined);
+  const artwork = $derived(
+    pictureShown && !ownArt && !artworkFailed ? module.tone3000?.imageUrl : undefined,
+  );
 
   /** The plugin's drawer picture, on every card that has one and is not
       showing a tone's photo — the tone wins, and a tone whose photo never
@@ -419,12 +442,28 @@
     return false;
   });
   const plugArt = $derived(
-    pictureShown && !artwork && !pluginPictureFailed ? pluginPicture : undefined,
+    ownArt ?? (pictureShown && !artwork && !pluginPictureFailed ? pluginPicture : undefined),
   );
+
+  let cardCapture = $state<'idle' | 'capturing' | ThumbnailFailure>('idle');
+  const captureBlocked = $derived(
+    cardCapture === 'capturing' || pictureActions?.captureBusy === true,
+  );
+
+  async function captureCardPicture() {
+    if (!onCaptureCardPicture || captureBlocked) return;
+    cardCapture = 'capturing';
+    cardCapture = (await onCaptureCardPicture()) ?? 'idle';
+    if (cardCapture === 'idle') return;
+    // The camera button has no room to say why it failed; the menu does.
+    menuOpen = true;
+    await tick(); // opening resets the page
+    menuPage = 'picture';
+  }
 
   /** Whether there is any picture the card could show, shown or not — what
       offers the Picture choice in the menu. */
-  const hasPicture = $derived(!!module.tone3000?.imageUrl || !!pluginPicture);
+  const hasPicture = $derived(!!module.tone3000?.imageUrl || !!pluginPicture || !!cardPicture);
 
   /** The Picture page's preview: the plugin's picture (not a tone's photo —
       that is the tone's, and nothing here changes it), at the copy that covers
@@ -737,7 +776,7 @@
       loading="lazy"
       decoding="async"
       draggable="false"
-      onerror={() => (pluginPictureFailed = true)}
+      onerror={() => (ownArt ? (cardPictureFailed = true) : (pluginPictureFailed = true))}
     />
   {/if}
 {/snippet}
@@ -867,6 +906,18 @@
               </button>
             {/if}
           {/if}
+        {/if}
+        {#if editing && hasCover && onCaptureCardPicture && !module.missing}
+          <div class={['cover-camera', { 'cover-camera-busy': cardCapture === 'capturing' }]}>
+            <IconButton
+              label="Take a new picture for this card"
+              class="text-white"
+              disabled={captureBlocked}
+              onclick={captureCardPicture}
+            >
+              <CameraIcon size={15} weight="bold" aria-hidden="true" />
+            </IconButton>
+          </div>
         {/if}
         <!-- In edit mode the header doubles as the move handle, like a window's
            title bar: drag it to any insert gap — or onto the Remove pill that
@@ -1680,6 +1731,31 @@
                 <CaretLeftIcon size={13} weight="bold" aria-hidden="true" />
                 <span>Picture</span>
               </button>
+              <div class="flex flex-col p-1.5 text-[.8rem]">
+                <span class="menu-picture-heading">This card</span>
+                {#if onCaptureCardPicture}
+                  <RowButton dense disabled={captureBlocked} onclick={captureCardPicture}>
+                    <CameraIcon size={15} aria-hidden="true" />
+                    <span class="flex-1 truncate">Take a new picture</span>
+                  </RowButton>
+                {/if}
+                {#if module.cardPicture}
+                  <RowButton dense onclick={onClearCardPicture}>
+                    <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
+                    <span class="flex-1 truncate">
+                      {module.tone3000?.imageUrl ? "Use the tone's photo" : 'Use plugin picture'}
+                    </span>
+                  </RowButton>
+                {/if}
+                {#if cardCapture !== 'idle'}
+                  <p class="px-2 text-xs leading-snug text-muted" role="status">
+                    {cardCapture === 'capturing'
+                      ? 'Capturing the editor…'
+                      : describeThumbnailFailure(cardCapture)}
+                  </p>
+                {/if}
+              </div>
+              <span class="menu-picture-heading px-1.5">Every {module.name} card</span>
               <!-- The same panel the drawer's picture menu shows. -->
               <PluginPicturePanel
                 pluginName={module.name}
@@ -2709,6 +2785,27 @@
     outline: var(--focus-ring);
     outline-offset: var(--focus-out);
     border-radius: 999px;
+  }
+  .cover-camera {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 1;
+    border-radius: 8px;
+    background: rgb(0 0 0 / 0.6);
+    color: white;
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .module-cover:hover .cover-camera,
+  .cover-camera:focus-within,
+  .cover-camera-busy {
+    opacity: 1;
+  }
+  .menu-picture-heading {
+    padding: 0 8px 2px;
+    color: var(--color-muted);
+    font-size: 11px;
   }
   .menu-picture-note {
     margin: 0;

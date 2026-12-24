@@ -1,5 +1,6 @@
 #include <JuceHeader.h>
 
+#include "CardPictureStore.h"
 #include "PluginThumbnailStore.h"
 
 #include <iostream>
@@ -232,6 +233,28 @@ namespace
         check (! S::isServedName ("crashed.list"), "the crash list is not served");
         check (! S::isServedName ("seeded.list"), "the seeded list is not served");
     }
+
+    void testCardPictures()
+    {
+        const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                             .getChildFile ("plectrify-card-picture-tests-" + juce::Uuid().toString());
+        CardPictureStore store (dir);
+        const auto first = store.store (solid (juce::Colours::red, 1200, 800));
+        const auto second = store.store (solid (juce::Colours::blue));
+
+        check (first && second && first->id != second->id, "every card picture gets its own id");
+        check (first && first->width == 600 && first->height == 400, "a card picture is scaled to the stored size");
+        if (first)
+        {
+            const auto name = first->id + ".jpg";
+            check (CardPictureStore::isServedName (name), "a stored card picture is servable");
+            check (dir.getChildFile (name).existsAsFile(), "a later capture leaves an earlier picture alone");
+        }
+        check (! store.store ({}), "an empty image is not stored");
+        check (! CardPictureStore::isServedName ("../settings.json"), "no other file is served");
+        check (! CardPictureStore::isServedName ("../0123456789abcdef0123456789abc.jpg"), "no path is served");
+        dir.deleteRecursively();
+    }
 }
 
 int main()
@@ -241,6 +264,7 @@ int main()
     testFit();
     testBlank();
     testRoundTrip();
+    testCardPictures();
 
     if (failures == 0)
         std::cout << "All plugin thumbnail tests passed\n";

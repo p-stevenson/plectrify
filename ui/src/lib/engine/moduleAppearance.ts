@@ -69,6 +69,24 @@ export function asModulePicture(v: unknown): ModulePicture | undefined {
   return oneOf(MODULE_PICTURES, v);
 }
 
+/** A picture that belongs to one card rather than to its plugin. The engine
+    keeps the file; `EngineBridge.cardPictureUrl` turns the id into an address.
+    The size travels with it so the card is laid out before the file loads. */
+export interface CardPicture {
+  id: string;
+  width: number;
+  height: number;
+}
+
+/** The id becomes part of a file address, so its shape is checked exactly. */
+export function asCardPicture(v: unknown): CardPicture | undefined {
+  const { id, width, height } = (v ?? {}) as Partial<CardPicture>;
+  if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id)) return undefined;
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return undefined;
+  if (width! <= 0 || height! <= 0) return undefined;
+  return { id, width: width!, height: height! };
+}
+
 /** A card's whole look as it is worn: every field absent is that dimension's
     default (no colour, subtle, no icon, no texture, picture shown). The shape
     `RackModule` carries, and what the look pickers read. */

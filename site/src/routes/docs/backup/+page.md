@@ -29,6 +29,7 @@ can show you what is inside.
 | Songs, setlists and MIDI bindings               | Loop recordings                       |
 | Preferences — theme, zoom, standby, tuner       | This computer's audio device settings |
 | Your own rack background images                 |                                       |
+| Pictures taken for a single card                |                                       |
 
 The right-hand column is deliberate rather than an oversight.
 

@@ -108,6 +108,10 @@ public:
     bool wasSeeded (const juce::String& name, const juce::String& format) const;
     void markSeeded (const juce::String& name, const juce::String& format);
 
+    /** Scales `picture` to the stored size, flattens it and writes it to
+        `target` as JPEG. Returns what was written, or an invalid image. */
+    static juce::Image writePicture (const juce::Image& picture, const juce::File& target);
+
     // --- Pure rules, pinned by Plectrify.PluginThumbnails ---------------------
 
     /** The stored size: sharp at 2x in the hover preview and on the drawer's

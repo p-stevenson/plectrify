@@ -46,6 +46,7 @@ import {
 } from './looperSessions';
 import { sanitizeTrigger } from './midi';
 import type {
+  CardPicture,
   ModuleIcon,
   ModulePicture,
   ModuleStyleVariant,
@@ -55,6 +56,7 @@ import {
   applyLookChange,
   asModuleColor,
   asModuleIcon,
+  asCardPicture,
   asModulePicture,
   asModuleTexture,
   asStyleVariant,
@@ -79,8 +81,10 @@ import {
   applyThumbnailBatch,
   applyThumbnailEvent,
   applyThumbnailStatus,
+  asThumbnailFailure,
   EMPTY_THUMBNAILS,
   type PluginThumbnailState,
+  type ThumbnailFailure,
 } from './pluginThumbnails';
 import {
   IDLE_UPDATE_INSTALL,
@@ -267,6 +271,8 @@ interface ModuleMeta {
   texture?: ModuleTexture;
   /** Show/hide the card's picture. See `RackModule.picture`. */
   picture?: ModulePicture;
+  /** The card's own picture. See `RackModule.cardPicture`. */
+  cardPicture?: CardPicture;
   /** Learned MIDI press trigger toggling the module's bypass. See `RackModule.midi`. */
   midi?: MidiTrigger;
   /** The TONE3000 tone loaded onto this module. See `RackModule.tone3000`. */
@@ -387,6 +393,15 @@ function bootHostKind(): 'standalone' | 'plugin' | undefined {
     .__JUCE__?.initialisationData?.host;
   const kind = Array.isArray(pushed) ? pushed[0] : undefined;
   return kind === 'standalone' || kind === 'plugin' ? kind : undefined;
+}
+
+/** Where the engine serves card pictures, baked in beside the host kind. */
+function cardPictureRoot(): string | undefined {
+  const pushed = (
+    window as unknown as { __JUCE__?: { initialisationData?: { cardPictures?: unknown[] } } }
+  ).__JUCE__?.initialisationData?.cardPictures;
+  const root = Array.isArray(pushed) ? pushed[0] : undefined;
+  return typeof root === 'string' ? root : undefined;
 }
 
 /** Whether this page's bridge is the one that garbled non-ASCII text before it
@@ -915,6 +930,7 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('rigCaptured', (data) => this.resolvePending(data));
     b?.addEventListener('rigApplied', (data) => this.resolvePending(data));
     b?.addEventListener('moduleStateCaptured', (data) => this.resolvePending(data));
+    b?.addEventListener('cardPictureCaptured', (data) => this.resolvePending(data));
     b?.addEventListener('levelCaptureRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileReadChunk', (data) => this.resolveFileReadChunk(data));
@@ -1217,6 +1233,34 @@ export class JuceEngine implements EngineBridge {
     if (style.picture !== undefined)
       m.picture = style.picture === null ? undefined : asModulePicture(style.picture);
     this.afterMetaChange(moduleId, false);
+  }
+
+  async captureCardPicture(moduleId: string): Promise<ThumbnailFailure | null> {
+    let reply: Record<string, unknown>;
+    try {
+      reply = await this.request('captureCardPicture', { moduleId });
+    } catch {
+      return 'unavailable';
+    }
+    const cardPicture = asCardPicture(reply);
+    if (!cardPicture) return asThumbnailFailure(reply.reason);
+    if (!this.rack.some((m) => m.id === moduleId)) return 'closed';
+    // A patch being previewed would take the picture away again when it ends.
+    this.settlePreview(moduleId);
+    this.metaFor(moduleId).cardPicture = cardPicture;
+    this.afterMetaChange(moduleId, false);
+    return null;
+  }
+
+  clearCardPicture(moduleId: string): void {
+    this.settlePreview(moduleId);
+    this.metaFor(moduleId).cardPicture = undefined;
+    this.afterMetaChange(moduleId, false);
+  }
+
+  cardPictureUrl(id: string): string | undefined {
+    const root = cardPictureRoot();
+    return root && `${root}${id}.jpg`;
   }
 
   setModuleMidi(moduleId: string, trigger: MidiTrigger | null): void {
@@ -1560,6 +1604,8 @@ export class JuceEngine implements EngineBridge {
     // category, so rebuilding the doc would silently drop it.
     const doc: StoredPatch = {
       ...storedFromModule(mod, existing.name),
+      // The picture's file is on this machine only, so a pack must not name it.
+      ...(shipped ? { cardPicture: undefined } : {}),
       category: existing.category,
       // Carried forward for the same reason as the category, and it matters
       // more: recapturing a TONE3000 patch must not strip the tone's identity,
@@ -1621,6 +1667,7 @@ export class JuceEngine implements EngineBridge {
     m.icon = look.icon;
     m.texture = look.texture;
     m.picture = look.picture;
+    m.cardPicture = patch.cardPicture;
     // Assigned unconditionally, unlike the look above: this says which tone the
     // module is playing *now*, so loading an ordinary patch over a TONE3000 one
     // has to clear it. A stale credit is worse than none.
@@ -3307,6 +3354,7 @@ export class JuceEngine implements EngineBridge {
         icon: meta.icon,
         texture: meta.texture,
         picture: meta.picture,
+        cardPicture: meta.cardPicture,
         tone3000: meta.tone3000,
         bypassed: n.bypassed,
         acceptsMidi: n.acceptsMidi,
@@ -3798,6 +3846,7 @@ export class JuceEngine implements EngineBridge {
         icon: meta.icon,
         texture: meta.texture,
         picture: meta.picture,
+        cardPicture: meta.cardPicture,
         midi: meta.midi,
         tone3000: meta.tone3000,
         laneId: capturedNodes.find((n) => n.id === t.id)?.laneId,
@@ -3842,6 +3891,7 @@ export class JuceEngine implements EngineBridge {
         icon: asModuleIcon(m.icon),
         texture: asModuleTexture(m.texture),
         picture: asModulePicture(m.picture),
+        cardPicture: asCardPicture(m.cardPicture),
         midi: sanitizeTrigger(m.midi),
         // Same gate as the triggers and appearance ids: a hand-edited rig must
         // not plant a half-built credit — or an image URL — in the live meta.
@@ -4125,6 +4175,7 @@ export class JuceEngine implements EngineBridge {
         icon: asModuleIcon(m.icon),
         texture: asModuleTexture(m.texture),
         picture: asModulePicture(m.picture),
+        cardPicture: asCardPicture(m.cardPicture),
         midi: sanitizeTrigger(m.midi),
         tone3000: isTone3000Provenance(m.tone3000) ? m.tone3000 : undefined,
         knobs: m.knobs.map((k) => ({ ...k, knobId: uid('knob'), midi: sanitizeTrigger(k.midi) })),
@@ -4388,6 +4439,7 @@ export class JuceEngine implements EngineBridge {
           icon: meta.icon,
           texture: meta.texture,
           picture: meta.picture,
+          cardPicture: meta.cardPicture,
           midi: meta.midi,
           tone3000: meta.tone3000,
           laneId: node.laneId,

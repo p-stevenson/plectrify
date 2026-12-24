@@ -65,6 +65,8 @@ void testEntryAllowList()
     check (isBackupEntryName ("backgrounds/0123456789abcdef.jpg"), "a background is allowed");
     check (isBackupEntryName ("backgrounds/0123456789abcdef.preview.jpg"),
            "a background's preview is allowed");
+    check (isBackupEntryName ("card-pictures/0123456789abcdef0123456789abcdef.jpg"), "a card picture is allowed");
+    check (! isBackupEntryName ("card-pictures/nested/x.jpg"), "a nested card picture path is refused");
     check (! isBackupEntryName ("backgrounds/nested/x.jpg"), "a nested background path is refused");
 
     // Traversal and absolute paths, which isSafeArchiveEntryName owns.
@@ -146,6 +148,7 @@ void testRoundTrip()
     write (source.dir.getChildFile ("patches/patch-b.patch"), R"({"name":"Clean"})");
     write (source.dir.getChildFile ("backgrounds/0123456789abcdef.jpg"), "jpeg");
     write (source.dir.getChildFile ("backgrounds/0123456789abcdef.preview.jpg"), "small");
+    write (source.dir.getChildFile ("card-pictures/0123456789abcdef0123456789abcdef.jpg"), "card");
 
     // Present in the data root, and none of it the user's work.
     write (source.dir.getChildFile ("tone3000/credentials.json"), R"({"token":"secret"})");
@@ -185,6 +188,7 @@ void testRoundTrip()
     write (target.dir.getChildFile ("rigs/stale-r9.rig"), R"({"modules":[]})");
     write (target.dir.getChildFile ("patches/patch-old.patch"), R"({"name":"Old"})");
     write (target.dir.getChildFile ("backgrounds/fedcba9876543210.jpg"), "old");
+    write (target.dir.getChildFile ("card-pictures/fedcba9876543210fedcba9876543210.jpg"), "old");
     write (target.dir.getChildFile ("audio_settings.xml"), "<THISMACHINE/>");
     write (target.dir.getChildFile ("known_plugins.xml"), "<SCANNEDHERE/>");
     write (target.dir.getChildFile ("restore_in_progress"), "restoring");
@@ -199,6 +203,10 @@ void testRoundTrip()
            "a background arrives with its preview");
     check (! target.dir.getChildFile ("backgrounds/fedcba9876543210.jpg").existsAsFile(),
            "a background the archive does not carry is gone");
+    check (target.dir.getChildFile ("card-pictures/0123456789abcdef0123456789abcdef.jpg").loadFileAsString() == "card",
+           "a card picture arrives");
+    check (! target.dir.getChildFile ("card-pictures/fedcba9876543210fedcba9876543210.jpg").existsAsFile(),
+           "a card picture the archive does not carry is gone");
 
     check (target.dir.getChildFile ("rigs/blues-r1.rig").loadFileAsString() == R"({"modules":["amp"]})",
            "a rig arrives with its contents");
@@ -548,6 +556,7 @@ void testResetRemovesTargetsAndSparesTheRest()
     write (root.getChildFile ("looper-sessions/take.wav"), "RIFF");
     write (root.getChildFile ("plugin-thumbnails/vst3-0123456789abcdef.jpg"), "jpg");
     write (root.getChildFile ("backgrounds/0123456789abcdef.jpg"), "jpg");
+    write (root.getChildFile ("card-pictures/0123456789abcdef0123456789abcdef.jpg"), "jpg");
     write (root.getChildFile ("tone3000/credentials.json"), "{\"token\":\"t\"}");
     write (root.getChildFile ("WebView2-Tone3000/EBWebView/Cookies"), "c");
     write (root.getChildFile ("WebKit-Tone3000/cookies.sqlite"), "c");

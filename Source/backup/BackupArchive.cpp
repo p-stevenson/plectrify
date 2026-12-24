@@ -14,6 +14,7 @@ namespace
     const char* const rigsDir      = "rigs";
     const char* const patchesDir   = "patches";
     const char* const backgroundsDir = "backgrounds";
+    const char* const cardPicturesDir = "card-pictures";
 
     // Written by the page around a session restore, and meaningless to another
     // machine: a stale sentinel quarantines the session it finds beside it.
@@ -76,7 +77,8 @@ bool isBackupEntryName (const juce::String& entryName)
     const auto directory = normalised.substring (0, slash);
     const auto fileName  = normalised.substring (slash + 1);
 
-    if (directory != rigsDir && directory != patchesDir && directory != backgroundsDir)
+    if (directory != rigsDir && directory != patchesDir && directory != backgroundsDir
+        && directory != cardPicturesDir)
         return false;
 
     return isPlainFileName (fileName);
@@ -182,6 +184,9 @@ Result writeArchive (const juce::File& destination, const juce::File& dataRoot,
     for (const auto& background : backgroundFiles)
         builder.addFile (background, 0, entryNameFor (backgroundsDir, background.getFileName()));
 
+    for (const auto& picture : filesIn (dataRoot.getChildFile (cardPicturesDir), "*.jpg"))
+        builder.addFile (picture, 0, entryNameFor (cardPicturesDir, picture.getFileName()));
+
     // Through a temporary, so a full disk or a failed write never leaves a
     // truncated archive at a path the user will later trust.
     juce::TemporaryFile temporary (destination);
@@ -250,6 +255,7 @@ Result readArchive (const juce::File& source, const juce::File& dataRoot)
     dataRoot.getChildFile (rigsDir).deleteRecursively();
     dataRoot.getChildFile (patchesDir).deleteRecursively();
     dataRoot.getChildFile (backgroundsDir).deleteRecursively();
+    dataRoot.getChildFile (cardPicturesDir).deleteRecursively();
     dataRoot.getChildFile (settingsFile).deleteFile();
     dataRoot.getChildFile (workingFile).deleteFile();
     dataRoot.getChildFile (restoreSentinel).deleteFile();
