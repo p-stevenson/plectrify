@@ -111,6 +111,7 @@
   /* Text ladder, below --color-ink and above --color-muted. */
   --ink-body: color-mix(in srgb, var(--color-ink) 80%, transparent);
   --ink-quiet: color-mix(in srgb, var(--color-ink) 58%, transparent);
+  --ink-hint: color-mix(in srgb, var(--color-ink) 45%, transparent);
   --ink-off: color-mix(in srgb, var(--color-ink) 28%, transparent);
 
   /* Radii. Four steps, replacing eight ad-hoc values between .25 and .6rem.
@@ -120,6 +121,10 @@
   --ctl-r-sm: 0.35rem; /* inputs, list rows, dense actions */
   --ctl-r-md: 0.45rem; /* pill buttons, rail buttons */
   --ctl-r-lg: 0.6rem; /* cards, tiles */
+
+  /* The darkest a module's own colour is drawn, as OKLCH lightness. Raised by
+     palettes whose cards are lighter than the default's. */
+  --module-tint-min: 0.55;
 
   /* A module card's control cell: the grid column every knob, switch and meter
      sits in (and every empty "+" slot fills), and the face drawn inside it.
@@ -241,6 +246,7 @@
   --color-control-on: var(--fill-on);
   --color-control-body: var(--ink-body);
   --color-control-quiet: var(--ink-quiet);
+  --color-control-hint: var(--ink-hint);
   --color-control-off: var(--ink-off);
 
   --radius-control-xs: var(--ctl-r-xs);
@@ -310,7 +316,8 @@
 
    Unlayered on purpose — :root[data-theme='light'] (0,2,0) outranks the
    :root,:host (0,1,0) that @theme compiles to, so this wins wherever it sets a
-   value and inherits the dark default everywhere it doesn't. */
+   value and inherits the dark default everywhere it doesn't. The palettes in
+   lib/engine/palettes.ts override both from <html>'s inline style. */
 :root[data-theme='light'] {
   color-scheme: light;
 
@@ -323,6 +330,7 @@
      there had every tile melting into the chrome. */
   --color-panel: #ffffff;
   --color-panel-solid: #ffffff;
+  --color-tile: #eef2f7; /* a drawer tile with no colour of its own */
   --color-menu: #ffffff;
   --color-knob: #e4e7ec;
   --color-well: #e9ecf0;
@@ -365,6 +373,15 @@
   /* The hairline *between* two bright surfaces is where an edge is most easily
      lost, so the veils go up a step. */
   --ink-k: 1.5;
+}
+
+/* Square corners (Settings → Appearance): cards, tiles, panels and dialogs lose
+   their rounding; buttons, fields and knobs keep theirs. */
+:root[data-corners='square'] {
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --ctl-r-lg: 0px;
 }
 
 @layer base {

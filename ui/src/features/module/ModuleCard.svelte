@@ -1915,7 +1915,7 @@
     z-index: 50;
   }
   .module-editing .module-header {
-    border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
+    border-radius: calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px) 0 0;
   }
 
   /* Everything inside the card's frame, in two layers that only do anything
@@ -1941,7 +1941,7 @@
   }
   .module-clip {
     position: relative;
-    border-radius: calc(1rem - 1px);
+    border-radius: calc(var(--radius-2xl) - 1px);
   }
 
   /* The level bar (features/levels) floats above the card, so the card itself
@@ -2193,11 +2193,11 @@
     /* The panel does not clip (its docks hang outside it), so the cover
        rounds itself to the card's inner radius: the top corners always, the
        bottom ones too when nothing sits below it. */
-    border-radius: calc(1rem - 1px) calc(1rem - 1px) 0 0;
+    border-radius: calc(var(--radius-2xl) - 1px) calc(var(--radius-2xl) - 1px) 0 0;
     overflow: hidden;
   }
   .module-cover:not(:has(+ .module-body)) {
-    border-radius: calc(1rem - 1px);
+    border-radius: calc(var(--radius-2xl) - 1px);
   }
   .cover-art {
     position: absolute;
@@ -2422,7 +2422,7 @@
        share one set of rules. The dark floor only lifts colours darker than
        every palette entry, so looks saved from the palette are untouched;
        without it a near-black pick would tint the card invisibly. */
-    --module-tint: oklch(from var(--module-color) max(l, 0.55) c h);
+    --module-tint: oklch(from var(--module-color) max(l, var(--module-tint-min)) c h);
     /* Re-point the accent to the module colour so every accent-driven element
        inside the card (knob indicators, meters, LEDs) adopts it. Custom
        properties cascade, so this reaches all descendants. */

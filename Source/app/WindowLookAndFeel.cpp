@@ -19,31 +19,23 @@ namespace
         return juce::Font (juce::FontOptions { 18.0f, juce::Font::bold });
     }
 
-    /** One theme's worth of chrome colours. The values mirror the CSS tokens in
-        ui/src/app.css (--color-space/-chrome-solid/-danger/-muted/-ink) so the
-        title bar reads as the same surface as the page beneath it. */
-    struct Palette
-    {
-        juce::uint32 space;
-        juce::uint32 surface; // --color-chrome-solid
-        juce::uint32 danger;
-        juce::uint32 muted;
-        juce::uint32 ink;
-        float inkK;           // --ink-k: light veils need more ink to read
-    };
+    using Theme = WindowLookAndFeel::Theme;
 
     // Flat: the bar is the toolbar's own opaque chrome colour, so the two read
     // as one frame, with no gradient and no coloured seam or border.
-    constexpr Palette darkPalette  { 0xff090a0d, 0xff111418, 0xffff3b5c, 0xffa5abb5, 0xffffffff, 1.0f };
-    constexpr Palette lightPalette { 0xffeef0f3, 0xfff8f9fa, 0xffc31435, 0xff59606b, 0xff0b0d10, 1.5f };
+    constexpr Theme darkTheme;
+    constexpr Theme lightTheme { 0xffeef0f3, 0xfff8f9fa, 0xffc31435, 0xff59606b, 0xff0b0d10, 1.5f };
 
-    constexpr const Palette& paletteFor (WindowLookAndFeel::Theme theme)
+    /** Reads `#rrggbb` into `target`, leaving it alone for anything else. */
+    void readColour (const juce::var& value, juce::uint32& target)
     {
-        return theme.light ? lightPalette : darkPalette;
+        const auto text = value.toString();
+        if (text.length() == 7 && text[0] == '#' && text.substring (1).containsOnly ("0123456789abcdefABCDEF"))
+            target = 0xff000000u | (juce::uint32) text.substring (1).getHexValue32();
     }
 
     /** `color-mix(in srgb, ink N%, base)`: the page's veil idiom, flattened. */
-    juce::Colour inkOver (const Palette& palette, juce::uint32 base, float amount)
+    juce::Colour inkOver (const Theme& palette, juce::uint32 base, float amount)
     {
         return juce::Colour (base).interpolatedWith (juce::Colour (palette.ink),
                                                      juce::jlimit (0.0f, 1.0f, amount * palette.inkK));
@@ -61,7 +53,7 @@ namespace
                           bool shouldDrawButtonAsHighlighted,
                           bool shouldDrawButtonAsDown) override
         {
-            const auto& palette = paletteFor (lookAndFeel.getTheme());
+            const auto& palette = lookAndFeel.getTheme();
             const bool isClose = buttonType == juce::DocumentWindow::closeButton;
             const bool isActive = shouldDrawButtonAsHighlighted || shouldDrawButtonAsDown;
 
@@ -147,7 +139,7 @@ void WindowLookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window
     if (width <= 0 || height <= 0)
         return;
 
-    const auto& palette = paletteFor (theme);
+    const auto& palette = theme;
 
     // The toolbar beneath is this same colour, so the seam between them is the
     // toolbar's own neutral divider (--toolbar-divider: ink 8% × ink-k).
@@ -191,31 +183,28 @@ void WindowLookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window
                              juce::Justification::centredLeft, 1);
 }
 
-WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromPayload (const juce::var& payload)
+WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromSettings (const juce::var& settings)
 {
-    Theme result;
-    result.light = payload["theme"].toString() == "light";
+    auto result = settings["theme"].toString() == "light" ? lightTheme : darkTheme;
+
+    const auto colours = settings["windowColors"];
+    readColour (colours["space"], result.space);
+    readColour (colours["chrome"], result.surface);
+    readColour (colours["danger"], result.danger);
+    readColour (colours["muted"], result.muted);
+    readColour (colours["ink"], result.ink);
     return result;
 }
 
 WindowLookAndFeel::Theme WindowLookAndFeel::Theme::fromSettingsFile (const juce::File& settingsFile)
 {
-    Theme result; // dark: what a fresh installation paints
-
-    if (! settingsFile.existsAsFile())
-        return result;
-
-    const auto settings = juce::JSON::parse (settingsFile);
-    if (! settings.isObject())
-        return result; // unreadable: normalizeAppSettings takes the defaults too
-
-    result.light = settings["theme"].toString() == "light";
-    return result;
+    // A missing or unreadable file parses to nothing, which reads as dark.
+    return fromSettings (juce::JSON::parse (settingsFile));
 }
 
 juce::Colour WindowLookAndFeel::getWindowBackgroundColour() const
 {
-    return juce::Colour (paletteFor (theme).space);
+    return juce::Colour (theme.space);
 }
 
 juce::Button* WindowLookAndFeel::createDocumentWindowButton (int buttonType)
@@ -258,7 +247,7 @@ void WindowLookAndFeel::drawResizableWindowBorder (juce::Graphics& graphics,
                                                     const juce::BorderSize<int>&,
                                                     juce::ResizableWindow&)
 {
-    const auto& palette = paletteFor (theme);
+    const auto& palette = theme;
 
     // A neutral edge a step lighter (dark) or darker (light) than the page.
     graphics.setColour (inkOver (palette, palette.space, 0.16f));

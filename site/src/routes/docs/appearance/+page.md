@@ -13,7 +13,9 @@ Open **Settings** in the sidebar and expand **Appearance**.
 
 | Setting            | What it does                                                                                                           |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| **Theme**          | **Dark** (the default) or **Light**.                                                                                   |
+| **Theme**          | The colours of the whole interface. See _Themes_ below.                                                                |
+| **Accent**         | The highlight colour of the theme in use.                                                                              |
+| **Card corners**   | **Rounded** (the default) or **Square**, for module cards, drawer tiles, panels and dialogs.                           |
 | **Rack zoom**      | Scales the rack (the module cards and the chain) from 50% to 200%, in 5% steps.                                        |
 | **Interface zoom** | Scales everything around the rack (toolbar, sidebar and status bar) over the same 50% to 200% range.                   |
 | **Rack pictures**  | **Per module**, **Show all** or **Hide all**: whether module cards show their picture. See _The card's picture_ below. |
@@ -21,6 +23,25 @@ Open **Settings** in the sidebar and expand **Appearance**.
 The two zooms are separate on purpose. On a laptop on a music stand you might want big cards and
 small chrome; on a large monitor, the other way round. Each one has **−** and **+** buttons with
 the percentage between them; click the percentage to go straight back to 100%.
+
+### Themes
+
+**Plectrify Dark** is the default. The others are **Plectrify Light**, **Catppuccin Mocha** and
+**Latte**, **Dracula**, **Gruvbox Dark**, **Monokai**, **Nord**, **Rosé Pine**, **Solarized Dark**
+and **Light**, and **Tokyo Night**.
+
+Click the **Accent** swatch to use a highlight colour of your own; the arrow beside it goes back to
+the theme's. Choosing another theme also starts from that theme's own accent.
+
+To make your own, choose the theme closest to what you want and click **New theme from this one**.
+The copy is selected at once and shows its **Name** and its **Background**, **Cards**, **Text** and
+**Accent** colours. Changes apply as you make them, with nothing to save. The bin button deletes the
+theme you are on.
+
+Plectrify works out every other colour from those four. Text or an accent that would be too hard to
+read on your background is lightened or darkened on screen, while the colour you picked is kept.
+
+Your themes are part of a [backup](/docs/backup).
 
 Module colours are stored once and drawn to suit whichever theme is on, so switching theme never
 leaves you with a card you cannot read.

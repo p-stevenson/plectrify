@@ -34,6 +34,7 @@
     XIcon,
   } from 'phosphor-svelte';
   import { onDestroy, onMount, tick } from 'svelte';
+  import AppearanceTheme from './AppearanceTheme.svelte';
   import BackgroundCard from './BackgroundCard.svelte';
   import SettingsSection from '../../lib/components/AccordionSection.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
@@ -54,6 +55,7 @@
     parseHidePluginDrag,
     showPlugin,
   } from '../../lib/engine/hiddenPlugins';
+  import { activePalette } from '../../lib/engine/palettes';
   import { pluginIdentityKey } from '../../lib/engine/patches';
   import type { PluginInfo } from '../../lib/engine/types';
   import {
@@ -160,8 +162,7 @@
 
   /** Shared text styles: the grey line under a group of rows, and the small
       caps that name a block inside an open group. */
-  const hintClass =
-    'px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]';
+  const hintClass = 'px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35] text-control-hint';
   const subheadClass =
     'px-[.6rem] pt-[.5rem] pb-[.2rem] text-[.6rem] font-semibold tracking-[.14em] text-muted uppercase';
 
@@ -194,7 +195,7 @@
       : `${midiBindingCount} ${midiBindingCount === 1 ? 'binding' : 'bindings'}`,
   );
 
-  const themeLabel = $derived(appSettings.theme === 'light' ? 'Light' : 'Dark');
+  const themeLabel = $derived(activePalette(appSettings).name);
 
   /** Clamp and round to the 0.05 grid the engine normalizes to — otherwise
       repeated ± clicks accumulate float error until the echo corrects them. */
@@ -619,10 +620,7 @@
             <span class="flex min-w-0 flex-1 flex-col gap-[.1rem]">
               <!-- The heading already names the feature; this row is its on/off. -->
               <span class="text-[.8rem] font-medium text-control-body">On</span>
-              <span
-                id={standbyHintId}
-                class="text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-              >
+              <span id={standbyHintId} class="text-[.7rem] leading-[1.35] text-control-hint">
                 Saves CPU and RAM while the guitar is quiet.
               </span>
             </span>
@@ -868,18 +866,7 @@
         open={openSection === 'appearance'}
         onToggle={() => toggleSection('appearance')}
       >
-        <CardRow label="Theme" class="font-sans text-[.8rem] font-medium">
-          <SegmentedControl
-            label="Theme"
-            class="h-(--ctl-field-height)"
-            value={appSettings.theme}
-            options={[
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
-            ]}
-            onSelect={(theme) => onSetAppSettings({ theme })}
-          />
-        </CardRow>
+        <AppearanceTheme {appSettings} {onSetAppSettings} />
         {@render scaleRow(
           'Rack zoom',
           'rack zoom',
@@ -1022,9 +1009,7 @@
           <p
             class={[
               'px-[.6rem] pb-[.4rem] text-[.7rem] leading-[1.35]',
-              backup.phase === 'failed' && !resetFailed
-                ? 'text-warn'
-                : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]',
+              backup.phase === 'failed' && !resetFailed ? 'text-warn' : 'text-control-hint',
             ]}
             role="status"
             title={backup.path || undefined}
@@ -1053,7 +1038,7 @@
                   size={12}
                   aria-hidden="true"
                   class={[
-                    'mx-[.1rem] shrink-0 text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)] transition-transform',
+                    'mx-[.1rem] shrink-0 text-control-hint transition-transform',
                     copiesOpen && 'rotate-90',
                   ]}
                 />
@@ -1063,9 +1048,7 @@
                       >· {safetyCopies.length}</span
                     ></span
                   >
-                  <span
-                    class="truncate text-[.7rem] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-                  >
+                  <span class="truncate text-[.7rem] text-control-hint">
                     Newest: {describeSafetyCopyKind(safetyCopies[0]).toLowerCase()}, {formatSafetyCopyAge(
                       safetyCopies[0],
                       now,
@@ -1102,16 +1085,10 @@
                       disabled={busy}
                       onclick={() => (confirmCopy = copy.id)}
                     >
-                      <Icon
-                        size={13}
-                        aria-hidden="true"
-                        class="shrink-0 text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-                      />
+                      <Icon size={13} aria-hidden="true" class="shrink-0 text-control-hint" />
                       <span class="flex min-w-0 flex-1 flex-col">
                         <span class="truncate">{formatSafetyCopyTime(copy, now)}</span>
-                        <span
-                          class="truncate text-[.7rem] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-                        >
+                        <span class="truncate text-[.7rem] text-control-hint">
                           {describeSafetyCopy(copy)}
                         </span>
                       </span>
@@ -1172,9 +1149,7 @@
           class={[
             'px-[.6rem] text-[.7rem] leading-[1.35]',
             (resetting || resetFailed) && 'pb-[.4rem]',
-            resetFailed
-              ? 'text-warn'
-              : 'text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]',
+            resetFailed ? 'text-warn' : 'text-control-hint',
           ]}
           role="status"
         >

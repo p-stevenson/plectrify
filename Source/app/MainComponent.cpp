@@ -388,7 +388,7 @@ void MainComponent::changeListenerCallback (juce::ChangeBroadcaster* source)
 void MainComponent::handleSetWindowTheme (const juce::var& payload)
 {
     if (onWindowThemeChanged != nullptr)
-        onWindowThemeChanged (WindowLookAndFeel::Theme::fromPayload (payload));
+        onWindowThemeChanged (WindowLookAndFeel::Theme::fromSettings (payload));
 }
 
 void MainComponent::emitBackupState (const juce::String& action, const juce::String& phase,

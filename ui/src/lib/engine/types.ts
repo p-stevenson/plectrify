@@ -1,3 +1,4 @@
+import type { Appearance, WindowColors } from './palettes';
 import type { Tone3000Provenance } from './tone3000';
 import type {
   CardPicture,
@@ -427,7 +428,7 @@ export interface EngineBusyState {
   loading?: RackLoadingProgress;
 }
 
-/** Which colour theme the UI paints in. Deliberately explicit rather than
+/** Which kind of colour theme the UI paints in. Deliberately explicit rather than
     following the OS: on stage the right choice is set by the room's lighting,
     not by whatever Windows happens to be doing. */
 export type ThemeName = 'dark' | 'light';
@@ -558,7 +559,7 @@ export type FavoritesSort = 'name' | 'starred' | 'custom';
     choice, or every card's picture shown or hidden whatever the card says. */
 export type RackPictures = 'perModule' | 'showAll' | 'hideAll';
 
-export interface AppSettings {
+export interface AppSettings extends Appearance {
   /** Visual scale applied to the rack workspace (0.5 to 1.5). */
   rackZoom: number;
   /** Visual scale applied to the chrome around the rack — top toolbar, tools
@@ -697,10 +698,13 @@ export interface AppSettings {
       switch. Deliberately kept out of the rig files: which scene is showing
       is workspace state, not rig content. */
   lastSceneByRig: Record<string, string>;
-  /** Colour theme for the whole UI. Mirrored into localStorage by App.svelte so
-      index.html's boot script can paint it before the first frame — the engine's
-      own copy only lands after an async file read. */
+  /** Whether the chosen palette is a dark or a light one. Follows `paletteId`
+      and is never set by itself; stored for index.html's boot script and the
+      native side, which know nothing of palettes. */
   theme: ThemeName;
+  /** Derived like `theme`: the native window frame's colours, or null when the
+      palette is one of the two it already has. */
+  windowColors: WindowColors | null;
   /** Which tuner readout the status bar draws. Defaults to the needle: the
       strobe is opt-in because it trades coarse range for fine resolution, and
       because it is pure motion (see the reduced-motion fallback). */

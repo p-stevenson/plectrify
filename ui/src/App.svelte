@@ -9,7 +9,7 @@
   import { JuceEngine, juceAvailable } from './lib/engine/JuceEngine';
   import { DEFAULT_APP_SETTINGS } from './lib/engine/appSettings';
   import { legacyPluginExtension } from './lib/engine/legacyPlugins';
-  import { applyTheme, bootTheme } from './lib/theme';
+  import { applyAppearance, bootAppearance } from './lib/theme';
   import { dismissSplash } from './lib/splash';
   import type { EngineBridge, PluginScanState } from './lib/engine/EngineBridge';
   import {
@@ -94,11 +94,11 @@
   let routing = $state.raw<RoutingState>({ groups: [] });
   let busy = $state<EngineBusyState>({ isBusy: true });
   let status = $state.raw<StatusState>({ ...DEFAULT_STATUS_STATE });
-  // Theme is seeded from the boot mirror rather than the plain defaults:
+  // The look is seeded from the boot mirror rather than the plain defaults:
   // subscribeAppSettings emits synchronously with the defaults before the
   // engine's stored copy has been read, and a dark default here would flash
   // over the page index.html already painted light.
-  let appSettings = $state<AppSettings>({ ...DEFAULT_APP_SETTINGS, ...bootTheme() });
+  let appSettings = $state<AppSettings>({ ...DEFAULT_APP_SETTINGS, ...bootAppearance() });
   let sceneState = $state.raw<SceneState>({ scenes: [], activeSceneId: null });
   // Plugin-internal drift: a plugin changed its own state (native editor edit,
   // program switch) — invisible to the rack signature but part of a rig save.
@@ -384,7 +384,7 @@
   // later change. <html> rather than the app's own root div because <body>
   // paints the page and the resize handles and tooltips render outside it.
   // Effect: writes the document root and localStorage, outside this tree.
-  $effect(() => applyTheme(appSettings.theme));
+  $effect(() => applyAppearance(appSettings));
 
   // Auto Standby's activity ping. The engine can only see the guitar input, so
   // silent interaction — editing a rig, reading the manual with the window

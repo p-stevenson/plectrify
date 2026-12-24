@@ -1481,7 +1481,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 0.75rem;
+    border-radius: var(--radius-xl);
     background: color-mix(in srgb, var(--color-ink) 4%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 12%, transparent);
     pointer-events: none;

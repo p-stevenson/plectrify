@@ -260,8 +260,8 @@
       0 0 0 4px color-mix(in srgb, var(--drawer-accent, var(--color-accent)) 25%, transparent);
   }
   :global(:root[data-theme='light']) .plugin-tile {
-    --color-panel: rgb(238 242 247 / 0.94);
-    --color-panel-solid: #eef2f7;
+    --color-panel: color-mix(in srgb, var(--color-tile) 94%, transparent);
+    --color-panel-solid: var(--color-tile);
   }
 
   /* The cover and its scrim: PatchTile's, which explains both. */

@@ -5,13 +5,13 @@ import type {
   MidiTrigger,
   NeedlePrecision,
   StrobePrecision,
-  ThemeName,
   Tone3000Architecture,
   ToolId,
   TunerDisplayMode,
 } from './types';
 import { TONE3000_ARCHITECTURES } from './types';
 import { isMidiTrigger } from './midi';
+import { activePalette, normalizeAppearance, paletteMode, windowColors } from './palettes';
 import { asSwitchLabels, normalizePositions } from './knobLayout';
 import { isLegacyNamDefault, namDefaultKnobs } from './tone3000';
 import { normalizeHiddenPlugins } from './hiddenPlugins';
@@ -119,7 +119,9 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   storedTextRepaired: false,
   activeRigId: '',
   lastSceneByRig: {},
+  ...normalizeAppearance(null),
   theme: 'dark',
+  windowColors: null,
   tunerDisplay: 'needle',
   tunerStrobePrecision: 2,
   tunerNeedlePrecision: 2,
@@ -167,13 +169,8 @@ const TOOL_ID_SET: Record<ToolId, true> = {
 
 export const TOOL_IDS: readonly ToolId[] = Object.keys(TOOL_ID_SET) as ToolId[];
 
-/** Guard the theme union: an unknown or renamed theme falls back rather than
-    leaving the UI unstyled. */
-function themeName(value: unknown): ThemeName {
-  return value === 'light' || value === 'dark' ? value : DEFAULT_APP_SETTINGS.theme;
-}
-
-/** Guard the tuner-readout union, same shape as themeName. Falls back to the
+/** Guard the tuner-readout union, falling back rather than
+    leaving the status bar blank. Falls back to the
     needle, which works at any window width and needs no motion. */
 function tunerDisplayMode(value: unknown): TunerDisplayMode {
   return value === 'needle' || value === 'strobe' ? value : DEFAULT_APP_SETTINGS.tunerDisplay;
@@ -376,6 +373,7 @@ export function normalizeAppSettings(value: unknown): AppSettings {
   // what those two produced.
   const songs = normalizeSongs(candidate?.songs);
   const setlists = normalizeSetlists(candidate?.setlists, songs);
+  const appearance = normalizeAppearance(candidate);
   return {
     rackZoom: scaleFactor(
       candidate?.rackZoom,
@@ -456,7 +454,9 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     storedTextRepaired: candidate?.storedTextRepaired === true,
     activeRigId: typeof candidate?.activeRigId === 'string' ? candidate.activeRigId : '',
     lastSceneByRig: sceneMap(candidate?.lastSceneByRig),
-    theme: themeName(candidate?.theme),
+    ...appearance,
+    theme: paletteMode(activePalette(appearance)),
+    windowColors: windowColors(appearance),
     tunerDisplay: tunerDisplayMode(candidate?.tunerDisplay),
     tunerStrobePrecision: strobePrecision(candidate?.tunerStrobePrecision),
     tunerNeedlePrecision: needlePrecision(candidate?.tunerNeedlePrecision),

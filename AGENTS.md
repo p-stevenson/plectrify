@@ -619,6 +619,21 @@ limit publishing it: read
 [`ui/src/features/jamtracks/AGENTS.md`](ui/src/features/jamtracks/AGENTS.md)
 before shipping or refreshing one.
 
+### Colour themes
+
+A theme (`Palette` in `ui/src/lib/engine/palettes.ts`) is four colours:
+background, card, text and accent. `paletteTokens` works out every other CSS
+token from them, holding text to 4.5:1 and meter fills to 3:1, and `theme.ts`
+sets the result inline on `<html>`, over `app.css`. The two original themes stay
+in `app.css` and expand to nothing. To add a preset, add one entry to
+`PRESET_PALETTES`; its id is stored, so never change it. Custom themes are the
+same shape, in `AppSettings.customPalettes`. `AppSettings.theme` (dark or light)
+and `windowColors` (the Windows title bar's colours, read by
+`WindowLookAndFeel`) are derived from the palette on every read, never set.
+Square corners are `data-corners` on `<html>`, which zeroes the card-sized
+radius tokens: give a new card, tile or panel one of those, not a literal
+radius.
+
 ### Rack background
 
 An optional picture, own image or live output-reactive effect behind the rack
@@ -669,7 +684,7 @@ OS.
   retries rather than losing the file. Those three legacy names are frozen in
   `patches.ts` — they name what is on users' disks, not what Plectrify writes, so
   a later rename must leave them alone.
-- `settings.json` — app preferences (e.g. rack zoom).
+- `settings.json` — app preferences (e.g. rack zoom, colour themes).
 - `window.json` — the standalone window's un-maximised rectangle and whether it
   was maximised, written by `MainWindow` (`Source/app/Main.cpp`) on the way out
   and checked on launch against the displays attached now

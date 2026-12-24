@@ -139,8 +139,7 @@
     openSection = lastOpenSection = openSection === id ? null : id;
   }
 
-  const hintClass =
-    'text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]';
+  const hintClass = 'text-[.7rem] leading-[1.35] text-control-hint';
 
   interface ActionRow {
     id: MidiActionId;
