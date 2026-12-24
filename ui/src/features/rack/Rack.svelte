@@ -100,8 +100,10 @@
   import {
     pluginPictureFor,
     thumbnailStatusFor,
+    type PluginPicture,
     type PluginThumbnailState,
   } from '../../lib/engine/pluginThumbnails';
+  import type { CardPicture } from '../../lib/engine/moduleAppearance';
 
   interface Props {
     engine: EngineBridge;
@@ -342,6 +344,11 @@
       onChoose: () => engine.choosePluginThumbnail(plugin.id),
       onRemove: () => engine.removePluginThumbnail(plugin),
     };
+  }
+
+  function cardPictureOf(picture: CardPicture | undefined): PluginPicture | undefined {
+    const image = picture && engine.cardPictureUrl(picture.id);
+    return image ? { image, size: picture, copies: [] } : undefined;
   }
 
   /** Asked from the module menu, which exists only in edit mode — so the
@@ -1890,6 +1897,11 @@
                 showInDrawerBlocked={blockedReason(drawerTarget(m))}
                 pluginPicture={pluginPictureFor(pluginThumbnails, m)}
                 pictureActions={pictureActions(m)}
+                cardPicture={cardPictureOf(m.cardPicture)}
+                onCaptureCardPicture={pictureCapture
+                  ? () => engine.captureCardPicture(m.id)
+                  : undefined}
+                onClearCardPicture={() => engine.clearCardPicture(m.id)}
                 rackPictures={appSettings.rackPictures}
                 pictureScale={cardPictureScale}
                 onRemove={() => engine.removeModule(m.id)}
@@ -2462,6 +2474,7 @@
               {pluginScan}
               blacklisted={blacklistedPlugins}
               thumbnails={pluginThumbnails}
+              cardPictureUrl={(id) => engine.cardPictureUrl(id)}
               {pictureCapture}
               onCapturePicture={(plugin) => engine.capturePluginThumbnail(plugin.id)}
               onChoosePicture={(plugin) => engine.choosePluginThumbnail(plugin.id)}

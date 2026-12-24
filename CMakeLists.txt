@@ -384,6 +384,7 @@ set(PLECTRIFY_ENGINE_SOURCES
     Source/rackui/NativeWindowCaptureLinux.cpp
     Source/rackui/NativeWindowCaptureWindows.cpp
     Source/rackui/BackgroundImageStore.cpp
+    Source/rackui/CardPictureStore.cpp
     Source/rackui/PluginEditorWindow.cpp
     Source/rackui/PluginThumbnailStore.cpp
     Source/tone3000/NamStateCodec.cpp
@@ -1359,6 +1360,7 @@ if (BUILD_TESTING)
     juce_add_console_app(PlectrifyPluginThumbnailTests PRODUCT_NAME "Plectrify Plugin Thumbnail Tests")
     juce_generate_juce_header(PlectrifyPluginThumbnailTests)
     target_sources(PlectrifyPluginThumbnailTests PRIVATE
+        Source/rackui/CardPictureStore.cpp
         Source/rackui/PluginThumbnailStore.cpp
         Tests/rackui/PluginThumbnailTests.cpp)
     target_include_directories(PlectrifyPluginThumbnailTests PRIVATE Source/rackui)

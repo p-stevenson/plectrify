@@ -10,12 +10,12 @@ The per-user root (*Persistence* in the root AGENTS.md) is the user's whole body
 grew a **Backup** card it had no way out: no export, no import and no file
 dialog anywhere in the app. `Source/backup/BackupArchive.{h,cpp}` is the whole feature
 — a plain zip named `*.plectrifybackup` holding `settings.json`,
-`working-rack.json`, `rigs/`, `patches/` and `backgrounds/` (stored, not
+`working-rack.json`, `rigs/`, `patches/`, `backgrounds/` and `card-pictures/` (both stored, not
 deflated: JPEG does not compress), plus a `plectrify-backup.json`
 manifest recording the format version, the writing app version and platform, and
 the counts. Any zip tool opens one.
 
-**`writeArchive` names its five sources rather than walking the root**, so a
+**`writeArchive` names its six sources rather than walking the root**, so a
 backup can never grow a file because one appeared beside them. What is left out
 is left out for a reason: `tone3000/credentials.json` is a bearer token,
 `known_plugins.xml` names this machine's plugin paths, `looper-sessions/` is

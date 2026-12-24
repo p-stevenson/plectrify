@@ -713,6 +713,10 @@ OS.
   edge 2560, plus `<id>.preview.jpg` for the picker), stored and served like
   `plugin-thumbnails/` (`BackgroundImageStore`). Work, so backed up and reset.
   See *Rack background*.
+- `card-pictures/` — pictures taken for one module card (`<id>.jpg`,
+  `CardPictureStore`), named by id from rigs, patches and sessions. Several may
+  name one file, so none is deleted when a card is retaken or cleared. Backed up
+  and reset.
 - `tone3000/credentials.json` + `state.json` — the connected TONE3000 account,
   and the browser window's size, position, monitor, page and scroll offset.
   **The one path `resolveAppFile` refuses to hand the web page**: everything else
@@ -747,7 +751,7 @@ model), and on Linux likewise `~/.vst3`; the install markers live inside it at
 
 Settings → **Backup** writes and restores a `*.plectrifybackup` zip of the
 user's work (`settings.json`, `working-rack.json`, `rigs/`, `patches/`,
-`backgrounds/` — never the TONE3000 credentials, the plugin cache or
+`backgrounds/`, `card-pictures/` — never the TONE3000 credentials, the plugin cache or
 `audio_settings.xml`), and Settings → **Reset** returns the standalone to a
 fresh installation by scheduling the wipe for the next process. Both are
 standalone-only (`HostCapabilities::backup`) and report on the `backupState`

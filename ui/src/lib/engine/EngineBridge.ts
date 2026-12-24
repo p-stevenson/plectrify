@@ -20,7 +20,7 @@ import type {
   TemplateParamValue,
 } from './types';
 import type { BackupState, SafetyCopy } from './backup';
-import type { PluginThumbnailState } from './pluginThumbnails';
+import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails';
 import type { PluginFormat } from './legacyPlugins';
 import type { UpdateInstallState } from './updateInstall';
 import type { InstallFinished, InstallProgress, CatalogueState } from './catalogue';
@@ -212,6 +212,14 @@ export interface EngineBridge {
       variant, icon, texture, picture (see `ModuleStyleUpdate` for the undefined/null
       semantics). Persisted by the engine and travels with rigs and patches. */
   setModuleStyle(moduleId: string, style: ModuleStyleUpdate): void;
+  /** Photograph this module's editor as it is set now and give the picture to
+      this card alone. Resolves with why it failed, or null when it worked.
+      Standalone only (HostCapabilities.thumbnailBatch). */
+  captureCardPicture(moduleId: string): Promise<ThumbnailFailure | null>;
+  /** Go back to the picture the card shows without one of its own. */
+  clearCardPicture(moduleId: string): void;
+  /** The address of a card picture, or undefined when it cannot be served. */
+  cardPictureUrl(id: string): string | undefined;
   /** Bind (or clear with null) the MIDI press trigger that toggles this
       module's bypass. Persisted with the rig content. */
   setModuleMidi(moduleId: string, trigger: MidiTrigger | null): void;

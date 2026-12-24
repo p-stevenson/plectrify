@@ -1,12 +1,19 @@
 import type { Patch, PluginInfo, RackModule } from './types';
 import { pluginFormatOf, type PluginFormat } from './legacyPlugins';
 import type {
+  CardPicture,
   ModuleIcon,
   ModulePicture,
   ModuleStyleVariant,
   ModuleTexture,
 } from './moduleAppearance';
-import { asModuleIcon, asModulePicture, asModuleTexture, asStyleVariant } from './moduleAppearance';
+import {
+  asCardPicture,
+  asModuleIcon,
+  asModulePicture,
+  asModuleTexture,
+  asStyleVariant,
+} from './moduleAppearance';
 import type { LookChange } from './moduleAppearance';
 import { normalizePositions } from './knobLayout';
 import { isTone3000Provenance, type Tone3000Provenance } from './tone3000';
@@ -83,6 +90,8 @@ export interface StoredPatch {
   icon?: ModuleIcon | typeof STORED_NONE;
   texture?: ModuleTexture | typeof STORED_NONE;
   picture?: ModulePicture;
+  /** See `Patch.cardPicture`. */
+  cardPicture?: CardPicture;
   knobs: Patch['knobs'];
   /** A heading from before tags, read as a tag. See `Patch.category`. */
   category?: string;
@@ -193,6 +202,7 @@ export function storedFromModule(module: RackModule, name: string): StoredPatch 
     icon: module.icon,
     texture: module.texture,
     picture: module.picture,
+    cardPicture: module.cardPicture,
     knobs: normalizePositions(module.params).map((p) => ({
       paramIndex: p.paramIndex,
       label: p.label,
@@ -278,6 +288,7 @@ export function toPatch(id: string, doc: StoredPatch, readOnly = false, devSourc
     pluginFormat: doc.pluginFormat,
     displayName: doc.displayName,
     ...patchLookOf(doc),
+    cardPicture: asCardPicture(doc.cardPicture),
     knobs: doc.knobs,
     category: doc.category,
     order: typeof doc.order === 'number' && Number.isFinite(doc.order) ? doc.order : undefined,

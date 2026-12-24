@@ -1,5 +1,6 @@
 import type { Tone3000Provenance } from './tone3000';
 import type {
+  CardPicture,
   ModuleIcon,
   ModulePicture,
   ModuleStyleVariant,
@@ -111,6 +112,9 @@ export interface RackModule {
       plugin's drawer picture). Unset means Show. Counts only while
       `AppSettings.rackPictures` is `perModule`. UI-only, saved like `color`. */
   picture?: ModulePicture;
+  /** The card's own picture, shown instead of the tone's photo or the plugin's
+      picture. UI-only, saved like `color`. */
+  cardPicture?: CardPicture;
   bypassed: boolean;
   /** True when the hosted plugin takes MIDI at all — the only modules that
       offer the "Receive MIDI" switch. Absent means it does not (or is
@@ -324,6 +328,9 @@ export interface Patch {
   icon?: ModuleIcon | null;
   texture?: ModuleTexture | null;
   picture?: ModulePicture | null;
+  /** The card's own picture. Unlike the look above, a patch without one takes
+      the card's away on load: it would show another patch's settings. */
+  cardPicture?: CardPicture;
   knobs: KnobDef[];
   /** A heading the patch was filed under before the drawer had tags, or the
       one a pack's `patch.json` names. Nothing writes it any more: the drawer

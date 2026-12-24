@@ -112,6 +112,16 @@ under memory pressure, so the page does not unload pictures far from view. Two h
 the page (held memory, stalled scrolling) and copies sent as data URLs (the page
 held every picture's bytes whether shown or not).
 
+**A card can have a picture of its own** (fork addition), for a plugin used
+several times in one rack. `RackModule.cardPicture` holds the id and size of a
+file in `card-pictures/`; it wins over the tone's photo and the plugin's picture,
+and a missing file falls back to them. The camera button on the cover and the
+menu's Picture page take it (`captureCardPicture`, a `request()` answered by
+`cardPictureCaptured`), through the same `captureModuleEditor` as the plugin's
+picture. It is saved in rigs, sessions and patches. Unlike the rest of the look,
+loading a patch without one clears it, since it would show another patch's
+settings. Pack patches never carry one: the file is on one machine only.
+
 **Module cards show the same picture** (issue #84) as their **cover** (#102):
 full width across the top of the card, with the header laid over it on a black
 scrim and the controls in a padded band below — the tone's photo wins, and the

@@ -12,6 +12,7 @@ const juce::StringArray& targets()
         "rigs",
         "patches",
         "backgrounds",
+        "card-pictures",
 
         // Layouts older builds wrote and the page still migrates on launch: left
         // behind, they would bring the old patches and session straight back

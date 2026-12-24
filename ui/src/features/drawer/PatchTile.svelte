@@ -73,6 +73,9 @@
         drawerPicture.ts). Keyed by name + format, so a dimmed tile has one
         too. */
     pluginPicture?: { src: string };
+    /** The address of the patch's own picture, shown before a tone's photo or
+        the plugin's picture. */
+    cardPicture?: string;
     /** The drawer's size (`AppSettings.drawerPluginSize`, its size switch),
         which sets the tile's box (`patchCoverBox`). Small is names only: no
         picture or photo, just the title (and a TONE3000 tone's credit). */
@@ -121,6 +124,7 @@
     revealed = false,
     clickToTag = false,
     pluginPicture,
+    cardPicture,
     rackPictures = 'perModule',
     size = 'medium',
     onDragStart,
@@ -166,7 +170,18 @@
       arrive — offline, or a tone taken down. One flag, and the tile goes back
       to being an ordinary patch tile. */
   let artworkFailed = $state(false);
-  const artwork = $derived(artworkFailed || compact ? undefined : patch.tone3000?.imageUrl);
+  let cardPictureFailed = $derived.by(() => {
+    void cardPicture;
+    return false;
+  });
+  const ownPicture = $derived(
+    !compact && cardPicture && !cardPictureFailed && showsCardPicture(shown.picture, rackPictures)
+      ? { src: cardPicture }
+      : undefined,
+  );
+  const artwork = $derived(
+    artworkFailed || compact || ownPicture ? undefined : patch.tone3000?.imageUrl,
+  );
   /** The plugin picture failed to load; reset when a different copy is
       handed in (a retake, or another zoom), which may well arrive. */
   let pictureFailed = $derived.by(() => {
@@ -176,9 +191,10 @@
   /** The plugin picture to draw, if any. Reads the previewed look, so hovering
       Show or Hide in the Look popover shows the difference on the tile. */
   const picture = $derived(
-    !compact && pluginPicture && !pictureFailed && showsCardPicture(shown.picture, rackPictures)
-      ? pluginPicture
-      : undefined,
+    ownPicture ??
+      (!compact && pluginPicture && !pictureFailed && showsCardPicture(shown.picture, rackPictures)
+        ? pluginPicture
+        : undefined),
   );
   /** A picture fills the tile: the caption sits on the black scrim, in light
       text whatever the theme, as a card's header does over its cover. */
@@ -318,7 +334,7 @@
           loading="lazy"
           decoding="async"
           draggable="false"
-          onerror={() => (pictureFailed = true)}
+          onerror={() => (ownPicture ? (cardPictureFailed = true) : (pictureFailed = true))}
         />
       {:else}
         <span class="tile-placeholder">

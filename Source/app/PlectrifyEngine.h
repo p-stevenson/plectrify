@@ -9,6 +9,7 @@
 #include "LooperSessionStore.h"
 #include "PluginEditorWindow.h"
 #include "PluginManager.h"
+#include "CardPictureStore.h"
 #include "PluginThumbnailStore.h"
 #include "RackProcessor.h"
 #include "StandbyController.h"
@@ -593,13 +594,24 @@ private:
     void scheduleThumbnailCapture (juce::uint32 nodeUid, int delayMs);
     void captureThumbnail (juce::uint32 nodeUid);
 
-    /** The user's capture asked from a module in the rack: the picture is that
-        module's own editor, showing the plugin as it is set now, not a fresh
-        instance at its defaults. Opens the editor if it is closed (and closes
-        it again afterwards), waits for it to paint, reads it back and replaces
-        any picture. One at a time, and never during a batch run. */
+    /** Receives a captured editor, or an invalid image and a failure token. */
+    using EditorCaptured = std::function<void (const juce::Image&, const juce::String& failure)>;
+
+    /** Reads back a rack module's own editor, showing the plugin as it is set
+        now, not a fresh instance at its defaults. Opens the editor if it is
+        closed (and closes it again afterwards) and waits for it to paint. One
+        at a time, and never during a batch run: callers check
+        `canCaptureEditor` first. */
+    void captureModuleEditor (juce::AudioProcessorGraph::NodeID nodeID, EditorCaptured onDone);
+    juce::Image readModuleEditor (juce::uint32 nodeUid, juce::String& failure);
+    bool canCaptureEditor() const;
+
+    /** Makes that capture the picture of the module's plugin. */
     void captureModuleThumbnail (juce::AudioProcessorGraph::NodeID nodeID);
-    void finishModuleThumbnail (juce::uint32 nodeUid, PluginEditorWindow* openedHere);
+
+    /** Makes that capture the picture of one card (`captureCardPicture` ->
+        `cardPictureCaptured`). The page keeps the id with the card's look. */
+    void handleCaptureCardPicture (const juce::var& payload);
     bool moduleThumbnailRunning = false;
     void emitPluginThumbnail (const juce::String& name, const juce::String& format,
                               const PluginThumbnailStore::Picture& picture);
@@ -608,6 +620,7 @@ private:
     void emitThumbnailsFrom (std::shared_ptr<std::vector<PluginThumbnailStore::Entry>> entries, size_t index);
 
     PluginThumbnailStore thumbnails { plectrify::appDataDir().getChildFile ("plugin-thumbnails") };
+    CardPictureStore cardPictures { plectrify::appDataDir().getChildFile ("card-pictures") };
     std::unique_ptr<juce::FileChooser> thumbnailChooser;
 
     // --- The rack's background (issue #92) ----------------------------------

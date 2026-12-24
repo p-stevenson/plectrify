@@ -116,6 +116,12 @@ const FAILURES: readonly ThumbnailFailure[] = [
   'writeFailed',
 ];
 
+export function asThumbnailFailure(reason: unknown): ThumbnailFailure {
+  return FAILURES.includes(reason as ThumbnailFailure)
+    ? (reason as ThumbnailFailure)
+    : 'unavailable';
+}
+
 function identityOf(data: unknown): string | null {
   const event = data as { name?: unknown; format?: unknown } | null;
   if (typeof event?.name !== 'string' || event.name === '') return null;
@@ -182,11 +188,7 @@ export function applyThumbnailStatus(
   if (phase !== 'capturing' && phase !== 'done' && phase !== 'failed') return state;
 
   const next: ThumbnailStatus = { phase };
-  if (phase === 'failed') {
-    next.reason = FAILURES.includes(event.reason as ThumbnailFailure)
-      ? (event.reason as ThumbnailFailure)
-      : 'unavailable';
-  }
+  if (phase === 'failed') next.reason = asThumbnailFailure(event.reason);
 
   const status = new Map(state.status);
   status.set(key, next);

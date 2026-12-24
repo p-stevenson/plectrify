@@ -2,6 +2,7 @@
 #include "AppPaths.h"
 #include "BackgroundImageStore.h"
 #include "CataloguePictureCache.h"
+#include "CardPictureStore.h"
 #include "PluginThumbnailStore.h"
 
 #include <cstring>
@@ -105,6 +106,22 @@ std::optional<juce::WebBrowserComponent::Resource> provideUiResource (const juce
 
         juce::MemoryBlock picture;
         if (! appDataDir().getChildFile ("plugin-thumbnails").getChildFile (name).loadFileAsData (picture))
+            return std::nullopt;
+
+        std::vector<std::byte> bytes (picture.getSize());
+        std::memcpy (bytes.data(), picture.getData(), picture.getSize());
+        return juce::WebBrowserComponent::Resource { std::move (bytes), "image/jpeg" };
+    }
+
+    // A module card's own picture, under the same rule.
+    if (rel.startsWith (CardPictureStore::servedPrefix))
+    {
+        const auto name = rel.fromFirstOccurrenceOf (CardPictureStore::servedPrefix, false, false);
+        if (! CardPictureStore::isServedName (name))
+            return std::nullopt;
+
+        juce::MemoryBlock picture;
+        if (! appDataDir().getChildFile ("card-pictures").getChildFile (name).loadFileAsData (picture))
             return std::nullopt;
 
         std::vector<std::byte> bytes (picture.getSize());

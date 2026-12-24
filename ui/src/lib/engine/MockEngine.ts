@@ -46,6 +46,7 @@ import {
   asModulePicture,
   asModuleTexture,
   asStyleVariant,
+  type CardPicture,
 } from './moduleAppearance';
 import { firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
@@ -69,6 +70,7 @@ import {
   applyThumbnailStatus,
   EMPTY_THUMBNAILS,
   type PictureCopy,
+  type ThumbnailFailure,
   type PluginThumbnailState,
 } from './pluginThumbnails';
 import { IDLE_UPDATE_INSTALL, type UpdateInstallState } from './updateInstall';
@@ -117,6 +119,20 @@ const THUMBNAILS_KEY = 'plectrify.pluginThumbnails';
 /** The user's own background images, as data URLs — the mock's stand-in for
     the engine's backgrounds/ folder. */
 const BACKGROUNDS_KEY = 'plectrify.backgrounds';
+
+/** Card pictures by id, standing in for the engine's card-pictures/ folder. */
+const CARD_PICTURES_KEY = 'plectrify.cardPictures';
+
+function loadCardPictures(): Record<string, string> {
+  try {
+    return (JSON.parse(localStorage.getItem(CARD_PICTURES_KEY) ?? '{}') ?? {}) as Record<
+      string,
+      string
+    >;
+  } catch {
+    return {};
+  }
+}
 interface StoredThumbnail {
   name: string;
   format: PluginFormat;
@@ -2444,6 +2460,36 @@ export class MockEngine implements EngineBridge {
     this.emit();
   }
 
+  private cardPictures = loadCardPictures();
+
+  async captureCardPicture(moduleId: string): Promise<ThumbnailFailure | null> {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const module = this.rack.find((m) => m.id === moduleId);
+    if (!module) return 'closed';
+    // `plectrifyBlankCapture = true` in the console shows the failure line.
+    if ((window as { plectrifyBlankCapture?: boolean }).plectrifyBlankCapture) return 'blank';
+
+    const id = crypto.randomUUID().replaceAll('-', '');
+    this.cardPictures[id] = mockEditorFace(module.displayName ?? module.name);
+    this.persist(CARD_PICTURES_KEY, this.cardPictures);
+    this.setCardPicture(moduleId, { id, width: 600, height: 400 });
+    return null;
+  }
+
+  clearCardPicture(moduleId: string): void {
+    this.setCardPicture(moduleId, undefined);
+  }
+
+  cardPictureUrl(id: string): string | undefined {
+    return this.cardPictures[id];
+  }
+
+  private setCardPicture(moduleId: string, cardPicture: CardPicture | undefined): void {
+    this.settlePreview(moduleId);
+    this.rack = this.rack.map((m) => (m.id === moduleId ? { ...m, cardPicture } : m));
+    this.emit();
+  }
+
   // Async to match the real engine, where capturing the tone is a round-trip
   // to the audio side; here it resolves immediately.
   async savePatch(moduleId: string, name: string): Promise<string | null> {
@@ -2579,6 +2625,7 @@ export class MockEngine implements EngineBridge {
             // Unconditional, unlike the look: this is which tone is playing
             // now, so an ordinary patch loaded over a TONE3000 one clears it.
             tone3000: patch.tone3000,
+            cardPicture: patch.cardPicture,
             params: withTone
               ? withMockState(knobsFromPatch(patch), patch.state)
               : withLiveValues(knobsFromPatch(patch), m.params),

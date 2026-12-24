@@ -112,6 +112,8 @@
     /** Pictures of plugins (pluginThumbnails.ts): a tile with one shows it
         (at small, chip-sized beside the name, and large in its tooltip). */
     thumbnails?: PluginThumbnailState;
+    /** The address of the picture a patch carries (`Patch.cardPicture`). */
+    cardPictureUrl?: (id: string) => string | undefined;
     /** Whether a plugin's picture can be captured from its editor here —
         `HostCapabilities.thumbnailBatch`, off inside a DAW. Choosing an image
         and removing a picture are offered either way. */
@@ -225,6 +227,7 @@
     pluginScan,
     blacklisted,
     thumbnails = EMPTY_THUMBNAILS,
+    cardPictureUrl,
     pictureCapture = false,
     onCapturePicture,
     onChoosePicture,
@@ -1132,6 +1135,7 @@
         revealed={revealedIds.has(patch.id)}
         clickToTag={tagRow}
         pluginPicture={patchTilePicture(patch)}
+        cardPicture={patch.cardPicture && cardPictureUrl?.(patch.cardPicture.id)}
         {rackPictures}
         size={pluginSize}
         onDragStart={startDrag}
