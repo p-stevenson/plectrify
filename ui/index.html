@@ -32,17 +32,17 @@
       // The theme has to be on <html> before the first frame. The engine's
       // persisted settings arrive asynchronously — a file read over the JUCE
       // bridge — so a light-theme user would otherwise stare at the dark canvas
-      // for several frames and then watch it flip. App.svelte mirrors the
-      // resolved theme into this key on every change; this and bootTheme()
-      // are its only readers.
-      // Key and colours match src/lib/theme.ts and the palette in src/app.css.
+      // for several frames and then watch it flip. src/lib/theme.ts mirrors the
+      // look into this key on every change; this and bootAppearance() are its
+      // only readers. The fallback colours match src/app.css.
       (() => {
-        let theme = 'dark';
+        let mirror = null;
         try {
-          if (localStorage.getItem('plectrify.theme') === 'light') theme = 'light';
+          mirror = JSON.parse(localStorage.getItem('plectrify.appearance'));
         } catch {
           // Storage unavailable — dark, the default, is the first paint.
         }
+        let theme = mirror?.theme === 'light' ? 'light' : 'dark';
         // The engine reads settings.json itself and bakes the stored theme in
         // (PlectrifyEngine::registerEventListeners), which beats the mirror: a
         // plugin's web view on Linux starts with empty storage every launch.
@@ -54,7 +54,14 @@
         // Stands in for the page background until app.css lands, and keeps
         // showing through while WebView2's compositor catches up with a resize.
         // On <html> rather than <body> so it survives before <body> is parsed.
-        root.style.backgroundColor = theme === 'light' ? '#eef0f3' : '#090a0d';
+        let background = theme === 'light' ? '#eef0f3' : '#090a0d';
+        if (mirror?.cardCorners === 'square') root.dataset.corners = 'square';
+        if (mirror?.theme === theme && mirror.tokens) {
+          for (const [name, value] of Object.entries(mirror.tokens))
+            root.style.setProperty(name, value);
+          background = mirror.tokens['--color-space'] ?? background;
+        }
+        root.style.backgroundColor = background;
       })();
     </script>
   </head>

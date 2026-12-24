@@ -51,7 +51,7 @@
     /* Above a module card's own hover lift (z-index 50 on .module-editing:hover),
        which a drag started elsewhere can leave latched. */
     z-index: 60;
-    border-radius: var(--drop-overlay-radius, 1rem);
+    border-radius: var(--drop-overlay-radius, var(--radius-2xl));
     border: 1px dashed color-mix(in srgb, var(--color-accent) 45%, transparent);
     background: color-mix(in srgb, var(--color-accent) 6%, transparent);
     transition:

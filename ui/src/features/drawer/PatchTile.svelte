@@ -636,7 +636,7 @@
      *texture* is deliberately not mirrored: at tile scale the patterns alias
      into noise; it shows once the patch is loaded. */
   .tile-tinted {
-    --module-tint: oklch(from var(--module-color) max(l, 0.55) c h);
+    --module-tint: oklch(from var(--module-color) max(l, var(--module-tint-min)) c h);
     /* Re-point the accent so the icon adopts the patch colour, exactly as it
        will on the module the drop creates. */
     --color-accent: var(--module-tint);
@@ -675,8 +675,8 @@
      and BrowseTone3000Tile's light blocks). Only the unstyled ones: a tile
      the user has coloured mixes its tint over the normal white panel. */
   :global(:root[data-theme='light']) .patch-tile:not(.tile-tinted) {
-    --color-panel: rgb(238 242 247 / 0.94);
-    --color-panel-solid: #eef2f7;
+    --color-panel: color-mix(in srgb, var(--color-tile) 94%, transparent);
+    --color-panel-solid: var(--color-tile);
   }
   @supports not (color: oklch(from white l c h)) {
     .tile-tinted,

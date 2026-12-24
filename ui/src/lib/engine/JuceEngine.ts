@@ -3131,12 +3131,15 @@ export class JuceEngine implements EngineBridge {
     });
   }
 
-  /** Mirror the theme — dark or light — onto the native
+  /** Mirror the theme onto the native
       window chrome (title bar, window controls, border), the one surface the
       page's CSS cannot reach. Sent on every settings write and once the file
       has loaded; the host reads settings.json itself for its first frame. */
   private pushWindowTheme(): void {
-    backend()?.emitEvent('setWindowTheme', { theme: this.appSettings.theme });
+    backend()?.emitEvent('setWindowTheme', {
+      theme: this.appSettings.theme,
+      windowColors: this.appSettings.windowColors,
+    });
   }
 
   standbyCommand(action: 'wake' | 'sleep' | 'activity'): void {
@@ -4136,6 +4139,10 @@ export class JuceEngine implements EngineBridge {
 
     const parsed = safeParse<unknown>(text);
     this.appSettings = normalizeAppSettings(parsed);
+    // The native side paints its first frame from the file, so a theme that no
+    // longer exists has to leave it.
+    const storedTheme = (parsed as Partial<AppSettings> | null)?.theme;
+    if (storedTheme === 'light' && this.appSettings.theme === 'dark') this.persistAppSettings({});
     this.pushStandbyConfig();
     this.pushWindowTheme();
     this.emitAppSettings();

@@ -11,28 +11,37 @@
     below is called there except getWindowBackgroundColour(), which still paints
     the frame behind the web view.
 
-    The chrome follows the web UI's theme, dark or light. The UI pushes
-    `setWindowTheme` over the bridge whenever the user switches, and the window
-    forwards it to setTheme(). Both palettes mirror the CSS tokens in
-    ui/src/app.css.
+    The chrome follows the web UI's theme. The UI pushes `setWindowTheme` over
+    the bridge whenever the user changes it, and the window forwards it to
+    setTheme(). The dark and light defaults mirror the CSS tokens in
+    ui/src/app.css; any other palette sends its own colours.
 */
 class WindowLookAndFeel final : public juce::LookAndFeel_V4
 {
 public:
-    /** The page's theme setting, as the chrome needs it. */
+    /** The page's theme, as the chrome needs it: ARGB, dark by default. */
     struct Theme
     {
-        bool light = false;
+        juce::uint32 space   = 0xff090a0d; // --color-space
+        juce::uint32 surface = 0xff111418; // --color-chrome-solid
+        juce::uint32 danger  = 0xffff3b5c; // --color-danger
+        juce::uint32 muted   = 0xffa5abb5; // --color-muted
+        juce::uint32 ink     = 0xffffffff; // --color-ink
+        float inkK = 1.0f;                 // --ink-k: light veils need more ink to read
 
-        bool operator== (const Theme& other) const noexcept { return light == other.light; }
+        bool operator== (const Theme& other) const noexcept
+        {
+            return space == other.space && surface == other.surface && danger == other.danger
+                && muted == other.muted && ink == other.ink;
+        }
         bool operator!= (const Theme& other) const noexcept { return ! operator== (other); }
 
-        /** Reads a `setWindowTheme` payload: `{ theme }`. */
-        static Theme fromPayload (const juce::var& payload);
+        /** Reads `theme` and `windowColors`, which settings.json and a
+            `setWindowTheme` payload both carry. */
+        static Theme fromSettings (const juce::var& settings);
 
         /** The theme the page will paint, read from its settings.json before
-            the page has loaded, so the first frame of chrome is already right.
-            Same reading as normalizeAppSettings: anything but light is dark. */
+            the page has loaded, so the first frame of chrome is already right. */
         static Theme fromSettingsFile (const juce::File& settingsFile);
     };
 

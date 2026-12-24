@@ -352,9 +352,7 @@
         }}
       />
     </div>
-    <p
-      class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-    >
+    <p class="px-[.6rem] pt-[.3rem] text-[.7rem] leading-[1.35] text-control-hint">
       {#if scope === 'all'}
         Behind every rig that has no background of its own.
       {:else if activeRig}
@@ -381,9 +379,7 @@
       />
     </div>
     {#if tab === 'live'}
-      <p
-        class="px-[.6rem] pb-[.45rem] text-[.7rem] leading-[1.35] text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-      >
+      <p class="px-[.6rem] pb-[.45rem] text-[.7rem] leading-[1.35] text-control-hint">
         Moves with what you play. Rests in standby.
       </p>
     {/if}

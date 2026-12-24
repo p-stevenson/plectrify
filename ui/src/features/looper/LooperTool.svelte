@@ -346,9 +346,7 @@
                 'font-mono text-[.8rem] leading-normal font-[650] tracking-[.05em] text-[color-mix(in_srgb,var(--color-ink)_85%,transparent)]',
                 large && 'text-[1.15rem]',
               ]}
-              ><span class="font-medium text-[color-mix(in_srgb,var(--color-ink)_45%,transparent)]"
-                >Next:</span
-              >
+              ><span class="font-medium text-control-hint">Next:</span>
               {mainVerb}</span
             >
           {/if}
