@@ -31,7 +31,6 @@ import type {
   Scene,
   SceneState,
   StatusState,
-  TemplateParamValue,
   SwitchLabels,
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
@@ -103,12 +102,9 @@ import {
   isStoredPatch,
   legacyPatchIdsFrom,
   legacyPatchPath,
-  mergePatches,
   patchFitsModule,
   patchIdsFrom,
   patchPath,
-  patchTitleOverride,
-  sharedPatchIdsFrom,
   storedFromModule,
   storedLookChange,
   toPatch,
@@ -118,24 +114,6 @@ import { nextRigName } from './rigNames';
 import { isStaleEcho, notePendingParamWrite, type PendingEchoes } from './paramEcho';
 import { notePendingStatus, reconcileStatusPush, type PendingStatusWrites } from './statusEcho';
 import {
-  EMPTY_CATALOGUE_STATE,
-  normalizeInstallFinished,
-  normalizeInstallProgress,
-  normalizeCatalogueState,
-  type InstallFinished,
-  type InstallProgress,
-  type CatalogueState,
-} from './catalogue';
-import { AUTO_INSTALL_STARTER, decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
-import type { Tone3000InstallEvent, Tone3000Provenance, Tone3000State } from './tone3000';
-import {
-  findTone3000Patch,
-  isTone3000Provenance,
-  NAM_PLUGIN_NAME,
-  patchesMissingCaptures,
-  referencedFiles,
-} from './tone3000';
-import {
   SCENE_VALUE_EPSILON,
   captureScene,
   isSceneArray,
@@ -143,7 +121,6 @@ import {
   remapSceneIds,
 } from './scenes';
 import { uid } from './ids';
-import { knobsFromTemplate } from './toneTemplate';
 import {
   normalizeCustomBackgrounds,
   normalizeRigBackground,
@@ -278,8 +255,6 @@ interface ModuleMeta {
   cardPicture?: CardPicture;
   /** Learned MIDI press trigger toggling the module's bypass. See `RackModule.midi`. */
   midi?: MidiTrigger;
-  /** The TONE3000 tone loaded onto this module. See `RackModule.tone3000`. */
-  tone3000?: Tone3000Provenance;
   knobs: KnobMeta[];
 }
 
@@ -610,11 +585,6 @@ export class JuceEngine implements EngineBridge {
   // is read when it is loaded, since a rack's worth of captures has no
   // business sitting in memory all session.
   private patches: Patch[] = [];
-  // Kept apart from `patches` rather than merged into it: the mutating paths
-  // all work off that list, so a merged pack could be renamed, updated or
-  // deleted — writing into the shared root, or copying a pack's patch into
-  // the user's own folder where it would outlive uninstalling the pack.
-  private shippedPatches: Patch[] = [];
   private patchListeners = new Set<(a: Patch[]) => void>();
 
   // Plugins the host can instantiate (from C++, refreshed after a scan).
@@ -630,17 +600,6 @@ export class JuceEngine implements EngineBridge {
   private pluginThumbnails: PluginThumbnailState = EMPTY_THUMBNAILS;
   private pluginThumbnailListeners = new Set<(state: PluginThumbnailState) => void>();
 
-  private catalogue: CatalogueState = EMPTY_CATALOGUE_STATE;
-  private catalogueListeners = new Set<(state: CatalogueState) => void>();
-  /** The first-run starter-bundle question, asked at most once per session:
-      set as soon as it has an answer, so a second catalogue push (a refresh,
-      or the one that ends the run) cannot start a second run before
-      settings.json has come back saying the first one happened. */
-  private starterChecked = false;
-  private starterInstalling = false;
-  private starterInstallListeners = new Set<(running: boolean) => void>();
-  private installProgressListeners = new Set<(event: InstallProgress) => void>();
-  private installFinishedListeners = new Set<(result: InstallFinished) => void>();
   // Patches to apply to a module once its clientId appears in the rack,
   // keyed by clientId — set when adding a module with a mapping pre-selected.
   private pendingPatch = new Map<string, string>();
@@ -764,32 +723,6 @@ export class JuceEngine implements EngineBridge {
           )
         : [];
       this.emitBlacklistedPlugins();
-    });
-    b?.addEventListener('catalogueState', (data) => {
-      this.catalogue = normalizeCatalogueState(data);
-      this.emitCatalogue();
-      // Disk truth, and the reason the running flag does not depend on the
-      // installFinished stream having arrived (it rides
-      // emitEventIfBrowserIsVisible, and a first-run download is long enough
-      // for the window to be occluded across the whole of it).
-      if (!this.catalogue.busy) this.setStarterInstalling(false);
-      // A fresh installation fetches the starter bundle by itself, and this
-      // push is the first moment there is a catalogue to fetch it from.
-      void this.maybeAutoInstallStarter();
-      // Installing or removing a pack changes what is on the shared root, and
-      // this push is the disk truth the panel already reconciles against — so
-      // it is also the right moment to re-read the packs, rather than trusting
-      // the installFinished stream to have arrived.
-      void this.refreshShippedPatches();
-    });
-    b?.addEventListener('installProgress', (data) => {
-      const event = normalizeInstallProgress(data);
-      if (event) for (const listener of this.installProgressListeners) listener(event);
-    });
-    b?.addEventListener('installFinished', (data) => {
-      const result = normalizeInstallFinished(data);
-      this.setStarterInstalling(false);
-      for (const listener of this.installFinishedListeners) listener(result);
     });
     // Static host facts. Answered once, from the boot request below. The
     // `host` field also decides where the working session lives (see
@@ -949,13 +882,6 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('updateInstallState', (data) => this.onUpdateInstallState(data));
     b?.addEventListener('looperSessionSaved', (data) => this.onLooperSessionSaved(data));
     b?.addEventListener('looperSessionLoaded', (data) => this.resolvePending(data));
-    b?.addEventListener('tone3000State', (data) => this.onTone3000State(data));
-    b?.addEventListener('tone3000ModelSelected', (data) => this.resolvePending(data));
-    b?.addEventListener('tone3000Verified', (data) => this.resolvePending(data));
-    b?.addEventListener('tone3000Repaired', (data) => this.resolvePending(data));
-    b?.addEventListener('tone3000Connected', (data) => this.onTone3000Connected(data));
-    b?.addEventListener('tone3000InstallProgress', (data) => this.onTone3000InstallProgress(data));
-    b?.addEventListener('tone3000InstallFinished', (data) => this.onTone3000InstallFinished(data));
 
     b?.emitEvent('requestRack', {});
     b?.emitEvent('requestPlugins', {});
@@ -967,7 +893,6 @@ export class JuceEngine implements EngineBridge {
     b?.emitEvent('requestStatus', {});
     b?.emitEvent('requestAppInfo', {});
     b?.emitEvent('requestMidiDevices', {});
-    b?.emitEvent('requestTone3000', {});
     // Anything the backupState stream owes a page that was not there to hear
     // it: a reset the launch could not finish.
     b?.emitEvent('requestBackupState', {});
@@ -993,7 +918,6 @@ export class JuceEngine implements EngineBridge {
       void this.refreshLooperSessions();
       return this.refreshAppSettings();
     };
-    void this.refreshShippedPatches();
     if (bridgeGarbledText()) {
       // Everything that reads or rewrites a stored document waits for the
       // repair: text read before it would be held damaged in memory and laid
@@ -1284,286 +1208,6 @@ export class JuceEngine implements EngineBridge {
 
   // --- Patches (one file each: mapping and tone together) ---
 
-  // --- TONE3000 -------------------------------------------------------------
-  // The engine owns the account, the network and the downloads; this side owns
-  // the patch document, which is where the split has always been. A downloaded
-  // tone becomes an ordinary patch - same file, same drawer, same rig recall.
-
-  private tone3000State: Tone3000State = {
-    connected: false,
-    pending: false,
-    apiAccess: 'none',
-    splashSeen: false,
-    downloads: [],
-  };
-  private tone3000Listeners = new Set<(state: Tone3000State) => void>();
-  private tone3000InstallListeners = new Set<(event: Tone3000InstallEvent) => void>();
-
-  subscribeTone3000(listener: (state: Tone3000State) => void): () => void {
-    this.tone3000Listeners.add(listener);
-    listener(this.tone3000State);
-    return () => this.tone3000Listeners.delete(listener);
-  }
-
-  refreshTone3000(): void {
-    backend()?.emitEvent('requestTone3000', {});
-  }
-
-  private onTone3000State(data: unknown): void {
-    this.tone3000State = data as Tone3000State;
-    for (const l of this.tone3000Listeners) l(this.tone3000State);
-  }
-
-  private onTone3000Connected(data: unknown): void {
-    // Only a failure is worth surfacing here: a *successful* pick continues
-    // natively into the download, which reports on the install stream. The
-    // engine's own state push covers everything else.
-    const done = data as { ok?: boolean; error?: string };
-    if (done.ok === false && done.error)
-      this.onTone3000Install({ runId: 'connect', stage: 'failed', error: done.error });
-  }
-
-  tone3000Browse(options?: {
-    moduleId?: string;
-    pluginId?: string;
-    architecture?: string;
-    templateValues?: TemplateParamValue[];
-  }): void {
-    backend()?.emitEvent('tone3000Connect', { ...options });
-  }
-
-  tone3000Disconnect(): void {
-    backend()?.emitEvent('tone3000Disconnect', {});
-  }
-
-  tone3000SplashSeen(): void {
-    backend()?.emitEvent('tone3000SplashSeen', {});
-  }
-
-  /** The engine rewrites the module's live plugin state to point at another of
-      the tone's captures and hands it back; applying it and updating what the
-      card says it is playing are this side's job, exactly as with a patch. */
-  async tone3000SelectModel(moduleId: string, modelId: number): Promise<boolean> {
-    const meta = this.meta.get(moduleId);
-    const provenance = meta?.tone3000;
-    if (!provenance) return false;
-
-    const variant = provenance.models?.find((m) => m.modelId === modelId);
-
-    const res = (await this.request('tone3000SelectModel', {
-      moduleId,
-      toneId: provenance.toneId,
-      modelId,
-      format: provenance.format,
-    })) as { ok?: boolean; state?: string; file?: string };
-
-    if (!res.ok || !res.state || !meta) return false;
-
-    // The card now says it is playing that capture: same tone, same credit,
-    // different take. `file` comes from the engine rather than from the variant
-    // list, so a patch written before that list existed still ends up correct.
-    meta.tone3000 = {
-      ...provenance,
-      modelId,
-      modelName: variant?.name ?? provenance.modelName,
-      size: variant?.size ?? provenance.size,
-      architecture: variant?.architecture ?? provenance.architecture,
-      file: res.file ?? variant?.file ?? provenance.file,
-    };
-
-    // Same guards a patch load takes: the echo guard has no business here, and
-    // the plugin's own notifications must not read as the user editing a tone.
-    this.pendingParamEcho.delete(moduleId);
-    this.suppressToneDirty(TONE_DIRTY_STATE_GRACE_MS);
-    backend()?.emitEvent('applyModuleState', { moduleId, state: res.state });
-    this.afterMetaChange(moduleId, false);
-    this.markSessionDirty(0);
-    return true;
-  }
-
-  tone3000CancelInstall(): void {
-    backend()?.emitEvent('tone3000CancelInstall', {});
-  }
-
-  subscribeTone3000Install(listener: (event: Tone3000InstallEvent) => void): () => void {
-    this.tone3000InstallListeners.add(listener);
-    return () => this.tone3000InstallListeners.delete(listener);
-  }
-
-  private onTone3000Install(event: Tone3000InstallEvent): void {
-    for (const l of this.tone3000InstallListeners) l(event);
-  }
-
-  private onTone3000InstallProgress(data: unknown): void {
-    this.onTone3000Install(data as Tone3000InstallEvent);
-  }
-
-  /** The engine has the model on disk and the rewritten plugin state; the patch
-      document is written here, through the same sandboxed writeFile every other
-      patch uses. Nothing about the patch format lives natively.
-
-      The provenance arrives with the event rather than being held here by run
-      id, because the run is no longer this side's to start: the user picked the
-      tone on TONE3000's own pages and the engine is the only thing that ever
-      saw it. */
-  private onTone3000InstallFinished(data: unknown): void {
-    const done = data as {
-      runId: string;
-      ok?: boolean;
-      error?: string;
-      path?: string;
-      state?: string;
-      moduleId?: string;
-      file?: string;
-      provenance?: Tone3000Provenance;
-    };
-
-    if (!done.ok || !done.state || !isTone3000Provenance(done.provenance)) {
-      this.onTone3000Install({
-        runId: done.runId,
-        stage: 'failed',
-        error: done.error,
-        path: done.path,
-      });
-      return;
-    }
-
-    const provenance = { ...done.provenance, file: done.file ?? done.provenance.file };
-
-    // The same tone picked twice is one patch, not two — see `findTone3000Patch`.
-    const existing = findTone3000Patch(this.patches, provenance);
-    if (existing) {
-      void this.reuseTone3000Patch(existing, provenance, done);
-      return;
-    }
-
-    this.createTone3000Patch(provenance, done);
-  }
-
-  /** The patch this side writes for a tone the user does not already have. */
-  private createTone3000Patch(
-    provenance: Tone3000Provenance,
-    done: { runId: string; state?: string; moduleId?: string },
-  ): void {
-    const id = uid('patch');
-    const path = patchPath(id);
-    if (!path) return;
-
-    const mod = done.moduleId ? this.rack.find((m) => m.id === done.moduleId) : undefined;
-    const base = mod
-      ? storedFromModule(mod, provenance.title)
-      : { name: provenance.title, pluginName: NAM_PLUGIN_NAME, knobs: [] };
-
-    const doc: StoredPatch = {
-      // From the module when there is one, so the patch keeps the layout the
-      // user was already looking at. An unmapped module — or no module at all —
-      // falls back to the shipped pack's mapping below, because a tone that
-      // arrives with no knobs is not playable without a detour through
-      // parameter mapping, and nothing about downloading a tone says the user
-      // asked for that.
-      ...base,
-      // The fallback mapping is the user's own template (Settings → TONE3000),
-      // which starts as the stock NAM layout. Fresh copies: the patch document
-      // owns its knobs and the template may be edited afterwards.
-      knobs:
-        base.knobs.length > 0
-          ? base.knobs
-          : this.appSettings.tone3000TemplateKnobs.map((k) => ({ ...k })),
-      name: provenance.title,
-      // Explicitly none, where `storedFromModule` would have copied the
-      // module's: the card it was captured on is very likely playing the
-      // *previous* tone, and its title is that tone's, not this one's. A
-      // TONE3000 patch is titled by its tone — see `patchTitleOverride`, which
-      // is what reads it back and is also what repairs the patches already on
-      // disk with an inherited name baked in.
-      displayName: undefined,
-      state: done.state,
-      tone3000: provenance,
-    };
-
-    this.patches = [...this.patches, toPatch(id, doc)].sort(byName);
-    this.writePatch(path, doc);
-    this.emitPatches();
-    this.onTone3000Install({ runId: done.runId, stage: 'done', patchId: id });
-
-    // Onto the module the user started from, in place: the tone changes, the
-    // knob layout and the player's own gain and EQ do not.
-    if (done.moduleId) this.loadPatch(done.moduleId, id);
-  }
-
-  /** A tone the user already has, downloaded again.
-   *
-   * The patch on disk is the one that wins: it carries whatever the user has
-   * since made of it — their name for it, their knob layout, their own gain and
-   * EQ — and none of that is worth losing to a second click on the same tone.
-   * So the document is left exactly as it is when the capture is the one it
-   * already names, and only the *take* is written through when the user picked
-   * a different model of the tone, since the point of that pick is to play it.
-   *
-   * A document that will not read is treated as no document at all: the patch
-   * is written fresh rather than silently doing nothing, which would leave the
-   * user with a download and no way to play it. */
-  private async reuseTone3000Patch(
-    existing: Patch,
-    provenance: Tone3000Provenance,
-    done: { runId: string; state?: string; moduleId?: string },
-  ): Promise<void> {
-    const path = patchPath(existing.id);
-    const doc = path ? await this.readPatch(existing.id) : null;
-    if (!path || !doc) {
-      this.createTone3000Patch(provenance, done);
-      return;
-    }
-
-    if (existing.tone3000?.modelId !== provenance.modelId) {
-      const next: StoredPatch = {
-        ...doc,
-        state: done.state,
-        // The variant list comes off the fresh fetch, so a patch written before
-        // that list existed grows one here; the rest of the document — name,
-        // knobs, the card's look — is the user's and is carried through.
-        tone3000: { ...provenance, models: provenance.models ?? doc.tone3000?.models },
-      };
-      this.patches = this.patches
-        .map((p) => (p.id === existing.id ? toPatch(existing.id, next) : p))
-        .sort(byName);
-      this.writePatch(path, next);
-    }
-
-    this.onTone3000Install({ runId: done.runId, stage: 'done', patchId: existing.id });
-    if (done.moduleId) this.loadPatch(done.moduleId, existing.id);
-  }
-
-  async tone3000Repair(patchId: string): Promise<boolean> {
-    const patch = this.findPatch(patchId);
-    if (!patch?.tone3000) return false;
-
-    const doc = await this.readPatch(patchId);
-    const res = (await this.request('tone3000Repair', {
-      toneId: patch.tone3000.toneId,
-      modelId: patch.tone3000.modelId,
-      format: patch.tone3000.format,
-      state: doc?.state ?? '',
-    })) as { ok?: boolean; state?: string };
-
-    if (!res.ok || !res.state || !doc) return false;
-
-    // The engine may have repointed the state at this machine's copy - which is
-    // what makes a patch carried over from another computer, or another
-    // operating system, playable rather than silent. Persisted, or the repair
-    // would have to happen again on every launch.
-    const path = patchPath(patchId);
-    if (path) this.writePatch(path, { ...doc, state: res.state });
-    return true;
-  }
-
-  async tone3000Verify(): Promise<Set<string>> {
-    const files = referencedFiles(this.patches);
-    if (files.length === 0) return new Set();
-    const res = (await this.request('tone3000Verify', { files })) as { missing?: string[] };
-    return patchesMissingCaptures(this.patches, res.missing ?? []);
-  }
-
   async savePatch(moduleId: string, name: string): Promise<string | null> {
     // A preview must never be captured: "current" is the module's own mapping,
     // not the patch the pointer happened to be trying on when the save was
@@ -1578,11 +1222,7 @@ export class JuceEngine implements EngineBridge {
     // selectable, and returning early would let it be loaded before it has a
     // tone. Only the round-trip is awaited — the write is not.
     const tone = await this.captureModuleState(moduleId);
-    // The module's provenance rides along: a patch saved off a module playing
-    // a TONE3000 tone is still that capture, so it keeps the tone's identity,
-    // its attribution, and the file a repair would go looking for —
-    // storedFromModule knows nothing about it, exactly as with the category.
-    const doc: StoredPatch = { ...storedFromModule(mod, name), tone3000: mod.tone3000, ...tone };
+    const doc: StoredPatch = { ...storedFromModule(mod, name), ...tone };
     this.patches = [...this.patches, toPatch(id, doc)].sort(byName);
     this.writePatch(path, doc);
     this.retitleModule(moduleId, doc.name);
@@ -1594,43 +1234,27 @@ export class JuceEngine implements EngineBridge {
     // still applied would overwrite this patch with another patch's mapping.
     this.settlePreview(moduleId);
     const mod = this.rack.find((m) => m.id === moduleId);
-    // A pack patch lives in the shared root, not the user's list, and is
-    // writable only where this machine carries the sources it was built from
-    // — a Debug build run out of the repo, which is what authoring one is.
-    // Everywhere else `devSource` is unset and this refuses, rather than
-    // quietly saving the pack's document somewhere else.
-    const shipped = this.shippedPatches.find((p) => p.id === patchId);
-    if (shipped && !shipped.devSource) return;
-    const root = shipped ? ('shared' as const) : undefined;
-    const existing = shipped ?? this.patches.find((p) => p.id === patchId);
-    const path = patchPath(patchId, root);
+    const existing = this.patches.find((p) => p.id === patchId);
+    const path = patchPath(patchId);
     if (!mod || !existing || !path) return;
     const tone = await this.captureModuleState(moduleId);
     // A failed capture keeps the tone already on disk rather than blanking it:
     // the mapping half is still an honest update, and silently dropping the
     // sound would be a worse answer than keeping the previous one. That is the
     // one path that has to read the file back — the tone is not held in memory.
-    const previous = tone ? null : await this.readPatch(patchId, root);
+    const previous = tone ? null : await this.readPatch(patchId);
     // Recapture the live mapping but keep the patch's identity: same id (so
     // whoever has it loaded stays pointed at it), same name, and the drawer
     // heading the user filed it under — storedFromModule knows nothing of the
     // category, so rebuilding the doc would silently drop it.
     const doc: StoredPatch = {
       ...storedFromModule(mod, existing.name),
-      // The picture's file is on this machine only, so a pack must not name it.
-      ...(shipped ? { cardPicture: undefined } : {}),
       category: existing.category,
-      // Carried forward for the same reason as the category, and it matters
-      // more: recapturing a TONE3000 patch must not strip the tone's identity,
-      // its attribution, or the file a repair would go looking for.
-      tone3000: existing.tone3000,
       ...(tone ?? { pluginVersion: previous?.pluginVersion, state: previous?.state }),
     };
-    const next = toPatch(patchId, doc, !!shipped, !!shipped);
-    if (shipped)
-      this.shippedPatches = this.shippedPatches.map((p) => (p.id === patchId ? next : p));
-    else this.patches = this.patches.map((p) => (p.id === patchId ? next : p));
-    this.writePatch(path, doc, root);
+    const next = toPatch(patchId, doc);
+    this.patches = this.patches.map((p) => (p.id === patchId ? next : p));
+    this.writePatch(path, doc);
     this.retitleModule(moduleId, doc.name);
   }
 
@@ -1658,7 +1282,7 @@ export class JuceEngine implements EngineBridge {
     if (patch) void this.applyPatchTone(moduleId, patch);
   }
 
-  /** The half of a patch TS owns — mapping, look and provenance — applied to a
+  /** The half of a patch TS owns — mapping and look — applied to a
       module. Returns the patch, so the caller can go on to its tone; a preview
       stops here, which is the whole of what makes it free to undo. */
   private applyPatchLook(moduleId: string, patchId: string): Patch | undefined {
@@ -1667,13 +1291,11 @@ export class JuceEngine implements EngineBridge {
     const m = this.metaFor(moduleId);
     // The card's look travels with the mapping, so a patch restores the module
     // it was saved from. Only what the patch carries is applied: a patch
-    // written before this, or a pack's mapping-only one, leaves the card as it
+    // written before this leaves the card as it
     // is rather than blanking a name and colour the user chose — while a field
     // the patch sets to the default outright (`null`, picked on its drawer
-    // tile) clears the card's. A TONE3000 patch always names the card, since
-    // the tone is the card's identity.
-    const title = patchTitleOverride(patch);
-    if (title !== undefined) m.displayName = title;
+    // tile) clears the card's.
+    if (patch.displayName !== undefined) m.displayName = patch.displayName;
     const look = applyLookChange(m, patch);
     m.color = look.color;
     m.styleVariant = look.styleVariant;
@@ -1681,10 +1303,6 @@ export class JuceEngine implements EngineBridge {
     m.texture = look.texture;
     m.picture = look.picture;
     m.cardPicture = patch.cardPicture;
-    // Assigned unconditionally, unlike the look above: this says which tone the
-    // module is playing *now*, so loading an ordinary patch over a TONE3000 one
-    // has to clear it. A stale credit is worse than none.
-    m.tone3000 = patch.tone3000;
     // Replaces the whole knob array, which also drops any MIDI bindings the
     // old knobs carried. Intentional: a patch carries the mapping and the
     // plugin's own tone, but controller wiring belongs to the rig.
@@ -1730,29 +1348,6 @@ export class JuceEngine implements EngineBridge {
     this.restorePreview();
   }
 
-  resetKnobsToToneTemplate(moduleId: string): void {
-    if (!this.nodes.some((n) => n.id === moduleId)) return;
-    // The reset is applied to the module's own mapping, never to a try-on a
-    // later cancel would then put back over it.
-    this.settlePreview(moduleId);
-    const m = this.metaFor(moduleId);
-    const { tone3000TemplateKnobs, tone3000TemplateValues } = this.appSettings;
-    // A template knob for a parameter this plugin does not expose would be a
-    // dead slot, and a value for one has nowhere to go.
-    const exposed = (paramIndex: number) => !!this.paramRef(moduleId, paramIndex);
-    m.knobs = knobsFromTemplate(
-      tone3000TemplateKnobs.filter((k) => exposed(k.paramIndex)),
-      m.knobs,
-      () => uid('knob'),
-    );
-    // Mapping first, values second, as loadPatch orders mapping and tone: the
-    // watch the mapping sends covers the parameters about to be written.
-    this.afterMetaChange(moduleId, true);
-    for (const v of tone3000TemplateValues) {
-      if (exposed(v.paramIndex)) this.setParam(moduleId, v.paramIndex, v.value);
-    }
-  }
-
   /** End any preview running on `moduleId` by putting the module back as it
       was. Every capture path (savePatch, updatePatch) calls this before
       reading the module: what is captured must be the module's own state,
@@ -1771,14 +1366,10 @@ export class JuceEngine implements EngineBridge {
     this.afterMetaChange(run.moduleId, true);
   }
 
-  // The mutating paths all work off `this.patches`, so a shipped patch can
-  // never be renamed, updated or deleted — its id simply is not in there. The
-  // early return makes that explicit and, for delete, keeps a pointless write
-  // and a deleteFile for a path in the wrong root off the wire.
   renamePatch(patchId: string, name: string): void {
     const clean = name.trim();
     const path = patchPath(patchId);
-    if (!clean || !path || !this.isUserPatch(patchId)) return;
+    if (!clean || !path || !this.findPatch(patchId)) return;
     // The card title follows the name, as it does on save: a renamed patch
     // whose stored displayName kept the old name would keep showing it on the
     // drawer tile and stamping it onto every card it is loaded on.
@@ -1787,7 +1378,7 @@ export class JuceEngine implements EngineBridge {
 
   setPatchLook(patchId: string, look: ModuleStyleUpdate): void {
     const path = patchPath(patchId);
-    if (!path || !this.isUserPatch(patchId)) return;
+    if (!path || !this.findPatch(patchId)) return;
     // One more caller of the read-modify-write below, and deliberately not of
     // updatePatch: no capture, so recolouring a patch can never change how it
     // sounds, and a patch whose plugin is not installed can be restyled too.
@@ -1802,7 +1393,7 @@ export class JuceEngine implements EngineBridge {
   private async rewritePatchDoc(
     patchId: string,
     path: string,
-    change: Omit<Partial<StoredPatch>, 'knobs' | 'state' | 'pluginVersion' | 'tone3000'>,
+    change: Omit<Partial<StoredPatch>, 'knobs' | 'state' | 'pluginVersion'>,
   ): Promise<void> {
     const doc = await this.readPatch(patchId);
     if (!doc) {
@@ -1821,23 +1412,14 @@ export class JuceEngine implements EngineBridge {
 
   deletePatch(patchId: string): void {
     const path = patchPath(patchId);
-    if (!path || !this.isUserPatch(patchId)) return;
+    if (!path || !this.findPatch(patchId)) return;
     this.patches = this.patches.filter((a) => a.id !== patchId);
     backend()?.emitEvent('deleteFile', { path });
     this.emitPatches();
   }
 
-  private isUserPatch(patchId: string): boolean {
-    return this.patches.some((p) => p.id === patchId);
-  }
-
-  /** Patches are looked up across both lists everywhere except the mutating
-      paths, which deliberately see only the user's own. */
   private findPatch(patchId: string): Patch | undefined {
-    return (
-      this.patches.find((p) => p.id === patchId) ??
-      this.shippedPatches.find((p) => p.id === patchId)
-    );
+    return this.patches.find((p) => p.id === patchId);
   }
 
   /** The plugin's own serialised tone for one module, or null when it cannot
@@ -1864,16 +1446,16 @@ export class JuceEngine implements EngineBridge {
 
   /** Fire-and-forget: the bridge is ordered, so a later read of this path is
       served after the write has landed. */
-  private writePatch(path: string, doc: StoredPatch, root?: 'shared'): void {
-    void this.writeFile(path, JSON.stringify(doc, null, 2), root);
+  private writePatch(path: string, doc: StoredPatch): void {
+    void this.writeFile(path, JSON.stringify(doc, null, 2));
     this.emitPatches();
   }
 
   /** One stored patch, or null if it is missing or will not parse. */
-  private async readPatch(id: string, root?: 'shared'): Promise<StoredPatch | null> {
-    const path = patchPath(id, root);
+  private async readPatch(id: string): Promise<StoredPatch | null> {
+    const path = patchPath(id);
     if (!path) return null;
-    const { ok, text } = await this.readFile(path, root);
+    const { ok, text } = await this.readFile(path);
     if (!ok) return null;
     const doc = safeParse<unknown>(text);
     if (!isStoredPatch(doc)) {
@@ -1886,10 +1468,9 @@ export class JuceEngine implements EngineBridge {
   }
 
   /** Restore the plugin tone a patch was saved with. Everything here degrades
-      to a mapping-only load: a patch whose capture failed, or one a pack
-      shipped as a layout alone, simply has no `state` — which is silent. */
+      to a mapping-only load: a patch whose capture failed simply has no `state` — which is silent. */
   private async applyPatchTone(moduleId: string, patch: Patch): Promise<void> {
-    const doc = await this.readPatch(patch.id, patch.readOnly && 'shared');
+    const doc = await this.readPatch(patch.id);
     if (!doc?.state) return;
 
     const mod = this.rack.find((m) => m.id === moduleId);
@@ -1924,7 +1505,7 @@ export class JuceEngine implements EngineBridge {
 
   subscribePatches(listener: (a: Patch[]) => void): () => void {
     this.patchListeners.add(listener);
-    listener(mergePatches(this.patches, this.shippedPatches));
+    listener(this.patches);
     return () => {
       this.patchListeners.delete(listener);
     };
@@ -2700,105 +2281,6 @@ export class JuceEngine implements EngineBridge {
     for (const listener of this.blacklistListeners) listener(this.blacklistedPlugins);
   }
 
-  subscribeCatalogue(listener: (state: CatalogueState) => void): () => void {
-    this.catalogueListeners.add(listener);
-    listener(this.catalogue);
-    return () => this.catalogueListeners.delete(listener);
-  }
-
-  refreshCatalogue(): void {
-    backend()?.emitEvent('requestCatalogue', { refresh: true });
-  }
-
-  subscribeInstallProgress(listener: (event: InstallProgress) => void): () => void {
-    this.installProgressListeners.add(listener);
-    return () => this.installProgressListeners.delete(listener);
-  }
-
-  subscribeInstallFinished(listener: (result: InstallFinished) => void): () => void {
-    this.installFinishedListeners.add(listener);
-    return () => this.installFinishedListeners.delete(listener);
-  }
-
-  installPackages(ids: string[], bundleId?: string, rescanAll?: boolean): void {
-    if (ids.length === 0) return;
-    // Not a request(): its timeout is measured in seconds and a download runs
-    // for minutes. Progress and completion arrive as their own events, and the
-    // authoritative state is re-pushed when the run ends.
-    backend()?.emitEvent('installPackages', {
-      requestId: uid('sp'),
-      ids,
-      bundleId: bundleId ?? '',
-      rescanAll: rescanAll === true,
-    });
-  }
-
-  subscribeStarterInstall(listener: (running: boolean) => void): () => void {
-    this.starterInstallListeners.add(listener);
-    listener(this.starterInstalling);
-    return () => this.starterInstallListeners.delete(listener);
-  }
-
-  private setStarterInstalling(running: boolean): void {
-    if (this.starterInstalling === running) return;
-    this.starterInstalling = running;
-    for (const listener of this.starterInstallListeners) listener(running);
-  }
-
-  /** Install the starter bundle on a first run, without being asked.
-      An app whose rack can hold anything and whose drawer holds nothing is not
-      a product, so a fresh installation fetches the usual pedals once — and
-      only once, whether or not the run succeeds (`starterInstallAttempted` is
-      written before the run, not after).
-
-      Waits for the stored settings: they are what say this has been done
-      before, and the defaults claim it has not. The catalogue arrives over the
-      network or from the verified cache and the settings from one local file
-      read, so this await is ordinarily already resolved — it is here to make
-      that ordering a fact rather than a race. */
-  private async maybeAutoInstallStarter(): Promise<void> {
-    if (!AUTO_INSTALL_STARTER) return;
-    if (this.starterChecked) return;
-    await this.appSettingsLoaded;
-    if (this.starterChecked) return;
-
-    // Re-read rather than trust the boot-time copy: this decision turns on one
-    // stored flag, the file is shared with every other Plectrify on the machine,
-    // and a second instance started minutes later would otherwise still be
-    // holding the settings from before the first one wrote the flag.
-    const stored = await this.readFile(SETTINGS_FILE);
-    const settings = stored.ok
-      ? normalizeAppSettings(safeParse<unknown>(stored.text))
-      : this.appSettings;
-    if (this.starterChecked) return;
-
-    const decision = decideStarterAutoInstall(this.catalogue, settings);
-    if (!decision.markAttempted) return;
-
-    this.starterChecked = true;
-    this.setAppSettings({ starterInstallAttempted: true });
-    if (decision.install.length === 0) return;
-
-    this.setStarterInstalling(true);
-    // …and the run ends with a scan of every VST3 folder, not just the one it
-    // wrote to: this machine has never been scanned, so it is also the moment
-    // the user's own plugins are found.
-    this.installPackages(decision.install, STARTER_BUNDLE_ID, true);
-  }
-
-  cancelInstall(): void {
-    backend()?.emitEvent('cancelInstall', {});
-  }
-
-  uninstallPackages(ids: string[]): void {
-    if (ids.length === 0) return;
-    backend()?.emitEvent('uninstallPackages', { requestId: uid('sp'), ids });
-  }
-
-  private emitCatalogue(): void {
-    for (const listener of this.catalogueListeners) listener(this.catalogue);
-  }
-
   subscribeAudioDevices(listener: (state: AudioDevicesState) => void): () => void {
     this.audioDeviceListeners.add(listener);
     listener(this.audioDevices);
@@ -3087,9 +2569,8 @@ export class JuceEngine implements EngineBridge {
 
       The file is shared with every other Plectrify on this machine (see
       mutateRigIndex) and this page's copy has been in memory since boot, so
-      writing it whole would revert a preference another instance changed since
-      — `starterInstallAttempted` included, which is how two fresh pages both
-      decide to install the starter bundle. Only the file is reconciled: what
+      writing it whole would revert a preference another instance changed since.
+      Only the file is reconciled: what
       this page *shows* stays the optimistic value set above, since nothing here
       has ever re-read another instance's settings. */
   private persistAppSettings(changed: Partial<AppSettings>): void {
@@ -3112,9 +2593,8 @@ export class JuceEngine implements EngineBridge {
   }
 
   settingsReady(): Promise<void> {
-    // The same promise the first-run starter install waits on, for the same
-    // reason: until settings.json has answered, the defaults are claiming that
-    // nothing has ever happened on this machine.
+    // Until settings.json has answered, the defaults are claiming that nothing
+    // has ever happened on this machine.
     return this.appSettingsLoaded;
   }
 
@@ -3373,7 +2853,6 @@ export class JuceEngine implements EngineBridge {
         texture: meta.texture,
         picture: meta.picture,
         cardPicture: meta.cardPicture,
-        tone3000: meta.tone3000,
         bypassed: n.bypassed,
         acceptsMidi: n.acceptsMidi,
         receiveMidi: n.receiveMidi,
@@ -3541,8 +3020,7 @@ export class JuceEngine implements EngineBridge {
   }
 
   private emitPatches(): void {
-    const all = mergePatches(this.patches, this.shippedPatches);
-    for (const l of this.patchListeners) l(all);
+    for (const l of this.patchListeners) l(this.patches);
   }
 
   private emitPlugins(): void {
@@ -3558,8 +3036,6 @@ export class JuceEngine implements EngineBridge {
     for (const [clientId, patchId] of [...this.pendingPatch]) {
       if (!live.has(clientId)) continue;
       this.pendingPatch.delete(clientId);
-      // Across both lists, like every other read: adding a module with a pack's
-      // patch is as ordinary as adding one with your own.
       const patch = this.findPatch(patchId);
       if (!patch) continue;
       toneToApply.push([clientId, patch]);
@@ -3571,9 +3047,8 @@ export class JuceEngine implements EngineBridge {
       // must produce the module the tile promised. (loadPatch stays
       // leave-alone: there an absent override protects the user's rename.)
       this.meta.set(clientId, {
-        displayName: patchTitleOverride(patch) ?? patch.name,
+        displayName: patch.displayName ?? patch.name,
         ...applyLookChange({}, patch),
-        tone3000: patch.tone3000,
         knobs: normalizePositions(
           patch.knobs.map((k) => ({
             knobId: uid('knob'),
@@ -3594,45 +3069,19 @@ export class JuceEngine implements EngineBridge {
     for (const [clientId, patch] of toneToApply) void this.applyPatchTone(clientId, patch);
   }
 
-  /** Patches from every pack installed under the shared root. Read at startup
-      and again after an install, alongside `refreshPatches`.
-
-      Failures here are silent by design: no pack installed is the normal case,
-      and it must look exactly like a pack that could not be read — neither is
-      a reason to bother someone who is playing. */
-  private async refreshShippedPatches(): Promise<void> {
-    this.shippedPatches = await this.readPatchDir('shared');
-    this.emitPatches();
-  }
-
   private async refreshPatches(): Promise<void> {
     await this.migrateLegacyPatches();
     this.patches = await this.readPatchDir();
     this.emitPatches();
   }
 
-  /** Every patch in a root, read from the directory itself — there is no index
-      to consult, and nothing to keep in step with one. A patch that will not
-      parse is skipped and logged: one bad one must not cost the user the rest.
-
-      The user's own are files in `patches/`; an installed pack's are folders at
-      the top of the shared root, each holding its document and its assets. */
-  private async readPatchDir(root?: 'shared'): Promise<Patch[]> {
-    // Which of them the engine will accept a write for. Empty in a shipped
-    // build (nothing there has sources), so this is the whole gate: the page
-    // never asks what configuration it is running in.
-    const listing =
-      root === 'shared'
-        ? await this.listing('', 'dirs', root, 'writable')
-        : { names: patchIdsFrom(await this.listFiles(PATCH_DIR)), writable: [] };
-    const ids = root === 'shared' ? sharedPatchIdsFrom(listing.names) : listing.names;
-    const writable = new Set(listing.writable);
-    const docs = await Promise.all(ids.map((id) => this.readPatch(id, root)));
-    return docs
-      .flatMap((doc, i) =>
-        doc ? [toPatch(ids[i]!, doc, root === 'shared', writable.has(ids[i]!))] : [],
-      )
-      .sort(byName);
+  /** Every patch, read from the directory itself — there is no index to
+      consult, and nothing to keep in step with one. A patch that will not
+      parse is skipped and logged: one bad one must not cost the user the rest. */
+  private async readPatchDir(): Promise<Patch[]> {
+    const ids = patchIdsFrom(await this.listFiles(PATCH_DIR));
+    const docs = await Promise.all(ids.map((id) => this.readPatch(id)));
+    return docs.flatMap((doc, i) => (doc ? [toPatch(ids[i]!, doc)] : [])).sort(byName);
   }
 
   /** Bring the user's own patches forward from when they were called presets.
@@ -3867,7 +3316,6 @@ export class JuceEngine implements EngineBridge {
         picture: meta.picture,
         cardPicture: meta.cardPicture,
         midi: meta.midi,
-        tone3000: meta.tone3000,
         laneId: capturedNodes.find((n) => n.id === t.id)?.laneId,
         knobs: meta.knobs,
         description: t.description,
@@ -3913,9 +3361,6 @@ export class JuceEngine implements EngineBridge {
         picture: asModulePicture(m.picture),
         cardPicture: asCardPicture(m.cardPicture),
         midi: sanitizeTrigger(m.midi),
-        // Same gate as the triggers and appearance ids: a hand-edited rig must
-        // not plant a half-built credit — or an image URL — in the live meta.
-        tone3000: isTone3000Provenance(m.tone3000) ? m.tone3000 : undefined,
         knobs,
       });
       return {
@@ -4004,12 +3449,8 @@ export class JuceEngine implements EngineBridge {
     this.reconcileLiveScenes(true);
   }
 
-  /** `root` picks which sandbox the path is resolved against: the user's app
-      data by default, or the read-only shared package root for an installed
-      patch pack. There is no writable counterpart — `writeFile` and
-      `deleteFile` reach the app-data root and nothing else. */
-  private readFile(path: string, root?: 'shared'): Promise<{ ok: boolean; text: string }> {
-    return this.request('readFile', { path, root }).then(
+  private readFile(path: string): Promise<{ ok: boolean; text: string }> {
+    return this.request('readFile', { path }).then(
       (d) => ({ ok: Boolean(d.ok), text: (d.text as string) ?? '' }),
       (error: unknown) => {
         console.error(`Failed to read ${path}`, error);
@@ -4018,40 +3459,15 @@ export class JuceEngine implements EngineBridge {
     );
   }
 
-  private listFiles(dir: string, root?: 'shared'): Promise<string[]> {
-    return this.listing(dir, 'names', root);
-  }
-
-  /** The subdirectories of `dir`. Reported separately by the engine, so a
-      caller never has to guess whether a name is a file. */
-  private listDirs(dir: string, root?: 'shared'): Promise<string[]> {
-    return this.listing(dir, 'dirs', root);
-  }
-
-  private listing(dir: string, field: 'names' | 'dirs', root?: 'shared'): Promise<string[]>;
-  private listing(
-    dir: string,
-    field: 'names' | 'dirs',
-    root: 'shared' | undefined,
-    also: 'writable',
-  ): Promise<{ names: string[]; writable: string[] }>;
-  private listing(
-    dir: string,
-    field: 'names' | 'dirs',
-    root?: 'shared',
-    also?: 'writable',
-  ): Promise<string[] | { names: string[]; writable: string[] }> {
-    const strings = (value: unknown): string[] =>
-      Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
-
-    return this.request('listFiles', { dir, root }).then(
+  private listFiles(dir: string): Promise<string[]> {
+    return this.request('listFiles', { dir }).then(
       (data) =>
-        also
-          ? { names: strings(data[field]), writable: strings(data[also]) }
-          : strings(data[field]),
+        Array.isArray(data.names)
+          ? data.names.filter((name): name is string => typeof name === 'string')
+          : [],
       (error: unknown) => {
-        console.error(`Failed to list ${field} in '${dir}'`, error);
-        return also ? { names: [], writable: [] } : [];
+        console.error(`Failed to list the files in '${dir}'`, error);
+        return [];
       },
     );
   }
@@ -4060,10 +3476,10 @@ export class JuceEngine implements EngineBridge {
       acknowledged a durable write; a negative acknowledgement, a dropped reply
       and a timeout all resolve false and raise the persistence notice. Anything
       that reports state as "saved" must await this. */
-  private async writeFile(path: string, text: string, root?: 'shared'): Promise<boolean> {
+  private async writeFile(path: string, text: string): Promise<boolean> {
     // No backend (browser dev) is not a failure: there is nothing to write to,
     // so `request` resolves {} and the absent `ok` reads as success.
-    const ok = await this.request('writeFile', { path, text, root }).then(
+    const ok = await this.request('writeFile', { path, text }).then(
       (d) => {
         if (d.ok === false) console.error(`Engine failed to write ${path}`);
         return d.ok !== false;
@@ -4201,7 +3617,6 @@ export class JuceEngine implements EngineBridge {
         picture: asModulePicture(m.picture),
         cardPicture: asCardPicture(m.cardPicture),
         midi: sanitizeTrigger(m.midi),
-        tone3000: isTone3000Provenance(m.tone3000) ? m.tone3000 : undefined,
         knobs: m.knobs.map((k) => ({
           ...k,
           knobId: uid('knob'),
@@ -4470,7 +3885,6 @@ export class JuceEngine implements EngineBridge {
           picture: meta.picture,
           cardPicture: meta.cardPicture,
           midi: meta.midi,
-          tone3000: meta.tone3000,
           laneId: node.laneId,
           knobs: meta.knobs,
           description: '',

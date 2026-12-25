@@ -79,7 +79,7 @@ if (values.plugin && (values.dist || values['ui-only'])) {
 }
 
 /** Copies the built plugin bundles into the per-user plug-in folders — the
-    VST3 beside the catalogue installer's, the AU where Logic and GarageBand
+    VST3, and the AU where Logic and GarageBand
     look. ditto, not cpSync: a bundle's Mach-O has to stay executable or it
     extracts fine and refuses to load. Replaced whole, never merged. */
 function installPluginForHosts(): void {
@@ -115,8 +115,7 @@ function installUiDependencies(): void {
 
     A release stages these into Contents/Resources/plugins; a dev tree has no
     installation, so without this the dev loop runs an app that is missing a
-    plugin it assumes is present — and since Neural Amp Modeler left the
-    catalogue, there is no panel to install it from either. Same pinned,
+    plugin it assumes is present. Same pinned,
     hash-checked archive the release script uses, cached in .release-cache, so
     this costs one download ever.
 

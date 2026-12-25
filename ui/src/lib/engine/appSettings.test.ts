@@ -11,35 +11,19 @@ import { uid } from './ids';
 
 describe('normalizeAppSettings', () => {
   it('falls back to defaults for garbage input', () => {
-    // The fields a stored object changes the default of — see their own
-    // tests below — so they are set aside here.
-    const settled = {
-      ...DEFAULT_APP_SETTINGS,
-      starterInstallAttempted: true,
-      setupCompleted: true,
-    };
+    // The field a stored object changes the default of: see its own test below.
+    const settled = { ...DEFAULT_APP_SETTINGS, setupCompleted: true };
     expect(normalizeAppSettings(null)).toEqual(DEFAULT_APP_SETTINGS);
     expect(normalizeAppSettings({})).toEqual(settled);
     expect(normalizeAppSettings({ rackZoom: 'abc' })).toEqual(settled);
     expect(normalizeAppSettings({ rackZoom: Infinity })).toEqual(settled);
   });
 
-  it('treats a stored settings object as having had its first run', () => {
+  it('treats a stored settings object as having had its setup', () => {
     // A settings.json that predates the field means the app has been used on
-    // this machine, so the starter bundle is not owed. Only the absence of the
-    // file altogether — where normalize is never reached and the defaults
-    // stand — counts as a fresh installation.
-    expect(normalizeAppSettings({}).starterInstallAttempted).toBe(true);
-    expect(normalizeAppSettings({ starterInstallAttempted: false }).starterInstallAttempted).toBe(
-      false,
-    );
-    expect(normalizeAppSettings(null).starterInstallAttempted).toBe(false);
-    expect(normalizeAppSettings('nonsense').starterInstallAttempted).toBe(false);
-    expect(DEFAULT_APP_SETTINGS.starterInstallAttempted).toBe(false);
-  });
-
-  it('reads the same way for the first-run setup wizard', () => {
-    // Same reasoning, different consequence: walking somebody who has already
+    // this machine. Only the absence of the file altogether, where normalize is
+    // never reached and the defaults stand, counts as a fresh installation:
+    // walking somebody who has already
     // been playing here through "plug your guitar in" is an interruption, not
     // a welcome.
     expect(normalizeAppSettings({}).setupCompleted).toBe(true);
@@ -49,7 +33,7 @@ describe('normalizeAppSettings', () => {
   });
 
   it('reads a settings object without the text-repair flag as still owed one', () => {
-    // The opposite of the two above: the file that lacks the field is the one
+    // The opposite of the one above: the file that lacks the field is the one
     // an older build wrote, which is the one that may carry the damage.
     expect(normalizeAppSettings({}).storedTextRepaired).toBe(false);
     expect(normalizeAppSettings({ storedTextRepaired: 'yes' }).storedTextRepaired).toBe(false);
@@ -186,108 +170,15 @@ describe('normalizeAppSettings', () => {
     expect(normalizeAppSettings({}).lastSceneByRig).toEqual({});
   });
 
-  it('falls back to the stock NAM layout when the TONE3000 template is missing or malformed', () => {
-    expect(normalizeAppSettings({}).tone3000TemplateKnobs).toEqual(
-      DEFAULT_APP_SETTINGS.tone3000TemplateKnobs,
-    );
-    expect(normalizeAppSettings({ tone3000TemplateKnobs: 'six' }).tone3000TemplateKnobs).toEqual(
-      DEFAULT_APP_SETTINGS.tone3000TemplateKnobs,
-    );
-  });
-
-  it('moves an untouched old two-row TONE3000 default on to the one-row default', () => {
-    const old = [
-      { paramIndex: 1, label: 'Input', pos: 1 },
-      { paramIndex: 2, label: 'Threshold', pos: 3 },
-      { paramIndex: 3, label: 'Bass', pos: 0 },
-      { paramIndex: 4, label: 'Middle', pos: 2 },
-      { paramIndex: 5, label: 'Treble', pos: 4 },
-      { paramIndex: 6, label: 'Output', pos: 5 },
-    ];
-    expect(normalizeAppSettings({ tone3000TemplateKnobs: old }).tone3000TemplateKnobs).toEqual(
-      DEFAULT_APP_SETTINGS.tone3000TemplateKnobs,
-    );
-    // Arranged by hand — one label changed — and so kept.
-    const edited = old.map((k) => (k.paramIndex === 2 ? { ...k, label: 'Gate' } : k));
-    expect(
-      normalizeAppSettings({ tone3000TemplateKnobs: edited }).tone3000TemplateKnobs.map(
-        (k) => k.label,
-      ),
-    ).toContain('Gate');
-  });
-
-  it('defaults the TONE3000 template to one row: input, tone stack, output', () => {
-    const knobs = DEFAULT_APP_SETTINGS.tone3000TemplateKnobs;
-    expect(knobs.map((k) => k.label)).toEqual(['Input', 'Bass', 'Middle', 'Treble', 'Output']);
-    // Column-major on a two-row grid: even positions are the top row.
-    expect(knobs.every((k) => (k.pos ?? 0) % 2 === 0)).toBe(true);
-  });
-
-  it('keeps an explicitly emptied TONE3000 template empty', () => {
-    expect(normalizeAppSettings({ tone3000TemplateKnobs: [] }).tone3000TemplateKnobs).toEqual([]);
-  });
-
-  it('rebuilds TONE3000 template knobs field by field and drops unusable entries', () => {
-    const knobs = normalizeAppSettings({
-      tone3000TemplateKnobs: [
-        { paramIndex: 3, label: 'Bass', pos: 0, midi: 'stray' },
-        { paramIndex: 4, label: '', pos: 99 }, // label falls back, pos re-filled
-        { paramIndex: -1, label: 'Bad' }, // dropped: no such parameter
-        { paramIndex: 1.5, label: 'Bad too' }, // dropped: not an index
-        'garbage',
-      ],
-    }).tone3000TemplateKnobs;
-    expect(knobs).toEqual([
-      { paramIndex: 3, label: 'Bass', pos: 0 },
-      { paramIndex: 4, label: 'P4', pos: 1 },
-    ]);
-  });
-
-  it('starts the TONE3000 template with no parameter values when none are stored', () => {
-    expect(normalizeAppSettings({}).tone3000TemplateValues).toEqual([]);
-    expect(normalizeAppSettings({ tone3000TemplateValues: 'loud' }).tone3000TemplateValues).toEqual(
-      [],
-    );
-  });
-
-  it('rebuilds TONE3000 template values, clamping them and dropping unusable entries', () => {
-    const values = normalizeAppSettings({
-      tone3000TemplateValues: [
-        { paramIndex: 1, value: 0.25, stray: true },
-        { paramIndex: 3, value: 1.7 }, // clamped
-        { paramIndex: 1, value: 0.9 }, // dropped: already named
-        { paramIndex: -2, value: 0.5 }, // dropped: no such parameter
-        { paramIndex: 4, value: 'half' }, // dropped: not a value
-        { paramIndex: 5, value: Number.NaN },
-        null,
-      ],
-    }).tone3000TemplateValues;
-    expect(values).toEqual([
-      { paramIndex: 1, value: 0.25 },
-      { paramIndex: 3, value: 1 },
-    ]);
-  });
-
-  it('resolves duplicate TONE3000 template positions to free cells', () => {
-    const knobs = normalizeAppSettings({
-      tone3000TemplateKnobs: [
-        { paramIndex: 1, label: 'A', pos: 2 },
-        { paramIndex: 2, label: 'B', pos: 2 },
-      ],
-    }).tone3000TemplateKnobs;
-    expect(knobs.map((k) => k.pos)).toEqual([2, 0]);
-  });
-
-  it('keeps a known TONE3000 architecture and falls back to A2 for anything else', () => {
-    expect(normalizeAppSettings({}).tone3000Architecture).toBe('2');
-    expect(normalizeAppSettings({ tone3000Architecture: '1' }).tone3000Architecture).toBe('1');
-    expect(normalizeAppSettings({ tone3000Architecture: '2' }).tone3000Architecture).toBe('2');
-    expect(normalizeAppSettings({ tone3000Architecture: 'custom' }).tone3000Architecture).toBe(
-      'custom',
-    );
-    expect(normalizeAppSettings({ tone3000Architecture: '' }).tone3000Architecture).toBe('2');
-    expect(normalizeAppSettings({ tone3000Architecture: 'legacy' }).tone3000Architecture).toBe('2');
-    expect(normalizeAppSettings({ tone3000Architecture: 1 }).tone3000Architecture).toBe('2');
+  it('ignores what an older build stored for TONE3000', () => {
+    const settings = normalizeAppSettings({
+      tone3000Architecture: '1',
+      tone3000TemplateKnobs: [{ paramIndex: 1, label: 'Input', pos: 0 }],
+      drawerOpenBar: 'tone3000',
+    });
+    expect(settings).not.toHaveProperty('tone3000Architecture');
+    expect(settings).not.toHaveProperty('tone3000TemplateKnobs');
+    expect(settings.drawerOpenBar).toBeNull();
   });
 
   it('keeps a known tuner readout and falls back to the needle for anything else', () => {

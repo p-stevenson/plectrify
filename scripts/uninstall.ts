@@ -10,16 +10,16 @@
  *
  * Nothing is deleted without --yes. The default run prints exactly what it
  * would remove and exits, because that list includes the user's rigs, patches
- * and downloaded TONE3000 tones, and there is no undo.
+ * and any TONE3000 tones an older version downloaded, and there is no undo.
  *
  *   pnpm purge                    List what a purge would remove; delete nothing
  *   pnpm purge --yes              Do it
  *   pnpm purge --yes --keep-user-data
- *                                 Keep rigs, patches, settings, TONE3000 account
+ *                                 Keep rigs, patches and settings
  *   pnpm purge --yes --keep-packages
- *                                 Keep plugins and content installed from the
- *                                 Packages panel (the app's own uninstaller
- *                                 leaves these alone too — they are the user's)
+ *                                 Keep plugins and tones an older version
+ *                                 installed (the app's own uninstaller leaves
+ *                                 these alone too — they are the user's)
  *
  * Elevation. The machine-wide targets — Program Files, the shared VST3 folder
  * and ProgramData on Windows; /Applications and /Library/Audio/Plug-Ins on
@@ -203,7 +203,7 @@ function forgetReceipts(): void {
   }
 }
 
-// --- Packages the user installed from inside the app ---------------------------------------
+// --- Plugins an older version installed from its Packages panel ------------------------------
 // On Windows all of these live under %PROGRAMDATA%\Plectrify, a folder of ours,
 // so the whole tree goes with the rest of the path sweep. macOS and Linux are
 // the awkward ones: their managed plugin directory (~/Library/Audio/Plug-Ins/VST3,
@@ -371,7 +371,7 @@ if (receipts.length > 0) console.log(`  the installer receipts (${receipts.join(
 if (deb) console.log(`  the ${DEB_PACKAGE} package (dpkg --purge)`);
 
 if (values['keep-user-data']) console.log('\nKeeping rigs, patches and settings (--keep-user-data).');
-if (values['keep-packages']) console.log('Keeping plugins and content installed from the Packages panel (--keep-packages).');
+if (values['keep-packages']) console.log('Keeping plugins and tones an older version installed (--keep-packages).');
 
 if (dryRun) {
   console.log('\nNothing was deleted. Re-run with --yes to remove all of the above.');

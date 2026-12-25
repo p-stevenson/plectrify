@@ -44,7 +44,6 @@ import {
   assertLinux,
   buildDir,
   buildTarget,
-  checkContentRoot,
   configure,
   inTreePluginBundle,
   pluginBundle,
@@ -76,8 +75,7 @@ if (values.plugin && (values.dist || values['ui-only'])) {
   fail('--plugin is the Debug dev loop only; a Release .vst3 is staged by the release pipeline (pnpm release).');
 }
 
-/** Copies the built bundle into ~/.vst3, beside the catalogue installer's
-    plugins, where every Linux VST3 host looks. Replaced whole, never merged. */
+/** Copies the built bundle into ~/.vst3, where every Linux VST3 host looks. Replaced whole, never merged. */
 function installPluginForHosts(): void {
   const built = pluginBundle(config);
   if (!existsSync(join(built, 'Contents'))) fail(`plugin bundle not found: ${built}`);
@@ -167,7 +165,6 @@ if (values.dist) {
 
   configure(config);
   stageBundledPlugins();
-  checkContentRoot();
   await stopApp();
   buildTarget(config, 'Plectrify', values.clean);
 
@@ -223,7 +220,6 @@ if (status === 'free') {
 
 configure(config);
 stageBundledPlugins();
-checkContentRoot();
 
 if (values.plugin) {
   buildTarget(config, 'PlectrifyPlugin_VST3', values.clean);

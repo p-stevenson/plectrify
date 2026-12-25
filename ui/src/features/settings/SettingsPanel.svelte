@@ -2,7 +2,7 @@
   /** The groups of the Settings accordion that open in place. MIDI is not one:
       it is a link to a view of its own. */
   export type SettingsSectionId =
-    'audio' | 'standby' | 'plugins' | 'appearance' | 'background' | 'tone3000' | 'backup';
+    'audio' | 'standby' | 'plugins' | 'appearance' | 'background' | 'backup';
 
   /** Which group was open when the panel last closed, so Settings reopens
       where it was left for the rest of the session. Module state, not a
@@ -45,10 +45,7 @@
     AudioDevicesState,
     HostCapabilities,
     MidiTrigger,
-    Tone3000Architecture,
   } from '../../lib/engine/types';
-  import { TONE3000_ARCHITECTURES } from '../../lib/engine/types';
-  import { ARCHITECTURE_LABELS } from '../../lib/engine/tone3000';
   import {
     HIDE_PLUGIN_DRAG_TYPE,
     hidePlugin,
@@ -205,14 +202,6 @@
   };
   const setRackZoom = scaleSetter('rackZoom', MIN_RACK_ZOOM, MAX_RACK_ZOOM);
   const setUiScale = scaleSetter('uiScale', MIN_UI_SCALE, MAX_UI_SCALE);
-
-  /** Typed by the architecture set, so a generation added there cannot reach
-      the TONE3000 card without a line saying what it is. */
-  const ARCHITECTURE_TIPS: Record<Tone3000Architecture, string> = {
-    '2': 'Current Neural Amp Modeler captures',
-    '1': 'Legacy captures never published as A2',
-    custom: 'Captures trained on a non-standard network',
-  };
 
   // Discrete choices rather than sliders: every write rewrites settings.json
   // over the bridge, so a dragged control would hammer it.
@@ -885,8 +874,8 @@
           UI_SCALE_STEP,
           setUiScale,
         )}
-        <!-- Pictures on the module cards (#84): a TONE3000 tone's photo, or
-             the plugin's drawer picture. Per module lets each module's own
+        <!-- Pictures on the module cards (#84): the plugin's drawer
+             picture. Per module lets each module's own
              menu decide; Show all and Hide all override every module without
              changing what it chose, so Per module brings those choices back.
              The choice at full width under its label: three two-word options
@@ -922,38 +911,6 @@
         open={openSection === 'background'}
         onToggle={() => toggleSection('background')}
       />
-      <!-- TONE3000's Select flow lists one model architecture at a time, so a
-           tone only ever published as A1 or Custom cannot be found while
-           browsing for A2. Here rather than beside each Browse button because
-           it is a standing preference, not a per-trip choice — and there are
-           several Browse buttons. Takes effect on the next Browse: the engine
-           rebuilds the window, since an open one is already showing the other
-           catalogue. -->
-      <SettingsSection
-        label="TONE3000"
-        icon={CloudArrowDownIcon}
-        summary={`${ARCHITECTURE_LABELS[appSettings.tone3000Architecture]} models`}
-        open={openSection === 'tone3000'}
-        onToggle={() => toggleSection('tone3000')}
-      >
-        <CardRow label="Browse models" class="font-sans text-[.8rem] font-medium">
-          <SegmentedControl
-            label="TONE3000 model architecture"
-            class="h-(--ctl-field-height)"
-            value={appSettings.tone3000Architecture}
-            options={TONE3000_ARCHITECTURES.map((value) => ({
-              value,
-              label: ARCHITECTURE_LABELS[value],
-              tip: ARCHITECTURE_TIPS[value],
-            }))}
-            onSelect={(value) => onSetAppSettings({ tone3000Architecture: value })}
-          />
-        </CardRow>
-        <p class={['mt-[-.15rem]', hintClass]}>
-          A1 finds older captures that were never published as A2, Custom those trained on a
-          non-standard network.
-        </p>
-      </SettingsSection>
       <!-- Backup. Last, because it is the group nobody opens Settings to reach
            until the day they need it — and the only one that can undo
            everything above it.
@@ -1124,7 +1081,7 @@
         {#if confirmReset}
           <InlineConfirmRow
             stacked
-            message="Erase every rig, patch, song and setting, delete the loop recordings, forget the audio setup and sign out of TONE3000? Plectrify restarts as a fresh install. Rigs, patches, songs and settings are backed up first; loop recordings and the audio setup are not. Installed plugins and downloaded captures stay."
+            message="Erase every rig, patch, song and setting, delete the loop recordings, and forget the audio setup? Plectrify restarts as a fresh install. Rigs, patches, songs and settings are backed up first; loop recordings and the audio setup are not. Installed plugins stay."
             confirmLabel="Reset & restart"
             onConfirm={() => {
               confirmReset = false;

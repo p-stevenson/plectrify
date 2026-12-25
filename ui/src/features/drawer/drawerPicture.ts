@@ -51,9 +51,9 @@ export function wholePictureHeight(
 
 /** The height of every picture in the drawer at each of its sizes
     (`AppSettings.drawerPluginSize`, chosen by its size switch): the plugin
-    tiles' pictures, the plugin picture on a patch tile and a TONE3000 tile's
-    photo alike, so a size reads as one size whatever the tile is. None at
-    small, which is names only. */
+    tiles' pictures, and the plugin picture on a patch tile alike, so a size
+    reads as one size whatever the tile is. None at small, which is names only.
+    */
 export const DRAWER_PICTURE_HEIGHTS: Record<DrawerPluginSize, number | undefined> = {
   small: undefined,
   medium: 72,
@@ -64,34 +64,33 @@ export const DRAWER_PICTURE_HEIGHTS: Record<DrawerPluginSize, number | undefined
 /** The patch tiles' picture heights: the drawer's (see above). */
 export const PATCH_PICTURE_HEIGHTS = DRAWER_PICTURE_HEIGHTS;
 
-/** The narrowest a drawer tile is, in CSS pixels. Enough for a title and a TONE3000 credit to read on one line each. */
+/** The narrowest a drawer tile is, in CSS pixels. Enough for a title and the
+    line under it to read on one line each. */
 export const PATCH_TILE_MIN_WIDTH_CAP = 176;
 
-/** A TONE3000 tile's photo is drawn at this shape: their artwork is a wide
-    photograph, and the engine sends no size for it. */
-export const TONE_PHOTO_ASPECT = 16 / 9;
+/** The shape of a tile's picture area. */
+export const TILE_PICTURE_ASPECT = 16 / 9;
 
 /** How much taller a patch tile is than the drawer's picture height: the band
-    its caption (title and credit) is laid over. The picture runs behind the
-    caption on a scrim. */
+    its caption (title and one line under it) is laid over. The picture runs
+    behind the caption on a scrim. */
 export const PATCH_COVER_CAPTION_PX = 44;
 
 /**
  * The smallest box of a drawer tile — patch or plugin — at the drawer's `size`,
- * in CSS pixels, or undefined at small, which is names only. Tiles grow from it,
- * keeping its shape, to fill the row (`stretchedTileBox`). Every tile is the same size,
- * whatever picture it shows, so a row of them lines up: as wide as a tone's
- * photo at the drawer's picture height (and never narrower than
- * `PATCH_TILE_MIN_WIDTH_CAP`), as tall as that height plus the caption band.
- * The TONE3000 browse tile beside them takes the same width.
- */
+ * in CSS pixels, or undefined at small, which is names only. Tiles grow from
+ * it, keeping its shape, to fill the row (`stretchedTileBox`). Every tile is
+ * the same size, whatever picture it shows, so a row of them lines up:
+ * `TILE_PICTURE_ASPECT` wide at the drawer's picture height (and never narrower
+ * than `PATCH_TILE_MIN_WIDTH_CAP`), as tall as that height plus the caption
+ * band. */
 export function patchCoverBox(
   size: DrawerPluginSize,
 ): { width: number; height: number } | undefined {
   const height = PATCH_PICTURE_HEIGHTS[size];
   if (height === undefined) return undefined;
   return {
-    width: Math.max(PATCH_TILE_MIN_WIDTH_CAP, Math.round(height * TONE_PHOTO_ASPECT)),
+    width: Math.max(PATCH_TILE_MIN_WIDTH_CAP, Math.round(height * TILE_PICTURE_ASPECT)),
     height: height + PATCH_COVER_CAPTION_PX,
   };
 }

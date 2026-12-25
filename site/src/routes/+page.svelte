@@ -2,7 +2,6 @@
   import { DESCRIPTION, IDENTITY, PRODUCT, TAGLINE } from '$lib/site';
   import DownloadButtons from '$lib/components/DownloadButtons.svelte';
   import Knob from '$lib/components/Knob.svelte';
-  import tone3000Logo from '$lib/assets/tone3000-logo.svg';
   import screenshotRack from '$lib/assets/screenshot-rack.png';
 
   /* The status bar's readouts, in a strip under the hero: four facts a
@@ -16,7 +15,7 @@
   const readouts = [
     { value: '+0', unit: 'ms', label: 'Added by the engine' },
     { value: 'VST3', unit: '', label: 'And older plugins' },
-    { value: '1000s', unit: '', label: 'Amp captures on TONE3000' },
+    { value: '3', unit: '', label: 'Windows, macOS and Linux' },
     { value: 'Free', unit: '', label: 'Every release, no paid tier' },
   ];
 
@@ -111,16 +110,8 @@
       <h1 class="mt-5 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
         Your pedalboard, <span class="text-accent">without the DAW.</span>
       </h1>
-      <!-- The TONE3000 sentence lives here rather than in site.ts because it
-           ends in their wordmark, which is markup. First appearance of the mark
-           on the page, so it is the full logo, per their integration rules. -->
       <p class="text-muted mt-6 max-w-md text-lg leading-relaxed">
-        {IDENTITY} Thousands of amp captures from
-        <img
-          src={tone3000Logo}
-          alt="TONE3000"
-          class="inline-block h-[0.95em] w-auto translate-y-[0.02em] select-none"
-        />
+        {IDENTITY}
       </p>
       <div class="mt-10">
         <DownloadButtons align="start" />
@@ -139,7 +130,7 @@
       >
         <img
           src={screenshotRack}
-          alt="The Plectrify rack: a wah feeding two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open on TONE3000 amp captures and cabinet IRs"
+          alt="The Plectrify rack: a wah feeding two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open below"
           width="2096"
           height="1395"
           fetchpriority="high"
@@ -188,24 +179,6 @@
     </h2>
 
     <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <!-- TONE3000 leads, on a dark band: their wordmark is drawn for a dark
-           ground and is reproduced verbatim, never recoloured into a band. -->
-      <article class="surface surface-hover flex flex-col overflow-hidden">
-        <div class="bg-well border-control-edge-hair flex h-9 items-center border-b px-4">
-          <img src={tone3000Logo} alt="TONE3000" class="h-3.5 w-auto select-none" />
-        </div>
-        <div class="flex flex-1 flex-col p-6">
-          <h3 class="text-ink text-[1.05rem] font-semibold tracking-tight">
-            Thousands of amp captures
-          </h3>
-          <p class="text-muted mt-2.5 text-[0.9rem] leading-relaxed">
-            Load a capture of a real amp from the TONE3000 library, right inside the app. No plugins
-            of your own needed.
-          </p>
-        </div>
-        {@render foot('Amp captures · impulse responses')}
-      </article>
-
       {#each features as feature (feature.title)}
         <article
           class="surface surface-hover flex flex-col overflow-hidden"
@@ -400,8 +373,7 @@
       <div class="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center lg:gap-12">
         <div class="max-w-xl">
           <p class="text-muted leading-relaxed text-pretty">
-            {PRODUCT} is free, now and for every future release. Bring your own plugins, or play amp captures
-            from TONE3000.
+            {PRODUCT} is free, now and for every future release. Bring your own plugins.
           </p>
           <ul class="mt-6 flex flex-wrap gap-2">
             {#each ['No account', 'No telemetry', 'No paid tier'] as promise (promise)}

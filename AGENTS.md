@@ -12,8 +12,7 @@ runs the same rig inside a DAW (`Source/plugin/`; core support — release
 packaging for the plugin is still to come). The entire UI is a Svelte web
 app rendered inside an embedded `juce::WebBrowserComponent` (WebView2 on
 Windows, WKWebView on macOS); the C++ side owns all audio. Both builds read
-the same per-user data root, so rigs, patches, installed packages and the
-TONE3000 account are shared by construction.
+the same per-user data root, so rigs and patches are shared by construction.
 
 A **module** in the rack is just a hosted plugin — it carries no built-in
 semantics. The user gives it identity by mapping knobs onto the plugin's
@@ -91,7 +90,6 @@ Source/               # C++ — vertical slices, each folder is on the include p
   plugins/            # PluginManager (plugin scan / cache / async instantiation)
   namplugin/          # Linux only: our JUCE build of Neural Amp Modeler (see Linux below)
   rackui/             # PluginEditorWindow (hosts a plugin's own editor)
-  tone3000/             # TONE3000 account, its own browser window, downloads, NAM state codec
 ui/                   # Svelte front-end
   src/lib/engine/     # EngineBridge.ts (contract), JuceEngine.ts, MockEngine.ts, types.ts
   src/features/       # rack/ (Rack.svelte), module/ (ModuleCard.svelte), knob/ (Knob.svelte),
@@ -135,7 +133,7 @@ pnpm app --plugin    # build the Debug VST3 and install it for this user's DAWs
                      #   like the default loop; launch the DAW with
                      #   PLECTRIFY_DEV_URL=http://localhost:5273 in its
                      #   environment for live HMR. A Debug .vst3 needs no
-                     #   staging — UI, catalogue and bundled plugins resolve
+                     #   staging — UI and bundled plugins resolve
                      #   from the source tree. Note the copy step fails while a
                      #   DAW holds the bundle open: close the DAW first —
                      #   nothing can release a loaded .vst3 the way stopApp()
@@ -159,17 +157,15 @@ plugin's resources live in `Contents/Resources`, which `moduleResourceDir`
 maps from the `.vst3`'s `Contents/x86_64-linux`.
 
 **Linux, window chrome and the app icon** are in
-[`Source/app/AGENTS.md`](Source/app/AGENTS.md). The rules that hold
-everywhere: Linux is the third target, with data root `~/.config/Plectrify`,
-managed plugins `~/.vst3` (shared with other vendors, so non-exclusive as on
-macOS) and content root `/var/lib/Plectrify` (a dev machine needs
-`sudo install -d -m 1777 /var/lib/Plectrify` once); "JACK" there means
-PipeWire's JACK, loaded by full path (`Source/app/PipeWireJack.h`); Neural Amp
-Modeler is our own JUCE build in `Source/namplugin/`, which keeps upstream's
-name, parameter order and state layout — keep it in step; and Linux updates
-come through APT from a signed repository the release uploads, so promotion is
-the switch there too. Windows draws Plectrify's own title bar, macOS and Linux
-use the native one: do not port the custom bar to macOS.
+[`Source/app/AGENTS.md`](Source/app/AGENTS.md). The rules that hold everywhere:
+Linux is the third target, with data root `~/.config/Plectrify` and plugins in
+`~/.vst3`; "JACK" there means PipeWire's JACK, loaded by full path
+(`Source/app/PipeWireJack.h`); Neural Amp Modeler is our own JUCE build in
+`Source/namplugin/`, which keeps upstream's name, parameter order and state
+layout — keep it in step; and Linux updates come through APT from a signed
+repository the release uploads, so promotion is the switch there too. Windows
+draws Plectrify's own title bar, macOS and Linux use the native one: do not
+port the custom bar to macOS.
 
 To drive CMake directly on Windows, use the VS-bundled binary (e.g.
 `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`):
@@ -194,16 +190,16 @@ cmake --build build --config Debug --target Plectrify
 
 `pnpm purge` uninstalls Plectrify and clears every trace it left — the
 application, the VST3 and (on macOS) the AU, the per-user data root, the
-machine-wide content root, the Windows Add/Remove Programs entry, the macOS
-installer receipts and the Linux .deb (through `dpkg --purge`). Unlike the rest
-of `scripts/`, it is **one file for every OS** (`scripts/uninstall.ts`): a purge
-is a list of paths, not a build, so the branches differ in nothing but the
-paths. It prints what it would remove and deletes nothing without `--yes`;
-`--keep-user-data` spares rigs and patches and `--keep-packages` spares plugins
-installed from the Packages panel, which is what the shipped uninstallers
-already do. On macOS and Linux the managed plugin directory is shared with
-every other VST3 vendor, so only the files the install markers name are removed
-there — never the folder.
+machine-wide folder older versions installed into, the Windows Add/Remove
+Programs entry, the macOS installer receipts and the Linux .deb (through `dpkg
+--purge`). Unlike the rest of `scripts/`, it is **one file for every OS**
+(`scripts/uninstall.ts`): a purge is a list of paths, not a build, so the
+branches differ in nothing but the paths. It prints what it would remove and
+deletes nothing without `--yes`; `--keep-user-data` spares rigs and patches and
+`--keep-packages` spares plugins and tones an older version downloaded, which
+is what the shipped uninstallers already do. On macOS and Linux those plugins
+sit in a folder shared with every other VST3 vendor, so only the files their
+install markers name are removed there — never the folder.
 
 ### UI commands (in `ui/`)
 
@@ -224,65 +220,27 @@ either lands on 5174 — where the dev loop is not looking — or, worse, the ap
 loads someone else's UI. The loop could only detect that and refuse (it checks
 the served index for a Plectrify sentinel), which reports a collision rather
 than preventing one. `site/` keeps 5173, so the two halves of this repo no
-longer collide either. The one place that still names 5173 is the Debug
-TONE3000 redirect URI in `CMakeLists.txt`: it is a string the browser window
-intercepts and never fetches, and it is what is registered against the client
-id, so it is deliberately not the dev-server port.
+longer collide either.
 
 ### Website (`site/`)
 
 `plectrify.com` — a fully static SvelteKit site served by an assets-only
 Cloudflare Worker, independent of the native build either way. Run its
 commands as `pnpm --dir site …`; it carries its own `pnpm-workspace.yaml` so the
-install resolves there (`ui/` and `packaging/` have the same exposure: an
+install resolves there (`ui/` has the same exposure: an
 "Already up to date" with no `node_modules` means that file is missing). Deploy
 with `pnpm --dir site run deploy` — bare `pnpm deploy` is pnpm's own
 subcommand. A new docs page is a `.md` under `src/routes/docs/` **plus** an
 entry in `src/lib/docs/nav.ts`. The rest is in [`site/AGENTS.md`](site/AGENTS.md)
 and the human runbook [`site/README.md`](site/README.md).
 
-### Plugin catalogue (`packaging/`)
+### Plugins
 
-The **Packages** panel's plugins and content are not compiled in: the app
-fetches a signed JSON catalogue from Cloudflare R2 at runtime, authored in
-`packaging/catalogue.json` (a Debug build reads it straight from the source
-tree, `PLECTRIFY_CATALOGUE_FILE`). Each entry's **`kind`** (`plugin` |
-`content`) is a trust decision acted on only in `CatalogueInstaller`;
-**`category`** and **`tags`** are cosmetic and must never be read as `kind`.
-Payloads live in per-platform `assets` keyed `linux-x64` / `macos-arm64` /
-`windows-x64`, with no default platform (`schemaVersion` 4). A plugin package
-may carry **`pictures`** (captures of its editor, sources in
-`packaging/pictures/`, published by `host-pictures`): shown on its row, and
-given once to the drawer for a plugin that has no picture of its own. They are
-cosmetic, so a malformed one is dropped, not the catalogue. Neural Amp Modeler
-alone is *bundled* (`packaging/bundled-plugins.json`) rather than offered; a
-fresh installation installs the starter bundle once by itself; and a package
-run scans only the managed directory. The reasoning for each is in
-[`packaging/AGENTS.md`](packaging/AGENTS.md), under *The catalogue in the app*.
-
-[`packaging/README.md`](packaging/README.md) is the short human runbook — the
-commands to run for a version bump or a publish.
-[`packaging/AGENTS.md`](packaging/AGENTS.md) is the reasoning behind them: why
-the tooling is TypeScript, what `check-updates`, `host-content`, `host-plugin`
-and `build-plugin` each guard against, and the whole procedure for releasing a
-new version of a source-built plugin. Read it before running that procedure or
-changing the tooling itself. Two rules hold wherever the catalogue is touched:
-
-- **The manifest is a trust root.** Its SHA-256 pins authorise DLLs to be loaded
-  into this process, so it is signed and verification is mandatory. The private
-  key lives offline, never in the repo or CI; the public half is a constant in
-  `Catalogue.cpp`. `verify-live` is what catches the silent failure mode where
-  those two no longer match.
-- **Who distributes what is a licensing question, not a hosting convenience.**
-  A package fetched from its own project leaves that project the distributor.
-  The moment Plectrify hosts a copyleft binary, GPL §6 attaches to us and the
-  corresponding source must stay published and pointed at — which `validate`
-  enforces via the `selfHosted` flag. That flag sits on the **asset**, not the
-  package: it is a fact about one url, so one platform can be a re-host while
-  another is still a mirror (Dragonfly Reverb is), and one self-hosted asset is
-  enough to require a `sourceUrl`. `validate` checks the flag against the url it
-  sits on in both directions, so neither half of that pair can drift.
-  Never "fix" a rotted URL by re-hosting.
+Users install their own plugins and choose them from the drawer after a scan.
+Plectrify offers, downloads and bundles none (`packaging/bundled-plugins.json` is
+an empty list). On Windows a scan still includes `%PROGRAMDATA%\Plectrify\plugins`
+when it exists, because older versions installed plugins there
+(`PluginManager::getOldPackagesDirectory`).
 
 ### Optional dependencies
 
@@ -352,7 +310,7 @@ changing the tooling itself. Two rules hold wherever the catalogue is touched:
 
 Everything shared between the standalone app and the VST3 plugin lives in
 `PlectrifyEngine` (`Source/app/PlectrifyEngine.{h,cpp}`): the rack graph, the
-plugin library and catalogue, the TONE3000 slice, rig capture/apply, Auto
+plugin library, rig capture/apply, Auto
 Standby's policy hookup, the sandboxed file I/O and both directions of the UI
 bridge. It is deliberately **not** a `juce::Component` — a plugin editor is
 created and destroyed freely while audio keeps running, so the engine outlives
@@ -417,7 +375,7 @@ No method calls cross the boundary — everything is named events:
   `withEventListener(...)` registrations in
   `PlectrifyEngine::registerEventListeners` and its `handle*` methods (e.g.
   `insertModule`, `replaceModule`, `setParam`, `watchParams`, `openEditor`,
-  `scanPlugins`, `installPackages`); host-owned events (`openAudioSettings`,
+  `scanPlugins`); host-owned events (`openAudioSettings`,
   `setAudioDevice`, `startWindowResize`…) are delegated to `HostServices`,
   where the plugin build inherits harmless no-ops.
 - **C++ → JS**: `emitEventIfBrowserIsVisible(...)`. `rackChanged` pushes the
@@ -435,14 +393,11 @@ No method calls cross the boundary — everything is named events:
   state too). `JuceEngine.request()` times out an unanswered request (replies
   ride `emitEventIfBrowserIsVisible` and can be dropped), so keep both sides of
   any new pair in the same change.
-- **Long-running streams**: `installPackages` deliberately does *not* use
-  `request()` — a plugin download runs for minutes, far past its timeout.
-  Progress arrives as a plain `installProgress` stream and
-  `installFinished` marks the end. Because that terminal event can be
-  dropped while the window is occluded, the run is always followed by a fresh
-  `catalogueState` push, and the panel reconciles from that (disk truth)
-  rather than trusting the stream to have arrived intact. Copy this shape for
-  any future operation measured in minutes.
+- **Long-running streams**: a backup or restore deliberately does *not* use
+  `request()` — someone can sit in the file dialog for minutes, far past its
+  timeout. The page sends a plain event and reads the outcome from the
+  `backupState` stream. Copy this shape for any future operation measured in
+  minutes.
 
 When adding a UI↔engine capability: add the method to `EngineBridge`,
 implement it in **both** `MockEngine` and `JuceEngine`, pick a matching event
@@ -596,14 +551,10 @@ between two lanes; no lane can be emptied or born by one. The TS mirror is
 
 ### Module drawer and pictures
 
-The drawer (`ui/src/features/drawer/`) groups patches and plugins under
-automatic headings; what the user adds is tags and favourites, kept in
+The drawer (`ui/src/features/drawer/`) lists patches A–Z and plugins under
+their makers; what the user adds is tags and favourites, kept in
 `settings.json` (`patchTags`, `pluginTags`, `favoritePlugins`,
-`favoritePatches`) rather than in patch files. TONE3000 downloads have a tab
-of their own, between Favourites and Patches (issue #139), and the TONE3000
-card stays the first card on it in every state — the tab shows even with no
-tone yet, since TONE3000 ask for a path to their catalogue wherever their tones
-appear. Hiding a plugin is a page-side
+`favoritePatches`) rather than in patch files. Hiding a plugin is a page-side
 filter (`AppSettings.hiddenPlugins`), never a scan exclusion, because the
 scan's result is what rigs resolve their plugins against. Plugin pictures are
 taken by the engine from the plugin's own editor (never during a scan), kept in
@@ -673,15 +624,13 @@ OS.
   built for, the knob mapping, the module card's look (title override and
   accent colour — half of what gives a module its identity, so it travels with
   the mapping; absent means "leave the card alone", which is what a patch
-  written before this or a pack's mapping-only one does), and the plugin's
+  written before this does), and the plugin's
   state (base64, captured via `captureModuleState`). Written TS-side via the engine's file I/O. **There is
   no index** — the list is built by reading the directory, and the file name is
   the patch's id, so a rename is one file rewritten and a delete leaves nothing
   behind. Unlike `rigs/`, which does keep an index: a rig is loaded whole and
   its plugin states are the engine's, not the page's. A patch whose file has
-  no `state` loads its mapping alone. A patch saved here never carries assets —
-  see *Installed patches* below for why that is a packaging job, not a saving
-  one.
+  no `state` loads its mapping alone.
 
   Patches were called **presets** until they were renamed, and two older
   layouts are still migrated on first launch by `migrateLegacyPatches`: a
@@ -695,7 +644,7 @@ OS.
 - `window.json` — the standalone window's un-maximised rectangle and whether it
   was maximised, written by `MainWindow` (`Source/app/Main.cpp`) on the way out
   and checked on launch against the displays attached now
-  (`WindowPlacement::place`, the same rule the TONE3000 window uses). Machine
+  (`WindowPlacement::place`). Machine
   state, so a reset removes it and a backup leaves it out. Two Linux traps live
   in `Source/app/WindowPlacement*`: JUCE's `isFullScreen()` never sees a
   maximise the window manager did (the native title bar's button, Super+Up), so
@@ -713,7 +662,7 @@ OS.
   (`MainComponent`). **Its absence is
   what defines a first run for the audio stack** — see
   `chooseFirstRunAudioDevice` — just as `settings.json`'s absence does for the
-  page (`setupCompleted`, `starterInstallAttempted`).
+  page (`setupCompleted`).
 - `known_plugins.xml` — plugin scan cache incl. the crash blacklist and the
   `UNLOADABLE` entries (files found but unloadable here, with the reason —
   `PluginManager`, `PluginBinary.h`).
@@ -726,11 +675,6 @@ OS.
   plugin (name + format) and the picture's size, no index, since
   every Plectrify on the machine writes here. Left out of backups (a capture can
   be taken again), removed by a reset. See *Module drawer and pictures*.
-- `catalogue-pictures/` — the Packages panel's pictures, `<sha256>.jpg` as
-  the signed catalogue pins them (`CataloguePictureCache`), served by address
-  like `plugin-thumbnails/`. A cache: pruned to what the catalogue names, left
-  out of backups, kept by a reset. See *Pictures* in
-  [`packaging/AGENTS.md`](packaging/AGENTS.md).
 - `backgrounds/` — the user's own rack background images (`<id>.jpg`, long
   edge 2560, plus `<id>.preview.jpg` for the picker), stored and served like
   `plugin-thumbnails/` (`BackgroundImageStore`). Work, so backed up and reset.
@@ -739,10 +683,9 @@ OS.
   `CardPictureStore`), named by id from rigs, patches and sessions. Several may
   name one file, so none is deleted when a card is retaken or cleared. Backed up
   and reset.
-- `tone3000/credentials.json` + `state.json` — the connected TONE3000 account,
-  and the browser window's size, position, monitor, page and scroll offset.
-  **The one path `resolveAppFile` refuses to hand the web page**: everything else
-  under this root is the page's own, and a bearer token is not. See *TONE3000*.
+- `tone3000/`, only where an older version left it: it can hold a sign-in token,
+  so it is **the one path `resolveAppFile` refuses to hand the web page**. A
+  reset removes it.
 - `backups/` — what Settings → Back up now writes (never removed by the app),
   and the safety copy every restore and reset takes of what it replaces (the
   newest 50 kept), all listed in the Backup card, which can put any of them back
@@ -752,28 +695,16 @@ OS.
 - `reset_pending`, only between a reset being asked for and the relaunch that
   performs it — see *Backup, restore and reset* below.
 
-Outside the per-user root, under the machine-wide content root —
-`%PROGRAMDATA%/Plectrify/` on Windows, `/Users/Shared/Plectrify/` on macOS,
-`/var/lib/Plectrify/` on Linux (`CatalogueInstaller::contentRootDirectory`) —
-with one exception: on macOS the managed plugin directory is
-`~/Library/Audio/Plug-Ins/VST3` (the per-user VST3 convention; machine-wide
-`/Library` is admin-owned there, which would break the no-elevation install
-model), and on Linux likewise `~/.vst3`; the install markers live inside it at
-`.plectrify-installed/`:
-
-- `plugins/` — VST3s the user installed from the **Packages** panel
-  (`CatalogueInstaller`), plus `.plectrify-installed/<id>.json` install markers
-  and the verified `manifest.cache.json`.
-- `<installDir>/` — content packages (e.g. `irs/`, `nam/`), unpacked as plain
-  data and never loaded as code.
-- `patches/` — installed **patches**. The one content folder the app reads
-  itself, so it has rules of its own; see below.
+Older versions also downloaded tones to `tone3000/` under the machine-wide folder
+(`%PROGRAMDATA%/Plectrify/` on Windows, `/Users/Shared/Plectrify/` on macOS,
+`/var/lib/Plectrify/` on Linux). Saved plugin state names those files by path, so
+nothing removes them except `pnpm purge`.
 
 ### Backup, restore and reset
 
 Settings → **Backup** writes and restores a `*.plectrifybackup` zip of the
 user's work (`settings.json`, `working-rack.json`, `rigs/`, `patches/`,
-`backgrounds/`, `card-pictures/` — never the TONE3000 credentials, the plugin cache or
+`backgrounds/`, `card-pictures/` — never the plugin cache or
 `audio_settings.xml`), and Settings → **Reset** returns the standalone to a
 fresh installation by scheduling the wipe for the next process. Both are
 standalone-only (`HostCapabilities::backup`) and report on the `backupState`
@@ -807,38 +738,6 @@ the SHA-256 the manifest pins, starts it and quits. The plugin build never
 offers it — the process is the DAW. The Windows mutex handshake, the macOS root
 job and why each step is shaped as it is are in
 [`Source/update/AGENTS.md`](Source/update/AGENTS.md).
-
-### Installed patches
-
-An installed patch is a `kind: "content"` package with `installDir: "patches"`:
-one folder per package id (`<id>/patch.json` beside `assets/`) under the
-content root, which the page reads through `readFile`/`listFiles` with
-`root: "shared"` and can never write. A plugin's state bakes in the absolute
-path of whatever it loaded, so a pack carries its own assets at a fixed path,
-is **inherently per-OS** (`packaging/content/<id>.<platform>/`), and those
-directory names are part of the format. A patch names the plugin it needs with
-`dependsOn`, never the reverse. Shipped patches are `readOnly` and merged only
-at the read boundary (`mergePatches`). Packs are built with
-`pnpm --dir packaging host` from sources checked into the repo, never from
-`%APPDATA%`, and a Debug build reads — and can write back — those sources. The
-full rules, and why packages land where they do on each OS (the macOS
-managed-directory fingerprints included), are in
-[`packaging/AGENTS.md`](packaging/AGENTS.md).
-
-### TONE3000
-
-Amp captures and impulse responses from the TONE3000 community, downloaded
-inside the app and saved as **ordinary patches** (`Source/tone3000/`,
-`ui/src/features/tone3000/`). Browsing happens on TONE3000's own pages in a
-native window of its own; C++ owns the network, the tokens and the files, and
-the page never sees a token, a model URL or a byte of model data. Rules that
-hold everywhere: `tone3000/credentials.json` is the one path `resolveAppFile`
-refuses the page; downloads live at `<contentRoot>/tone3000/`, are named from
-ids alone (the name is baked into patch state) and are never picked up by
-`packaging/`; attribution (creator, licence, tone URL) renders wherever a tone
-appears; and the `t3k_cs_` secret key is never carried. The window's state,
-Select URLs, `NamStateCodec`, model choice and API tiers are in
-[`Source/tone3000/AGENTS.md`](Source/tone3000/AGENTS.md).
 
 ### Legacy plugins
 
@@ -940,10 +839,6 @@ out of scope** (no bridge), as are AU and CLAP hosting.
     temporary trees, the backups folder (undoing a restore from its own copy,
     the cap of 50 that spares the user's own backups, the legacy files), and
     what a scheduled reset removes and spares.
-  - `Plectrify.NamStateCodec` / `Plectrify.Tone3000Auth` /
-    `Plectrify.Tone3000Library` — the TONE3000 slice's pure rules: state
-    rewriting, PKCE, download paths, which model gets picked, where the
-    browser window reopens.
   - `Plectrify.RackProcessor` — headless graph topology: slot order,
     connection rebuilding, split-position arithmetic, using dummy in-memory
     plugins.
@@ -958,9 +853,6 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.StaleScanEntries` — which known entries a rescan of their file
     did not find again (the ghost a plugin rebuilt under a new ID leaves,
     issue #94).
-  - `Plectrify.CataloguePictures` — which picture names the web view may
-    serve, what fetched bytes must be to be kept, and a sync (fetch, repo
-    source, prune) over a temporary folder with the network replaced.
   - `Plectrify.BackgroundImages` — the rack background store's served names,
     scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands
     against synthetic tones.
@@ -973,9 +865,6 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   (svelte-check), and `pnpm test` (vitest over the pure engine modules). All
   three run in `pnpm app --dist` and both release scripts. Note vitest does
   not type-check — that's what `pnpm check` is for; keep all three green.
-- **Packaging**: `pnpm --dir packaging test` (node:test) covers the
-  reproducible archiver's determinism contract; `pnpm --dir packaging check`
-  type-checks the tooling, including the mac build/host scripts.
 - Manual: run the app (`pnpm app`); UI behaviour can be exercised standalone
   in the browser via `pnpm dev` against `MockEngine`.
 
@@ -989,8 +878,8 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   automatic. The macOS build keeps
   that possible under the hardened runtime via the
   `com.apple.security.cs.disable-library-validation` entitlement
-  (`cmake/Plectrify.entitlements`), paired with `audio-input`; the signed
-  catalogue manifest stays the trust root for what gets installed.
+  (`cmake/Plectrify.entitlements`), paired with `audio-input`. The app never
+  installs a plugin itself.
 - User data lives under the per-user root (`%APPDATA%/Plectrify/` /
   `~/Library/Application Support/Plectrify/` / `~/.config/Plectrify/`); don't
   write outside it.
@@ -1011,13 +900,11 @@ when working there. The folders that have one:
 - [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
 - [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
 - [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins
-- [`Source/tone3000/`](Source/tone3000/AGENTS.md) — TONE3000
 - [`Source/update/`](Source/update/AGENTS.md) — the in-app update
 - [`ui/src/features/drawer/`](ui/src/features/drawer/AGENTS.md) — tags, hiding, plugin pictures, card covers
 - [`ui/src/features/jamtracks/`](ui/src/features/jamtracks/AGENTS.md) — jam tracks: the list, its source and its limits
 - [`ui/src/features/rack/background/`](ui/src/features/rack/background/AGENTS.md) — the rack background
 - [`ui/src/features/setup/`](ui/src/features/setup/AGENTS.md) — first-run device choice and wizard
-- [`packaging/`](packaging/AGENTS.md) — the catalogue in the app, installed patches, where packages land, the tooling and the source-built release procedure
 - [`site/`](site/AGENTS.md) — plectrify.com
 - [`cmake/JUCE_PATCHES.md`](cmake/JUCE_PATCHES.md) — why each JUCE patch exists
 

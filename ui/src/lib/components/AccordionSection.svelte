@@ -5,7 +5,7 @@
   import { createReveal } from '../../lib/components/reveal.svelte';
 
   /**
-   * One group of a panel's accordion (Settings, Packages): a heading that
+   * One group of the Settings accordion: a heading that
    * names the group and says where it stands, and the group's contents under
    * it while it is open.
    *

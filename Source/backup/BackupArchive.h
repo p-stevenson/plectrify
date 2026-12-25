@@ -31,7 +31,8 @@
     explicitly rather than walking the data root, so nothing can be swept in by
     a folder appearing beside them later. Deliberately absent:
 
-    - tone3000/ — credentials.json holds a bearer token. The web page is
+    - tone3000/ — may hold a sign-in token from a version that had TONE3000
+      built in. The web page is
       refused that whole subtree (PlectrifyEngine::resolveAppFile); a backup
       built natively *could* reach it and must not.
     - audio_settings.xml — device state, not work. Restoring another machine's
@@ -44,9 +45,8 @@
     - looper-sessions/, crashes/, the WebView2 profiles — bulk, and none of it
       is the user's work.
 
-    Installed plugins and downloaded TONE3000 captures are not here either:
-    they are payload the Packages panel and TONE3000 fetch again, not something
-    Plectrify may redistribute through a file the user carries around.
+    Installed plugins are not here either: they are not something Plectrify may redistribute through a file the
+    user carries around.
 
     THREADING. Everything here runs on the message thread and blocks it. That
     is deliberate and only defensible because the payload is JSON text measured
@@ -55,8 +55,7 @@
     and are stored rather than deflated (a JPEG does not compress), so what
     they add is a file copy. If
     looper WAVs, captures or anything else measured in megabytes ever joins the
-    archive, this has to move to a background thread with a progress stream,
-    the shape CatalogueInstaller already uses for a download.
+    archive, this has to move to a background thread with a progress stream.
 */
 namespace plectrify::backup
 {
@@ -68,18 +67,26 @@ inline const char* const fileWildcard      = "*.plectrifybackup";
 
 /** The manifest's `format`, and the highest `formatVersion` this build can
     read. A document that is not this format, or that claims a version above
-    this one, is refused whole rather than field by field — the same reasoning
-    as the catalogue's schemaVersion gate in Catalogue.cpp: a build too old to
+    this one, is refused whole rather than field by field: a build too old to
     understand the shape must say so plainly instead of restoring half of it. */
 inline const char* const formatName    = "plectrify-backup";
 inline constexpr int     formatVersion = 1;
+
+/** This build's platform, as a backup's manifest records it. */
+#if JUCE_MAC
+inline const char* const runtimePlatform = "macos-arm64";
+#elif JUCE_LINUX
+inline const char* const runtimePlatform = "linux-x64";
+#else
+inline const char* const runtimePlatform = "windows-x64";
+#endif
 
 /** The archive's own description of itself. */
 struct Manifest
 {
     int           formatVersion = 0;
     juce::String  appVersion;   ///< the Plectrify that wrote it
-    juce::String  platform;     ///< catalogueRuntimePlatform, e.g. "windows-x64"
+    juce::String  platform;     ///< runtimePlatform on the machine that wrote it
     juce::String  createdAt;    ///< ISO-8601, UTC
     int           rigs    = 0;
     int           patches = 0;
@@ -90,8 +97,8 @@ struct Manifest
     the file written or read; `error` is empty exactly when `ok`.
 
     `error` is a short token, never a sentence: the wording lives beside the
-    rest of the panel's copy in describeBackupError (ui/src/lib/engine/backup.ts),
-    the same split the catalogue's install errors use. One of "empty", "write",
+    rest of the panel's copy in describeBackupError (ui/src/lib/engine/backup.ts).
+    One of "empty", "write",
     "save", "notBackup", "newerFormat", "dataRoot" or "damaged" — and, from
     SafetyCopies, "undoSnapshot" and "missingCopy". */
 struct Result
@@ -112,11 +119,14 @@ struct Result
 //==============================================================================
 // Pure rules — no filesystem, covered by Tests/backup/BackupArchiveTests.cpp.
 
+/** Whether a zip entry name stays inside the folder it is extracted to: no
+    absolute path, drive letter, UNC path or `..`. juce::ZipFile does not check
+    this itself. */
+bool isSafeArchiveEntryName (const juce::String& entryName);
+
 /** Whether a zip entry may be extracted into the data root.
 
-    Calls isSafeArchiveEntryName (Catalogue.h) first — the traversal, drive
-    letter and UNC gate CatalogueInstaller already puts over juce::ZipFile —
-    and then narrows to this format's own shape: the manifest, settings.json,
+    Calls isSafeArchiveEntryName first and then narrows to this format's own shape: the manifest, settings.json,
     working-rack.json, or exactly one file directly inside rigs/, patches/,
     backgrounds/ or card-pictures/.
     No deeper nesting, no dotfiles, no directory entries, nothing else at all.

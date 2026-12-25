@@ -96,18 +96,6 @@ public:
     bool hasCrashed (const juce::String& name, const juce::String& format) const;
     void forgetCrashed (const juce::String& name, const juce::String& format);
 
-    // --- Pictures shipped with the catalogue ---------------------------------
-    // A catalogue package may publish a picture of each plugin it installs
-    // (`CataloguePicture`), and the engine puts it in here for a plugin that
-    // has none, so a freshly installed plugin has a face before its editor is
-    // ever opened. Once per plugin, ever: `seeded.list` records who was given
-    // one, so a picture the user removed stays removed and one they captured
-    // or chose is never replaced. A reset removes this folder, list included,
-    // which is what lets a fresh installation be seeded again.
-
-    bool wasSeeded (const juce::String& name, const juce::String& format) const;
-    void markSeeded (const juce::String& name, const juce::String& format);
-
     /** Scales `picture` to the stored size, flattens it and writes it to
         `target` as JPEG. Returns what was written, or an invalid image. */
     static juce::Image writePicture (const juce::Image& picture, const juce::File& target);
@@ -158,8 +146,7 @@ public:
 private:
     juce::File directory;
 
-    /** One of the identity lists beside the pictures (`crashed.list`,
-        `seeded.list`): a JSON array of {name, format}. Missing reads empty. */
+    /** The identity list beside the pictures (`crashed.list`): a JSON array of {name, format}. Missing reads empty. */
     std::vector<Identity> readIdentities (const juce::String& fileName) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginThumbnailStore)

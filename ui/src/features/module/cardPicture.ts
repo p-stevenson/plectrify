@@ -3,11 +3,10 @@ import type { PictureSize } from '../../lib/engine/pluginThumbnails';
 import type { RackPictures } from '../../lib/engine/types';
 
 /**
- * The picture on a module card (issue #84): the TONE3000 tone's photo when the
- * module plays one, otherwise its plugin's drawer picture, drawn as the card's
- * cover — full width across the top, the title over it (#102). The rules that decide whether it shows and how large it is drawn
- * are here, pure, so the card only measures and renders.
- */
+ * The picture on a module card (issue #84): its plugin's drawer picture, or one
+ * of its own, drawn as the card's cover — full width across the top, the title
+ * over it (#102). The rules that decide whether it shows and how large it is
+ * drawn are here, pure, so the card only measures and renders. */
 
 /** The height of a card's cover (#102): the picture across the top of the
     card, with the title laid over it. The same on every card, so a row of
@@ -44,9 +43,8 @@ export function showsCardPicture(choice: ModulePicture | undefined, global: Rack
     picture's proportions call for at the cover's height (within the kept
     range), so a landscape editor capture is not cropped to its middle on a
     card with few controls — and never narrower than `COVER_MIN_WIDTH_PX`. A
-    tone's photograph passes no size and gets the floor. A card whose controls
-    are wider widens the cover with it; the picture then covers the box,
-    cropped top and bottom. */
+    card whose controls are wider widens the cover with it; the picture then
+    covers the box, cropped top and bottom. */
 export function coverMinWidth(size: PictureSize | undefined, height = COVER_HEIGHT_PX): number {
   if (!size) return COVER_MIN_WIDTH_PX;
   const aspect = size.width / size.height;

@@ -8,10 +8,7 @@ rules that hold everywhere; the reasoning lives here.
 
 **Linux specifics.** It is the third target, not a replacement, and it uses
 the native title bar like macOS. Its paths: data root `~/.config/Plectrify`,
-managed plugins `~/.vst3` (shared with other vendors, so non-exclusive exactly
-as on macOS), content root `/var/lib/Plectrify`, created mode 1777 by the
-.deb's postinst — a dev machine needs `sudo install -d -m 1777
-/var/lib/Plectrify` once, which the dev loop warns about. A first run opens at
+plugins `~/.vst3`. A first run opens at
 most 32 input channels (`inputChannelsToOpen`): PipeWire's ALSA `default`
 device advertises 128 and its converter crashes beyond 64. **JACK means
 PipeWire's JACK**, and the app has to make that so itself
@@ -31,8 +28,7 @@ Modeler is iPlug2 with no Linux target, so `Source/namplugin/` is our own JUCE
 VST3 around NeuralAmpModelerCore and AudioDSPTools (pinned in
 `CMakeLists.txt`), built in-tree as `PlectrifyNam` rather than fetched through
 `bundled-plugins.json`. It is deliberately named `NeuralAmpModeler` and keeps
-upstream's parameter order and iPlug2 state layout, so `NamStateCodec`, the
-TONE3000 knob template and every patch work unchanged — keep both in step with
+upstream's parameter order and iPlug2 state layout, so every patch and rig works unchanged — keep both in step with
 upstream. The core is C++20 and compiled as an OBJECT library, because its
 architecture registry lives in static initialisers a static archive drops.
 The release is a .deb (`scripts/release.linux.ts`, which explains why not an

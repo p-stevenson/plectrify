@@ -17,15 +17,13 @@ import type {
   RoutingState,
   SceneState,
   StatusState,
-  TemplateParamValue,
   SwitchLabels,
 } from './types';
 import type { BackupState, SafetyCopy } from './backup';
 import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails';
 import type { PluginFormat } from './legacyPlugins';
 import type { UpdateInstallState } from './updateInstall';
-import type { InstallFinished, InstallProgress, CatalogueState } from './catalogue';
-import type { Tone3000InstallEvent, Tone3000State } from './tone3000';
+
 import type { LookChange } from './moduleAppearance';
 import type { BackgroundImagesEvent, CustomBackground, SpectrumFrame } from './rackBackground';
 import type { LevelCaptureResult } from './autoLevel';
@@ -260,101 +258,21 @@ export interface EngineBridge {
       previewed — including after `loadPatch` committed a run, so a menu closing
       behind a choice cannot undo it. */
   cancelPatchPreview(moduleId: string): void;
-  /** Put a module's knobs back to the tone template (issue #105): its mapping
-      becomes the template's knobs in the template's cells, and every parameter
-      the template holds a value for is set to it (`AppSettings.tone3000TemplateKnobs`
-      / `tone3000TemplateValues`). Nothing else moves — the loaded tone, the
-      card's look and its TONE3000 credit stay, and a knob that survives the
-      reset keeps its learned MIDI trigger. Ends a preview of that module first,
-      like a capture. Offered on NAM modules only, by the rack, and only when
-      the knobs differ from the template (`matchesToneTemplate`). */
-  resetKnobsToToneTemplate(moduleId: string): void;
-  /** Rename a saved patch. An empty name is ignored. A patch marked
-      `readOnly` (one installed from a pack) is not the user's to rename. */
+  /** Rename a saved patch. An empty name is ignored. */
   renamePatch(patchId: string, name: string): void;
   /** Change a saved patch's look — colour, style, icon, texture and picture
-      choice — and nothing else: no capture, so the tone, the knob mapping, the
-      category and any TONE3000 provenance stay exactly as stored (issue #91).
+      choice — and nothing else: no capture, so the tone, the knob mapping and
+      the category stay exactly as stored (issue #91).
       Per field, `undefined` leaves it alone and a value sets it; `null` asks
       for the default *explicitly*, so loading the patch clears that field on
       the card rather than leaving the card's own value standing, which is
       what an unset field does. Modules already playing the patch keep their
-      look, as they keep their title after a rename. Ignored for a `readOnly`
-      patch, like rename. */
+      look, as they keep their title after a rename. */
   setPatchLook(patchId: string, look: ModuleStyleUpdate): void;
-  /** Forget a saved patch. Ignored for a `readOnly` patch — uninstalling its
-      pack is what removes it. */
+  /** Forget a saved patch. */
   deletePatch(patchId: string): void;
-  /** Subscribe to the saved-patches list: the user's own, then any installed
-      from a pack (those carry `readOnly`). Returns an unsubscribe function. */
+  /** Subscribe to the saved-patches list. Returns an unsubscribe function. */
   subscribePatches(listener: (patches: Patch[]) => void): () => void;
-
-  // --- TONE3000 -----------------------------------------------------------
-  // Amp captures and impulse responses from the TONE3000 community, downloaded
-  // into ordinary patches. The engine owns the account, the network and the
-  // files: nothing here takes a token, a URL or a byte of model data, and a
-  // downloaded tone becomes a patch like any other — it appears in the drawer,
-  // in this plugin's patch menu, and in a saved rig with no extra machinery.
-
-  /** Subscribe to the TONE3000 session: whether an account is connected, who,
-      what this build's key is allowed to do, and what has been downloaded.
-      Replays the last known value. Returns an unsubscribe function. */
-  subscribeTone3000(listener: (state: Tone3000State) => void): () => void;
-  /** Ask the engine to push the session state again — same
-      dropped-while-occluded reasoning as `refreshAppInfo`. */
-  refreshTone3000(): void;
-  /** Open TONE3000 — its own window, showing its own pages, straight to the
-      catalogue. There is no in-app browser and no step in between: this is the
-      one call that starts everything, and a tone the user picks over there is
-      downloaded, turned into a patch and (with `moduleId`) loaded onto that
-      module without another round trip.
-
-      The window reopens where it was left — same page, same size, same monitor
-      — so calling this twice in a session is not two fresh starts.
-
-      Answers arrive on `subscribeTone3000` and `subscribeTone3000Install`, so a
-      user who closes the window without picking anything still leaves the UI in
-      a settled state. */
-  tone3000Browse(options?: {
-    /** The module a picked tone should land on. Omitted, the tone becomes a
-        drawer patch built from the plugin's factory state. */
-    moduleId?: string;
-    /** The installed Neural Amp Modeler to build the state from. */
-    pluginId?: string;
-    /** "1", "2" or "custom" — TONE3000 lists one at a time. Also what decides
-        which model is picked when a tone carries several. Omitted (or not one
-        of the three), the engine keeps the architecture it last browsed by,
-        which it persists; TONE3000 itself is always sent one. */
-    architecture?: string;
-    /** The tone template's parameter values (`AppSettings.tone3000TemplateValues`).
-        Applied to the factory state when a tone is built with no module to
-        start from; a tone landing on `moduleId` keeps that module's settings.
-        Stated on every open — omitted means the plugin's defaults. */
-    templateValues?: TemplateParamValue[];
-  }): void;
-  /** Forget the connected account and its tokens — and the page the window was
-      left on, which belongs to that session. Downloaded models and the patches
-      made from them are the user's and are left alone. */
-  tone3000Disconnect(): void;
-  /** Record that the partnership splash has been shown, so it is shown once
-      ever rather than once per session. */
-  tone3000SplashSeen(): void;
-  /** Switch a module to another of its tone's captures. The engine points the
-      plugin's live state at that model's file — so the player's own gain, EQ
-      and gate survive — and downloads the capture first if it is not already
-      there. Resolves false if it could not be loaded. */
-  tone3000SelectModel(moduleId: string, modelId: number): Promise<boolean>;
-  /** Abandon a download in flight. The only interruption the page can make to
-      a run it did not start. */
-  tone3000CancelInstall(): void;
-  subscribeTone3000Install(listener: (event: Tone3000InstallEvent) => void): () => void;
-  /** Fetch a patch's model again if its file is gone, and repoint the patch at
-      this machine's copy. Also what makes a patch shared from another computer
-      — or another operating system — playable rather than silent. Resolves
-      false if the tone is no longer available. */
-  tone3000Repair(patchId: string): Promise<boolean>;
-  /** Which patches point at a model file that is not on disk, by patch id. */
-  tone3000Verify(): Promise<Set<string>>;
 
   /** Save the entire current signal chain as a new named, recallable rig —
       plugin order, per-slot knob mappings, bypass state, and full plugin tone.
@@ -527,51 +445,6 @@ export interface EngineBridge {
   /** End a run after the plugin on screen. */
   stopPluginThumbnailBatch(): void;
 
-  /** Subscribe to the plugin catalogue joined with what is installed.
-      Replays the last known state. Returns an unsubscribe function. */
-  subscribeCatalogue(listener: (state: CatalogueState) => void): () => void;
-  /** Ask the engine to re-resolve the catalogue and push it. Called when the
-      Packages panel opens, so a user who has just come online doesn't have to
-      restart to see the current list. */
-  refreshCatalogue(): void;
-  /** Subscribe to per-package install progress. Unlike the request/response
-      flows, this is a plain stream: a download runs for minutes, well past the
-      request timeout. */
-  subscribeInstallProgress(listener: (event: InstallProgress) => void): () => void;
-  /** Subscribe to the end of an install run. May be missed if the window was
-      occluded when it fired, so treat it as a convenience — the authoritative
-      state arrives via subscribeCatalogue. */
-  subscribeInstallFinished(listener: (result: InstallFinished) => void): () => void;
-  /** Download and install the named plugins, in order. Ids not in the
-      catalogue are ignored; a run already in flight is refused.
-
-      Pass `bundleId` when the run came from a bundle's own button: the engine then
-      records which edition of that bundle the user has, so a bundle that later
-      gains a plugin can offer an update even though every plugin already
-      installed is current.
-
-      Pass `rescanAll` to end the run with a scan of the whole plugin search
-      path instead of the managed directory alone. Only the first-run starter
-      install does: that machine has never been scanned, so the plugins the
-      user already had in their own folders are found in the same step —
-      everywhere else the narrow scan is the point, since the installer can
-      only have written to one folder. */
-  installPackages(ids: string[], bundleId?: string, rescanAll?: boolean): void;
-  /** Subscribe to whether the engine's own first-run starter-bundle install is
-      running. The engine decides and starts that run itself — it is the one
-      install nobody clicked — so this exists purely so the empty rack can say
-      what those first minutes are about instead of looking broken. Replays the
-      current value; false for every launch after the first. */
-  subscribeStarterInstall(listener: (running: boolean) => void): () => void;
-  /** Stop the running install at the next checkpoint. Packages already
-      installed stay installed. */
-  cancelInstall(): void;
-  /** Delete the named packages' plugin files. Only files Plectrify recorded
-      installing are removed, so a plugin the user installed by other means is
-      never touched. A plugin loaded in the live rack holds its file open and
-      reports `locked` instead of being half-removed. */
-  uninstallPackages(ids: string[]): void;
-
   // --- Audio device --------------------------------------------------------
   // The setup wizard's half of the engine. Everything the native
   // AudioDeviceSelectorComponent below would ask for, asked in the app's own
@@ -686,7 +559,7 @@ export interface EngineBridge {
   /** Open the backups folder in the OS file browser (native engine only). */
   revealSafetyCopies(): void;
   /** Erase this installation's rigs, patches, songs, settings, audio setup,
-      loop recordings and TONE3000 sign-in, and restart as a fresh install
+      loop recordings, and restart as a fresh install
       would — setup wizard included. Installed plugins and downloaded captures
       stay, and so does the plugin scan.
 
@@ -708,11 +581,11 @@ export interface EngineBridge {
       installer relaunches the new version when it is done.
 
       Windows and macOS standalone only (HostCapabilities.selfUpdate). Fire-and-forget
-      rather than a promise, like installPackages: a download runs for a minute
+      rather than a promise, like the backups: a download runs for a minute
       or more, far past the bridge's request deadline, so the run reports on
       subscribeUpdateInstall instead. The engine refuses while a Plectrify
-      plugin runs in another app (which holds the files the update replaces)
-      and while a package install is in flight; a declined UAC prompt comes
+      plugin runs in another app (which holds the files the update replaces);
+      a declined UAC prompt comes
       back as `idle`, not as a failure. Ignored while a run is in flight. */
   installUpdate(): void;
   /** Stop a download in progress; the state returns to idle. Nothing to cancel

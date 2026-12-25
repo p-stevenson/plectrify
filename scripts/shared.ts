@@ -52,10 +52,7 @@ export function run(step: string, command: string, args: string[], options: RunO
     the one caller that needs it: everything else the scripts run (gh, git,
     cmake, ctest, curl, ISCC) is a real executable spawned shell-free, where the
     arguments reach it verbatim. Off Windows pnpm is an executable too and none
-    of this applies.
-
-    Same lesson as packaging/scripts/wrangler.ts, which avoids the shell
-    outright for the same reason. */
+    of this applies. */
 export function pnpm(step: string, args: string[], options: { cwd?: string } = {}): void {
   const windows = process.platform === 'win32';
   run(step, 'pnpm', windows ? args.map(quoteForCmd) : args, { ...options, shell: windows });
@@ -295,12 +292,8 @@ export const TEST_TARGETS = [
   'PlectrifyTests',
   'PlectrifyRackTests',
   'PlectrifyLooperTests',
-  'PlectrifyCatalogueTests',
-  'PlectrifyCataloguePictureTests',
   'PlectrifyBackupTests',
-  'PlectrifyNamStateTests',
-  'PlectrifyTone3000AuthTests',
-  'PlectrifyTone3000LibraryTests',
+  'PlectrifyWindowPlacementTests',
   'PlectrifyMetronomeTests',
   'PlectrifyStandbyTests',
   'PlectrifyAudioSetupTests',
@@ -314,8 +307,7 @@ export const TEST_TARGETS = [
   'PlectrifyUpdateManifestTests',
 ] as const;
 
-/** A plugin Plectrify ships inside the installer rather than offers for download
-    (packaging/bundled-plugins.json). */
+/** A plugin Plectrify ships inside the installer (packaging/bundled-plugins.json). */
 export interface BundledPlugin {
   id: string;
   name: string;
@@ -345,10 +337,8 @@ export function bundledPluginsMissingFor(platformSlug: string): BundledPlugin[] 
 
 /** The shipped-plugin manifest, for the platform a release is being built on.
 
-    Both release scripts read this rather than the catalogue: these are not
-    packages any more (nothing offers, installs or uninstalls them) — they are
-    part of the application, and the only thing either script needs is a pinned
-    URL and hash to stage from. */
+    These are part of the application, and the only thing a release script needs
+    is a pinned URL and hash to stage from. */
 export function bundledPluginsFor(
   platformSlug: string,
   /** Ids the caller stages some other way (Linux builds Neural Amp Modeler
@@ -373,9 +363,7 @@ export function bundledPluginsFor(
     each with the local path of its (hash-checked) archive.
 
     Shared by the release scripts and the dev loops on purpose: a Debug tree has
-    no installer to stage from, so without this a developer's machine has no
-    Neural Amp Modeler at all — and since it left the catalogue there is no
-    longer a panel to install it from either. Staging the same pinned archive
+    no installer to stage from. Staging the same pinned archive
     the installer uses is what makes the dev loop match a shipped install.
 
     Extraction is left to the caller: the two platforms need different tools

@@ -2,7 +2,7 @@
   "name": "plectrify-tools",
   "private": true,
   "type": "module",
-  "description": "Root dev/release tooling, one language on every OS: `pnpm app` dispatches to scripts/run.<os>.ts, and `pnpm release` — run by GitHub Actions only — dispatches to scripts/release.<os>.ts. One `pnpm install` here fetches tsx; ui/ and packaging/ stay their own packages.",
+  "description": "Root dev/release tooling, one language on every OS: `pnpm app` dispatches to scripts/run.<os>.ts, and `pnpm release` — run by GitHub Actions only — dispatches to scripts/release.<os>.ts. One `pnpm install` here fetches tsx; ui/ stays its own package.",
   "scripts": {
     "app": "tsx scripts/run.ts",
     "release": "tsx scripts/release.ts",

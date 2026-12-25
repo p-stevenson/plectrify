@@ -37,7 +37,6 @@ https://github.com/patrickiel/plectrify/releases/tag/v0.1.9
 - **Safer plugin scans:** a crashing plugin is skipped instead of taking Plectrify down.
 - **One-click updates on Windows:** the update notice now installs the new version itself.
 - **Hide plugins** from the drawer in Settings.
-- **TONE3000:** the tone template remembers its knob settings.
 
 It's a pre-release, so download it from the link above. Please report anything odd.
 ```

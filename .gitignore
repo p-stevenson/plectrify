@@ -12,8 +12,6 @@
 
 # Svelte UI
 /ui/node_modules/
-# Wrangler and its runtime, installed only for publishing the plugin catalogue.
-/packaging/node_modules/
 # Wrangler's local state cache, written wherever it is invoked from.
 .wrangler/
 /ui/dist/

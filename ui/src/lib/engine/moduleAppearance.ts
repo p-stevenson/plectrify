@@ -57,8 +57,7 @@ export function asModuleColor(v: unknown): string | undefined {
   return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined;
 }
 
-/** Whether the card shows its picture — the TONE3000 tone's photo, or else the
-    plugin's drawer picture (issue #84). Absent means `show`, which is never
+/** Whether the card shows its picture — the plugin's drawer picture (issue #84). Absent means `show`, which is never
     written, like `subtle`; only `hide` is stored. It counts only while
     `AppSettings.rackPictures` is `perModule`: Show all and Hide all in
     Settings override every card. */

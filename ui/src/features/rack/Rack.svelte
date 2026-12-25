@@ -60,10 +60,8 @@
     SplitGroup,
     StatusState,
   } from '../../lib/engine/types';
-  import { MAX_TEMPLATE_KNOBS, MIN_DRAWER_HEIGHT } from '../../lib/engine/appSettings';
+  import { MIN_DRAWER_HEIGHT } from '../../lib/engine/appSettings';
   import { normalizePositions } from '../../lib/engine/knobLayout';
-  import type { CatalogueState } from '../../lib/engine/catalogue';
-  import { patchGroups, type PatchGroup } from '../../lib/engine/drawerGroups';
   import { patchFitsPlugin, pluginIdentityKey } from '../../lib/engine/patches';
   import { isPress, matchMidi, stepIndex, triggerOf } from '../../lib/engine/midi';
   import { playOrder, stepSong } from '../../lib/engine/songs';
@@ -84,19 +82,12 @@
   } from '../../lib/engine/rigSignature';
   import ModuleCard from '../module/ModuleCard.svelte';
   import ModuleDrawer from '../drawer/ModuleDrawer.svelte';
-  import { revealPackageInPanel } from '../plugins/reveal';
-  import {
-    revealBrowseInDrawer,
-    revealPatchInDrawer,
-    revealPluginInDrawer,
-  } from '../drawer/reveal';
+  import { revealPatchInDrawer, revealPluginInDrawer } from '../drawer/reveal';
   import LaneSwitchButton from './LaneSwitchButton.svelte';
   import BlacklistDialog from './BlacklistDialog.svelte';
   import MixStrip from './MixStrip.svelte';
   import SplitModeToggle, { type SplitMode } from './SplitModeToggle.svelte';
   import TopToolbar from './TopToolbar.svelte';
-  import { isNamPlugin } from '../../lib/engine/tone3000';
-  import { matchesToneTemplate } from '../../lib/engine/toneTemplate';
   import {
     pluginPictureFor,
     thumbnailStatusFor,
@@ -112,14 +103,6 @@
     patches: Patch[];
     rigs: Rig[];
     plugins: PluginInfo[];
-    /** The plugin catalogue (App-owned), for the module drawer and a module's
-        patch menu: patches file under their package's category heading. */
-    catalogue: CatalogueState;
-    /** True while a fresh installation is fetching the starter bundle on its
-        own. The empty rack says so: the plugins are minutes away, and an app
-        that silently offered nothing to drag would read as broken rather than
-        as busy. */
-    starterInstalling: boolean;
     busy: EngineBusyState;
     status: StatusState;
     appSettings: AppSettings;
@@ -148,13 +131,6 @@
     legacyExtension?: string;
     /** Which OS this is, for the Skipped plugins dialog's reason wording. */
     platform?: PluginPlatform;
-    /** Open the TONE3000 browser. `moduleId` names the module a chosen tone
-        should replace in place; absent means it becomes a drawer patch. */
-    onBrowseTone3000: (moduleId?: string, insertAt?: ModuleMoveTarget) => void;
-    /** Patch ids whose TONE3000 capture is missing from disk, and the action
-        that fetches it again. */
-    missingCaptures?: ReadonlySet<string>;
-    onRepairPatch?: (patchId: string) => void;
     onSetAppSettings: (settings: Partial<AppSettings>) => void;
     /** Development-only action that snapshots the visible DOM as HTML. */
     onExportView?: () => void | Promise<void>;
@@ -199,8 +175,6 @@
     patches,
     rigs,
     plugins,
-    catalogue,
-    starterInstalling,
     busy,
     status,
     appSettings,
@@ -213,9 +187,6 @@
     pictureCapture = false,
     legacyExtension,
     platform,
-    onBrowseTone3000,
-    missingCaptures,
-    onRepairPatch,
     onSetAppSettings,
     onExportView,
     midiLearnActive = false,
@@ -260,7 +231,6 @@
   }: {
     pluginId: string;
     patchId?: string;
-    tone3000?: boolean;
     holdDrawer?: boolean;
   }) {
     rackDrag = { kind: 'insert', ...payload };
@@ -278,11 +248,11 @@
     if (rackDrag?.kind === 'insert') insertDrawerSunk = true;
   }
 
-  /** Each plugin's patches, under the same automatic headings as the drawer
-      draws, for that plugin's modules to switch between. Resolved once
+  /** Each plugin's patches, in the drawer's order, for that plugin's modules
+      to switch between. Resolved once
       per plugin rather than per card: several modules can host the same
       plugin, and they all get the same answer. */
-  const patchSectionsByPlugin = $derived.by(() => {
+  const patchesByPlugin = $derived.by(() => {
     // Keyed by plugin identity (name + format, see pluginIdentityKey): a
     // `.dll` and a `.vst3` of one name are two plugins with two sets of patches.
     const byPlugin = new Map<string, Patch[]>();
@@ -292,36 +262,18 @@
       if (list) list.push(patch);
       else byPlugin.set(key, [patch]);
     }
-    const out = new Map<string, PatchGroup[]>();
-    for (const [key, list] of byPlugin) out.set(key, patchGroups(list, catalogue.items));
-    return out;
+    return byPlugin;
   });
 
-  /** What a module's "Drawer" tile points at. A TONE3000 module is its tone
-      — every one of them is the same plugin, so the plugin's tile would say
-      nothing — while the tone's patch is still in the drawer; anything else
-      is its plugin, unless the drawer has no tile for it, which the menu
-      then says rather than scrolling to nothing. */
-  function drawerTarget(
-    m: RackModule,
-  ): { kind: 'patch'; id: string } | { kind: 'plugin' } | { blocked: string } {
-    const toneId = m.tone3000?.toneId;
-    if (toneId !== undefined) {
-      const tone =
-        patches.find(
-          (p) => p.tone3000?.toneId === toneId && p.tone3000.modelId === m.tone3000?.modelId,
-        ) ?? patches.find((p) => p.tone3000?.toneId === toneId);
-      if (tone) return { kind: 'patch', id: tone.id };
-    }
-    if (m.missing) return { blocked: `${m.name} is missing` };
+  /** Why a module's plugin has no tile in the drawer to show, or undefined
+      when it has one. */
+  function drawerBlockedReason(m: RackModule): string | undefined {
+    if (m.missing) return `${m.name} is missing`;
     const key = pluginIdentityKey(m.name, m.format);
     if (appSettings.hiddenPlugins.some((h) => pluginIdentityKey(h.name, h.format) === key))
-      return { blocked: `${m.name} is hidden from the drawer` };
-    return { kind: 'plugin' };
+      return `${m.name} is hidden from the drawer`;
+    return undefined;
   }
-
-  const blockedReason = (target: ReturnType<typeof drawerTarget>) =>
-    'blocked' in target ? target.blocked : undefined;
 
   /** The installed plugin a module hosts, by identity (name + format): what a
       picture is captured from or chosen for. None for a missing plugin. */
@@ -355,10 +307,7 @@
       drawer is always there to answer. It opens the right tab, clears a
       filter hiding the tile and expands a collapsed drawer (see reveal.ts). */
   function showModuleInDrawer(m: RackModule) {
-    const target = drawerTarget(m);
-    if ('blocked' in target) return;
-    if (target.kind === 'patch') revealPatchInDrawer(target.id);
-    else revealPluginInDrawer(m);
+    if (drawerBlockedReason(m) === undefined) revealPluginInDrawer(m);
   }
 
   // Trigger-key → knob/module/lane over the live rig. Rig content owns its
@@ -978,8 +927,7 @@
   // `dragOverTargetKey` is tracked explicitly because :hover is not updated
   // while an HTML5 drag is in flight.
   type RackDrag =
-    | { kind: 'move'; moduleId: string }
-    | { kind: 'insert'; pluginId: string; patchId?: string; tone3000?: boolean };
+    { kind: 'move'; moduleId: string } | { kind: 'insert'; pluginId: string; patchId?: string };
   let rackDrag = $state<RackDrag | null>(null);
   let dragOverTargetKey = $state<string | null>(null);
   // The move drag's module id, or null: what the flank-inert logic and the
@@ -1013,16 +961,12 @@
   // module somewhere, never say what steps aside in return.
   let cardTargetId = $state<string | null>(null);
 
-  /** Whether the drag in flight can land on this module. The TONE3000 tile is
-      the one that cannot always: it carries no tone yet, only the promise of
-      one, and a tone is a Neural Amp Modeler capture — so it may replace that
-      plugin's tone but has nothing to offer any other module. A move drag can
-      land on any card but the one it started from. */
+  /** Whether the drag in flight can land on this module. A move drag can land
+      on any card but the one it started from. */
   function canDropOnCard(m: RackModule): boolean {
     const drag = rackDrag;
     if (drag?.kind === 'move') return drag.moduleId !== m.id;
-    if (drag?.kind !== 'insert') return false;
-    return drag.tone3000 ? isNamPlugin(m.name) : true;
+    return drag?.kind === 'insert';
   }
 
   function dropOnModule(m: RackModule) {
@@ -1034,13 +978,6 @@
       // The two trade places; both keep their id, plugin and everything bound
       // to either. One engine operation, not a move each way.
       engine.swapModules(drag.moduleId, m.id);
-      return;
-    }
-
-    if (drag.tone3000) {
-      // Exactly the card's own Browse action: the module stays, its capture
-      // changes. Dropping the tile on it is the same sentence said by hand.
-      onBrowseTone3000(m.id);
       return;
     }
 
@@ -1089,12 +1026,6 @@
   // zones render solely while a move drag is in flight.
   function dropOnTarget(target: ModuleMoveTarget) {
     if (rackDrag?.kind === 'move') engine.moveModule(rackDrag.moduleId, target);
-    else if (rackDrag?.kind === 'insert' && rackDrag.tone3000)
-      // The TONE3000 tile is dropped like any other, but it has nothing to
-      // insert yet: the browser opens and the position is remembered until a
-      // tone has actually been downloaded. Dropping is the user saying *where*,
-      // which is exactly what dragging a patch means.
-      onBrowseTone3000(undefined, target);
     else if (rackDrag?.kind === 'insert')
       editFreshModule(
         engine.insertModule(rackDrag.pluginId, target, rackDrag.patchId),
@@ -1181,40 +1112,6 @@
   function toggleKnobEditing(moduleId: string) {
     holdRackCentre();
     knobEditModuleId = knobEditModuleId === moduleId ? null : moduleId;
-  }
-
-  /** Keep a module's current knob layout, and where those knobs stand, as
-      the template every newly downloaded TONE3000 tone starts from — the
-      patch menu's "Save as my starting knobs" row, offered on NAM modules only.
-      Meters are dropped: the template maps knobs, not displays. Anything the
-      settings normalizer would refuse (an over-long layout, a parked
-      far-right cell) is resolved by it on the write. */
-  function setTone3000Template(module: RackModule) {
-    const knobs = normalizePositions(module.params)
-      .filter((k) => !k.isMeter)
-      .slice(0, MAX_TEMPLATE_KNOBS);
-    onSetAppSettings({
-      tone3000TemplateKnobs: knobs.map((k) => ({
-        paramIndex: k.paramIndex,
-        label: k.label,
-        switchLabels: k.switchLabels,
-        pos: k.pos,
-      })),
-      tone3000TemplateValues: knobs.map((k) => ({ paramIndex: k.paramIndex, value: k.value })),
-    });
-  }
-
-  /** Whether a module's knobs have moved off the tone template — layout or
-      settings — which is when the patch menu offers to put them back. Template
-      knobs the plugin does not expose are left out, as the reset leaves them
-      out: a slot that can never be filled must not keep the row on offer. */
-  function differsFromToneTemplate(module: RackModule): boolean {
-    const exposed = new Set(module.availableParams.map((p) => p.index));
-    return !matchesToneTemplate(
-      module.params,
-      appSettings.tone3000TemplateKnobs.filter((k) => exposed.has(k.paramIndex)),
-      appSettings.tone3000TemplateValues,
-    );
   }
 
   /** The same auto-margin collapse bites on viewport resizes: once the chain
@@ -1868,11 +1765,10 @@
                 levelChange={autoLevel.changes[m.id] ?? null}
                 onSetTrim={(db) => autoLevel.setTrim(m.id, db)}
                 onClearClip={() => autoLevel.clearClip(m.id)}
-                patchSections={patchSectionsByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
+                patches={patchesByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
                 onSavePatch={async (name) => {
                   // Show the freshly saved patch where it landed: the drawer
-                  // scrolls to the tile and pulses it (same reveal a TONE3000
-                  // download asks for).
+                  // scrolls to the tile and pulses it.
                   const patchId = await engine.savePatch(m.id, name);
                   if (patchId) revealPatchInDrawer(patchId);
                   return patchId;
@@ -1886,18 +1782,9 @@
                 onCancelPatchPreview={() => engine.cancelPatchPreview(m.id)}
                 onRenamePatch={(patchId, name) => engine.renamePatch(patchId, name)}
                 onDeletePatch={(patchId) => engine.deletePatch(patchId)}
-                onBrowseTone3000={isNamPlugin(m.name) ? () => onBrowseTone3000(m.id) : undefined}
-                onSetTone3000Template={isNamPlugin(m.name) && !m.missing
-                  ? () => setTone3000Template(m)
-                  : undefined}
-                onResetToTone3000Template={isNamPlugin(m.name) &&
-                !m.missing &&
-                differsFromToneTemplate(m)
-                  ? () => engine.resetKnobsToToneTemplate(m.id)
-                  : undefined}
                 onOpen={() => engine.openEditor(m.id)}
                 onShowInDrawer={() => showModuleInDrawer(m)}
-                showInDrawerBlocked={blockedReason(drawerTarget(m))}
+                showInDrawerBlocked={drawerBlockedReason(m)}
                 pluginPicture={pluginPictureFor(pluginThumbnails, m)}
                 pictureActions={pictureActions(m)}
                 cardPicture={cardPictureOf(m.cardPicture)}
@@ -1908,10 +1795,6 @@
                 rackPictures={appSettings.rackPictures}
                 pictureScale={cardPictureScale}
                 onRemove={() => engine.removeModule(m.id)}
-                onSelectTone3000Model={(modelId) => void engine.tone3000SelectModel(m.id, modelId)}
-                onOpenTone={m.tone3000?.url
-                  ? () => engine.openExternalUrl(m.tone3000!.url!)
-                  : undefined}
               />
             {/snippet}
 
@@ -2086,8 +1969,7 @@
                   'rack-flow',
                   {
                     'rack-flow-empty': emptyRackShown,
-                    'rack-flow-unplugged':
-                      emptyRackShown && !starterInstalling && plugins.length > 0,
+                    'rack-flow-unplugged': emptyRackShown && plugins.length > 0,
                   },
                 ]}
                 style:--route-thickness="{routeGrid.thickness}px"
@@ -2102,34 +1984,7 @@
                 </div>
 
                 {#if emptyRackShown}
-                  {#if starterInstalling}
-                    <!-- A first run, with the starter bundle downloading. It
-                         takes minutes, nobody asked for it, and the drawer is
-                         near enough empty until it lands — so the empty rack
-                         says what is happening rather than offering a drag
-                         there is nothing to drag. Not dismissible and offering
-                         no action: it ends by itself, and the Packages panel
-                         is where the per-plugin progress already lives.
-                         Deliberately does not name the pedals: the bundle's
-                         contents are the catalogue's to change without a
-                         release. -->
-                    <section
-                      class="relative z-2 mx-auto flex max-w-[27rem] min-w-[22rem] flex-[1_1_24rem] flex-col items-center rounded-lg border border-[color-mix(in_srgb,var(--color-ink)_14%,transparent)] bg-menu px-7 pt-6 pb-[1.4rem] text-center shadow-[0_12px_32px_color-mix(in_srgb,var(--color-void)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-ink)_4%,transparent)]"
-                      aria-labelledby="empty-rack-title"
-                      aria-busy="true"
-                    >
-                      <h2
-                        class="m-0 text-base font-semibold tracking-[-.01em] text-ink"
-                        id="empty-rack-title"
-                      >
-                        Installing starter plugins…
-                      </h2>
-                      <p class="mt-[.35rem] mb-0 max-w-[22rem] text-xs leading-[1.5] text-muted">
-                        A starter set of pedals is downloading. They appear in the drawer as they
-                        land — the Packages panel has the details.
-                      </p>
-                    </section>
-                  {:else if plugins.length > 0}
+                  {#if plugins.length > 0}
                     {@const emptyTarget = { serialPosition: 0 }}
                     {@const emptyKey = targetKey(emptyTarget)}
                     <!-- The empty rack is one drop target, drawn as the trunk
@@ -2147,15 +2002,9 @@
                          question about Plectrify before answering one about
                          their rig. -->
                     <!-- Clickable as well as droppable, because "drag something
-                         here" leaves open where from. A press raises the drawer
-                         and flashes its TONE3000 tile: the drawer is the answer,
-                         and the tile is the one offer that needs nothing already
-                         installed or saved. Deliberately not the browser itself
-                         — the click explains where modules come from, and
-                         choosing one stays the user's move. In perform mode
-                         that means turning edit mode on first: the drawer is
-                         only mounted there, and a reveal held for a drawer that
-                         never appears goes stale (see reveal.ts). -->
+                         here" leaves open where from. A press opens the
+                         drawer on its Plugins tab, turning edit mode on first
+                         because the drawer is only mounted there. -->
                     <button
                       type="button"
                       class={[
@@ -2164,7 +2013,7 @@
                       ]}
                       onclick={() => {
                         setEditMode(true);
-                        revealBrowseInDrawer();
+                        onSetAppSettings({ drawerCollapsed: false, drawerOpenBar: 'plugins' });
                       }}
                       ondragenter={() => {
                         if (rackDrag !== null) dragOverTargetKey = emptyKey;
@@ -2249,31 +2098,6 @@
                           class="text-[.65rem] text-[color-mix(in_srgb,var(--color-muted)_78%,transparent)]"
                           >No plugins found</span
                         >
-                        <!-- With no plugins at all, scanning finds nothing and the
-                         rack is a dead end. This is the way out: the Packages
-                         panel can fetch a working starter set.
-
-                         Entirely optional, and dismissible: someone who intends
-                         to use their own plugins should be able to say so once
-                         and not be asked again. Dismissing hides the suggestion
-                         only — the Packages panel stays in the rail. -->
-                        {#if !appSettings.catalogueHintDismissed}
-                          <div class="flex items-center gap-2">
-                            <button
-                              class="cursor-pointer border-0 bg-transparent p-0 text-[.7rem] text-accent underline underline-offset-2 hover:opacity-80"
-                              onclick={() => onSetAppSettings({ activeTool: 'plugins' })}
-                            >
-                              Get starter plugins
-                            </button>
-                            <button
-                              class="cursor-pointer border-0 bg-transparent p-0 text-[.7rem] text-muted hover:opacity-80"
-                              title="Hide this suggestion. The Packages panel stays in the sidebar."
-                              onclick={() => onSetAppSettings({ catalogueHintDismissed: true })}
-                            >
-                              No thanks
-                            </button>
-                          </div>
-                        {/if}
                       </div>
                     </section>
                   {/if}
@@ -2473,7 +2297,6 @@
             <ModuleDrawer
               {patches}
               {plugins}
-              {catalogue}
               {pluginScan}
               blacklisted={blacklistedPlugins}
               thumbnails={pluginThumbnails}
@@ -2510,18 +2333,6 @@
               onDeletePatch={(patchId) => engine.deletePatch(patchId)}
               onScan={scanPlugins}
               onManageBlacklist={() => (blacklistOpen = true)}
-              onBrowseTone3000={() => onBrowseTone3000()}
-              namPluginId={plugins.find((p) => isNamPlugin(p.name))?.id}
-              {missingCaptures}
-              {onRepairPatch}
-              onOpenToneUrl={(url) => engine.openExternalUrl(url)}
-              onShowPackage={(packageId) => {
-                // Both halves, in this order: the panel is only mounted while
-                // Packages is the active tool, so the request is held by
-                // reveal.ts until it subscribes on mount.
-                onSetAppSettings({ activeTool: 'plugins' });
-                revealPackageInPanel(packageId);
-              }}
             />
 
             <!-- The one destructive drop, and the whole drawer is it: while a

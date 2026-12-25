@@ -409,29 +409,6 @@ std::vector<PluginThumbnailStore::Identity> PluginThumbnailStore::crashedPlugins
     return readIdentities ("crashed.list");
 }
 
-bool PluginThumbnailStore::wasSeeded (const juce::String& name, const juce::String& format) const
-{
-    const auto f = normaliseFormat (format);
-    for (const auto& entry : readIdentities ("seeded.list"))
-        if (entry.name == name && entry.format == f)
-            return true;
-    return false;
-}
-
-void PluginThumbnailStore::markSeeded (const juce::String& name, const juce::String& format)
-{
-    if (wasSeeded (name, format) || ! directory.createDirectory())
-        return;
-
-    juce::Array<juce::var> list;
-    for (const auto& entry : readIdentities ("seeded.list"))
-        list.add (identityToVar (entry.name, entry.format));
-    list.add (identityToVar (name, format));
-
-    const auto json = juce::JSON::toString (juce::var (list));
-    writeAtomically (directory.getChildFile ("seeded.list"), json.toRawUTF8(), json.getNumBytesAsUTF8());
-}
-
 bool PluginThumbnailStore::hasCrashed (const juce::String& name, const juce::String& format) const
 {
     const auto f = normaliseFormat (format);

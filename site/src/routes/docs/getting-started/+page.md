@@ -37,10 +37,7 @@ Grab the build for your machine from the [download section](/#download).
   `sudo apt install ./Plectrify-linux-x64.deb` and updates take care of themselves from then on.
 
 Plectrify is a host, not a plugin collection: you bring the amp sims and effects, and it runs
-them. Neural Amp Modeler, the plugin that plays [TONE3000](/docs/tone3000) captures, comes with
-it, and the first launch fetches the **Starter bundle** from the [Packages panel](/docs/packages)
-by itself (a handful of free drive, delay and reverb pedals, each with a patch to start from), so there is
-something to play before you have installed anything of your own.
+them. Install your plugins as you would for any DAW, and choose them from the drawer.
 
 ## 2. Choose an audio device
 
@@ -93,8 +90,7 @@ picture, choose an image file for a plugin whose editor cannot be captured, or r
 the plugin in the drawer and click its picture button. **Settings → Plugins → Pictures** takes
 the missing pictures in one go: each plugin opens in its own window for a couple of seconds.
 
-Modules in the rack show the same picture beside their controls; a module playing a TONE3000
-tone shows the tone's photo instead. **Settings → Appearance → Rack pictures** shows or hides
+Modules in the rack show the same picture beside their controls. **Settings → Appearance → Rack pictures** shows or hides
 them on every module, and **Picture** in a module's menu overrides that for that one module.
 
 ## 4. Add your first module

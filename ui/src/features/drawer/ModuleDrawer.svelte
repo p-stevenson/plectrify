@@ -40,9 +40,7 @@
     hidePluginDragData,
     visiblePlugins,
   } from '../../lib/engine/hiddenPlugins';
-  import type { CatalogueState } from '../../lib/engine/catalogue';
   import type { Attachment } from 'svelte/attachments';
-  import { packageDrawerItems, packageIdForPatch } from '../../lib/engine/drawerGroups';
   import {
     addTag,
     canonicalTag,
@@ -51,7 +49,6 @@
     removeTag,
     renameTag,
     setFavorite,
-    setTone3000Favorite,
     tagCounts,
     tagNames,
     tagsOf,
@@ -86,20 +83,17 @@
   import PluginTile from './PluginTile.svelte';
   import PatchTile from './PatchTile.svelte';
   import PluginPictureMenu from './PluginPictureMenu.svelte';
-  import BrowseTone3000Tile from '../tone3000/BrowseTone3000Tile.svelte';
 
   /**
-   * The edit-mode module drawer: everything a module can be made from, laid
-   * out to be dragged onto the rack's insert points. Tabs in the lid —
-   * Favourites while anything is starred, TONE3000 (the tones downloaded from
-   * it, behind the card that browses for more), Patches (a patch is a
-   * ready-made module: knobs, look and tone) and Plugins — under one search. Under the lid, one row says how the open tab
-   * is narrowed: Favourites and the tags as chips, and on the right how many
-   * of its items are showing, with the way back to all of them. Headings in
-   * the list are automatic: TONE3000 downloads by gear, the user's own
-   * patches, each pack by name, and plugins by maker (drawerGroups.ts). What the
-   * user adds is tags and favourites (drawerTags.ts); a search or a chip
-   * flattens the list into one A–Z grid (drawerTree.ts).
+   * The edit-mode module drawer: everything a module can be made from, laid out
+   * to be dragged onto the rack's insert points. Tabs in the lid — Favourites
+   * while anything is starred, Patches (a patch is a ready-made module: knobs,
+   * look and tone) and Plugins — under one search. Under the lid, one row says
+   * how the open tab is narrowed: Favourites and the tags as chips, and on the
+   * right how many of its items are showing, with the way back to all of them.
+   * Plugins sit under automatic headings, by maker (drawerGroups.ts). What the user adds is tags
+   * and favourites (drawerTags.ts); a search or a chip flattens the list into
+   * one A–Z grid (drawerTree.ts).
    *
    * A click on a card opens its tag menu (DrawerTagMenu); it places
    * nothing, since the insert point is the user's to choose, so a card's one
@@ -112,7 +106,6 @@
   interface Props {
     patches: Patch[];
     plugins: PluginInfo[];
-    catalogue: CatalogueState;
     pluginScan: PluginScanState;
     blacklisted: BlacklistedPlugin[];
     /** Pictures of plugins (pluginThumbnails.ts): a tile with one shows it
@@ -183,12 +176,7 @@
     /** A tile or chip drag began / ended. `holdDrawer` asks Rack not to
         lower the drawer yet: the drag may be a move within the Favourites
         tab's custom order, so the drawer stays until `onReleaseDrawer`. */
-    onDragStart: (payload: {
-      pluginId: string;
-      patchId?: string;
-      tone3000?: boolean;
-      holdDrawer?: boolean;
-    }) => void;
+    onDragStart: (payload: { pluginId: string; patchId?: string; holdDrawer?: boolean }) => void;
     /** A held drag (above) has left the drawer: lower it now. */
     onReleaseDrawer?: () => void;
     /** How the Favourites tab is ordered (`AppSettings.favoritesSort`). */
@@ -202,23 +190,6 @@
     onDeletePatch: (patchId: string) => void;
     onScan: () => void;
     onManageBlacklist: () => void;
-    /** Open the TONE3000 browser with no module in mind — whatever the user
-        picks becomes a patch here in the drawer. */
-    onBrowseTone3000: () => void;
-    /** The installed Neural Amp Modeler, so the TONE3000 tile can be dragged
-        onto the rack the way a patch is. Absent disables the drag: there would
-        be no plugin to build the module from. */
-    namPluginId?: string;
-    /** Patch ids whose TONE3000 capture is missing from disk. */
-    missingCaptures?: ReadonlySet<string>;
-    onRepairPatch?: (patchId: string) => void;
-    /** Open a tone's page on TONE3000 — what a patch tile's T3K mark does. */
-    onOpenToneUrl?: (url: string) => void;
-    /** Show a package in the Packages panel — what a pack patch's **Pack**
-        badge does. The drawer resolves which package; the caller owns opening
-        the sidebar, since the panel is only mounted while it is the active
-        tool. */
-    onShowPackage?: (packageId: string) => void;
     /** What a plugin in the legacy format is called on this platform — its
         file extension (`.dll`, `.vst`, `.so`), which is the badge a legacy
         plugin's tile carries. The format itself is never named; see
@@ -229,7 +200,6 @@
   let {
     patches,
     plugins,
-    catalogue,
     pluginScan,
     blacklisted,
     thumbnails = EMPTY_THUMBNAILS,
@@ -265,12 +235,6 @@
     onDeletePatch,
     onScan,
     onManageBlacklist,
-    onBrowseTone3000,
-    namPluginId,
-    missingCaptures,
-    onRepairPatch,
-    onOpenToneUrl,
-    onShowPackage,
     legacyExtension,
   }: Props = $props();
 
@@ -282,7 +246,6 @@
       is a question asked now, and a drawer that reopened already narrowed
       would look half-empty. */
   let chosenTags = $state<Record<DrawerBarKey, string[]>>({
-    tone3000: [],
     patches: [],
     plugins: [],
   });
@@ -299,15 +262,6 @@
   let formatChoice = $state<DrawerFormatFilter>('all');
   const showFormatToggle = $derived(legacyExtension !== undefined && hasBothFormats(shownPlugins));
   const format = $derived(showFormatToggle ? formatChoice : 'all');
-
-  /** The package a pack patch's **Pack** badge points at, or undefined — for a
-      patch the user saved, or for a pack whose package this build's catalogue
-      does not list (an entry withdrawn since it was installed). The badge then
-      stays the plain label it has always been rather than offering a jump to a
-      row that is not there. */
-  function packageIdOf(patch: Patch): string | undefined {
-    return packageIdForPatch(patch, catalogue.items);
-  }
 
   /** Named once: it is the button's own words and its aria-label, and the
       narrow header shows only the latter. */
@@ -350,7 +304,6 @@
     buildDrawerTree({
       patches,
       plugins: shownPlugins,
-      packages: catalogue.items,
       tagState,
       filter: { query, format, tags: chosenTags },
       legacyExtension,
@@ -365,14 +318,12 @@
   const filterKey = $derived(JSON.stringify([query.trim(), format, chosenTags]));
   let drawnLimit = $derived.by((): Record<DrawerBarKey, number> => {
     void filterKey;
-    return { tone3000: FIRST_DRAWN_ITEMS, patches: FIRST_DRAWN_ITEMS, plugins: FIRST_DRAWN_ITEMS };
+    return { patches: FIRST_DRAWN_ITEMS, plugins: FIRST_DRAWN_ITEMS };
   });
-  const drawnTone3000 = $derived(drawnHeadings(tree.tone3000.headings, drawnLimit.tone3000));
   const drawnPatches = $derived(drawnHeadings(tree.patches.headings, drawnLimit.patches));
   const drawnPlugins = $derived(drawnHeadings(tree.plugins.headings, drawnLimit.plugins));
   /** Each bar as drawn so far. */
   const drawn = $derived({
-    tone3000: drawnTone3000,
     patches: drawnPatches,
     plugins: drawnPlugins,
   });
@@ -407,8 +358,7 @@
   const openBarKey = $derived<DrawerBarKey | undefined>(
     storedOpen === 'favorites' ? undefined : storedOpen,
   );
-  /** The open tab's tags, for Edit tags. TONE3000 and Patches are both
-      patches, so they share one vocabulary. */
+  /** The open tab's tags, for Edit tags. */
   const openTagNames = $derived(
     openBarKey === undefined ? [] : openBarKey === 'plugins' ? pluginTagNames : patchTagNames,
   );
@@ -418,7 +368,6 @@
       reads, so their tabs can say how many it found there. */
   const tabTrees = $derived({
     favorites: tree.favorites,
-    tone3000: tree.tone3000,
     patches: tree.patches,
     plugins: tree.plugins,
   });
@@ -426,14 +375,13 @@
   /** The other tabs with something to show: Favourites only while anything
       is starred, since it has no tab otherwise. */
   const otherTrees = $derived(
-    (['favorites', 'tone3000', 'patches', 'plugins'] as const)
+    (['favorites', 'patches', 'plugins'] as const)
       .filter((key) => key !== storedOpen && (key !== 'favorites' || tree.favorites.total > 0))
       .map((key) => tabTrees[key]),
   );
 
   const TAB_LABELS: Record<DrawerTabKey, string> = {
     favorites: 'Favourites',
-    tone3000: 'TONE3000',
     patches: 'Patches',
     plugins: 'Plugins',
   };
@@ -468,7 +416,7 @@
       would otherwise go on narrowing the list with nothing on screen to say
       so or to undo it. */
   function setTagRow(shown: boolean) {
-    if (!shown) chosenTags = { tone3000: [], patches: [], plugins: [] };
+    if (!shown) chosenTags = { patches: [], plugins: [] };
     onSetTagRow(shown);
   }
 
@@ -519,7 +467,6 @@
 
   const NOUNS: Record<DrawerTabKey, [string, string]> = {
     favorites: ['favourite', 'favourites'],
-    tone3000: ['TONE3000 patch', 'TONE3000 patches'],
     patches: ['patch', 'patches'],
     plugins: ['plugin', 'plugins'],
   };
@@ -533,7 +480,7 @@
   }
 
   function showEverything() {
-    chosenTags = { tone3000: [], patches: [], plugins: [] };
+    chosenTags = { patches: [], plugins: [] };
     formatChoice = 'all';
   }
 
@@ -557,12 +504,11 @@
   const pluginSubject = (plugin: PluginInfo): TagSubject => ({ kind: 'plugin', plugin });
 
   // --- Reveal ---------------------------------------------------------------
-  // "Show me this in the drawer", asked by the Packages panel about a package
-  // it has just installed, by a TONE3000 download about the patch it has just
-  // produced and by a module card about its plugin (see reveal.ts). Everything
-  // between that request and the tile being visible is this drawer's problem:
-  // a filter may be hiding it, its bar may be closed, the drawer itself may be
-  // collapsed, and the list may be scrolled somewhere else entirely.
+  // "Show me this in the drawer", asked by a save about the patch it has just written and by
+  // a module card about its plugin (see reveal.ts). Everything between that
+  // request and the tile being visible is this drawer's problem: a filter may
+  // be hiding it, its bar may be closed, the drawer itself may be collapsed,
+  // and the list may be scrolled somewhere else entirely.
 
   /** The scrolling list, so a tile is looked up inside the drawer — Rack's
       drag ghost is a PatchTile too, and it carries the same patch id. */
@@ -570,52 +516,34 @@
   /** Ids drawn with the pulse right now; cleared once it has run its two. */
   let revealedIds = $state<ReadonlySet<string>>(new Set());
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The same, for the TONE3000 card, which has no id to be in that set: it
-      is one card in a fixed place — first on the TONE3000 tab — rather than
-      one of a list. */
-  let browseRevealed = $state(false);
-  let browseTimer: ReturnType<typeof setTimeout> | undefined;
-
   /** Two 0.6s pulses (see --animate-reveal-pulse), plus a breath so the last
       one finishes rather than being cut off mid-fade. */
   const REVEAL_MS = 1400;
 
   /** How long a request waits for the thing it names to turn up in the props.
       A reveal is asked for the moment the engine says the work is done, and
-      the list it must be found in arrives on a push of its own — a downloaded
-      tone's patch typically lands a beat later. Bounded, so a request naming
-      something that never arrives (a content package the drawer cannot show)
-      still ends as it did before: silently. */
+      the list it must be found in arrives on a push of its own — a new
+      patch typically lands a beat later. Bounded, so a request naming
+      something that never arrives still ends, silently. */
   const RESOLVE_TIMEOUT_MS = 2000;
   const RESOLVE_POLL_MS = 60;
 
-  /** The one thing that budget cannot cover: a package's plugin is not in this
-      list until the scan that follows the install has put it there, and a scan
+  /** The one thing that budget cannot cover: a plugin a scan is still finding, and a scan
       is measured in seconds. So while one is running the wait does not count —
       the request is for something that is on its way, and the reveal lands on
       the list that finally has it. Bounded all the same, so a scan that never
       ends does not leave this polling for the life of the drawer. */
   const RESOLVE_SCAN_MAX_MS = 2 * 60 * 1000;
 
-  /** The drawer tiles a request names. A package is looked up through what it
-      installed; a patch is the tile itself — a downloaded tone belongs to no
-      package, and its id is the one the drawer draws. */
-  function revealIds(request: Exclude<RevealRequest, { kind: 'browse' }>): string[] {
+  /** The drawer tiles a request names. */
+  function revealIds(request: RevealRequest): string[] {
     if (request.kind === 'patch')
       return patches.some((p) => p.id === request.id) ? [request.id] : [];
-    if (request.kind === 'plugin') {
-      const key = pluginIdentityKey(request.name, request.format);
-      return shownPlugins
-        .filter((p) => pluginIdentityKey(p.name, p.format) === key)
-        .map((p) => p.id);
-    }
-    const { patchIds, pluginIds } = packageDrawerItems(request.id, patches, shownPlugins);
-    return [...patchIds, ...pluginIds];
+    const key = pluginIdentityKey(request.name, request.format);
+    return shownPlugins.filter((p) => pluginIdentityKey(p.name, p.format) === key).map((p) => p.id);
   }
 
-  async function resolveReveal(
-    request: Exclude<RevealRequest, { kind: 'browse' }>,
-  ): Promise<string[]> {
+  async function resolveReveal(request: RevealRequest): Promise<string[]> {
     const hardStop = performance.now() + RESOLVE_SCAN_MAX_MS;
     let deadline = performance.now() + RESOLVE_TIMEOUT_MS;
     for (;;) {
@@ -636,7 +564,6 @@
       nothing draws from it, the list only reads it once as it mounts. */
   const barScroll: Record<DrawerTabKey, number> = {
     favorites: 0,
-    tone3000: 0,
     patches: 0,
     plugins: 0,
   };
@@ -644,7 +571,6 @@
       list's height: what `selectBar` keeps of a tab it leaves. */
   const barReach: Record<DrawerTabKey, number> = {
     favorites: 0,
-    tone3000: 0,
     patches: 0,
     plugins: 0,
   };
@@ -770,21 +696,6 @@
 
   onMount(() => {
     const stop = onRevealRequest(async (request) => {
-      // The TONE3000 card is first on the TONE3000 tab, whatever the filter:
-      // nothing to resolve — raising the drawer onto that tab and its top is
-      // the whole of it.
-      if (request.kind === 'browse') {
-        if (collapsed) onSetCollapsed(false);
-        if (storedOpen !== 'tone3000') onSetOpenBar('tone3000');
-        barScroll.tone3000 = 0;
-        await tick();
-        listEl?.querySelector('[role="tabpanel"]')?.scrollTo({ top: 0 });
-        browseRevealed = true;
-        clearTimeout(browseTimer);
-        browseTimer = setTimeout(() => (browseRevealed = false), REVEAL_MS);
-        return;
-      }
-
       const ids = await resolveReveal(request);
       if (ids.length === 0) return;
 
@@ -828,13 +739,11 @@
     return () => {
       stop();
       clearTimeout(revealTimer);
-      clearTimeout(browseTimer);
     };
   });
 
   /** The first of them in the list's own order, centred. First rather than
-      each: a package can install a dozen plugins, and the pulse marks all of
-      them — the scroll only has to land the eye in the right place. */
+      each: two copies of one plugin are both marked by the pulse — the scroll only has to land the eye in the right place. */
   function scrollToFirst(ids: readonly string[]) {
     const selector = ids.map((id) => `[data-reveal-id="${CSS.escape(id)}"]`).join(',');
     const el = listEl?.querySelector(selector);
@@ -941,7 +850,7 @@
 
   /** Every tile drag begins here. While reordering, the drawer is held up so
       the grid stays under the tile; leaving the drawer lowers it as usual. */
-  function startDrag(payload: { pluginId: string; patchId?: string; tone3000?: boolean }) {
+  function startDrag(payload: { pluginId: string; patchId?: string }) {
     onDragStart(reordering ? { ...payload, holdDrawer: true } : payload);
   }
 </script>
@@ -968,7 +877,6 @@
       open: storedOpen,
       counts: {
         favorites: tree.favorites.total,
-        tone3000: tree.tone3000.total,
         patches: tree.patches.total,
         plugins: tree.plugins.total,
       },
@@ -1141,7 +1049,6 @@
     {/snippet}
 
     {#snippet patchEntry(patch: Patch)}
-      {@const packageId = packageIdOf(patch)}
       {@const subject = patchSubject(patch)}
       <PatchTile
         {patch}
@@ -1160,12 +1067,6 @@
         onToggleFavorite={() => toggleFavorite(subject)}
         onSetLook={(look) => onSetPatchLook(patch.id, look)}
         onDelete={() => onDeletePatch(patch.id)}
-        captureMissing={missingCaptures?.has(patch.id) ?? false}
-        onRepair={() => onRepairPatch?.(patch.id)}
-        onOpenTone={patch.tone3000?.url && onOpenToneUrl
-          ? () => onOpenToneUrl(patch.tone3000!.url!)
-          : undefined}
-        onShowPackage={packageId && onShowPackage ? () => onShowPackage(packageId) : undefined}
       >
         {#snippet tagMenu(cls)}
           {@render cardTagMenu(subject, patchTitle(patch), cls)}
@@ -1186,23 +1087,6 @@
         thumbnailFor(thumbnails, plugin),
         thumbnailSizeFor(thumbnails, plugin),
       )}
-    {/snippet}
-
-    <!-- The way to more tones, first on the TONE3000 tab: before every
-         heading and kept through a search, since TONE3000 ask for a path to
-         their catalogue from anywhere their tones are shown. -->
-    {#snippet tone3000Card()}
-      <BrowseTone3000Tile
-        onOpen={onBrowseTone3000}
-        {namPluginId}
-        {onDragStart}
-        {onDragEnd}
-        revealed={browseRevealed}
-        size={pluginSize}
-        favorite={tagState.favoriteTone3000}
-        onToggleFavorite={() =>
-          onSetTagState(setTone3000Favorite(!tagState.favoriteTone3000, tagState))}
-      />
     {/snippet}
 
     {#snippet emptyBar(bar: DrawerBar<unknown>, message: string)}
@@ -1262,8 +1146,6 @@
                   >
                     {#if item.kind === 'patch'}
                       {@render patchEntry(item.patch)}
-                    {:else if item.kind === 'tone3000'}
-                      {@render tone3000Card()}
                     {:else}
                       {@render pluginEntry(item.plugin)}
                     {/if}
@@ -1273,34 +1155,6 @@
             {:else}
               <p class="pt-1 pb-3 text-xs text-muted">Nothing here matches.</p>
             {/if}
-          {:else if storedOpen === 'tone3000'}
-            {#each drawnTone3000.headings as { heading: group, items }, i (group.key)}
-              <section
-                class="drawer-section"
-                style:contain-intrinsic-height={sectionSize('tone3000', group.key, items.length)}
-                style:min-height={sectionFloor(
-                  'tone3000',
-                  group.key,
-                  items.length,
-                  group.items.length,
-                )}
-              >
-                {@render heading(group.label, group.items.length)}
-                <div
-                  class={[tileList, !group.label && 'pt-1']}
-                  role="list"
-                  {@attach measureSection('tone3000', group.key, items.length, group.items.length)}
-                >
-                  {#if i === 0}{@render tone3000Card()}{/if}
-                  {@render patchEntries(items)}
-                </div>
-              </section>
-            {:else}
-              <div class={['pt-1 pb-2', tileList]}>{@render tone3000Card()}</div>
-              {#if tree.tone3000.total > 0}
-                {@render emptyBar(tree.tone3000, '')}
-              {/if}
-            {/each}
           {:else if storedOpen === 'patches'}
             {#each drawnPatches.headings as { heading: group, items } (group.key)}
               <section
@@ -1325,7 +1179,7 @@
             {:else}
               {@render emptyBar(
                 tree.patches,
-                'No patches yet. Save one from a module’s patch menu, or install a pack from the Packages panel.',
+                'No patches yet. Save one from a module’s patch menu.',
               )}
             {/each}
           {:else}
@@ -1356,8 +1210,8 @@
                 <!-- The one state where scanning is the drawer's first step, so
                      it is a button here rather than an item in the view menu. -->
                 <div class="flex items-center gap-3 pt-1 pb-3 text-xs text-muted">
-                  No plugins found yet. Scan for them, or install a starter set from the Packages
-                  panel.
+                  No plugins found yet. Scan for them, or add the folder yours are in under Settings
+                  → Plugin folders.
                   <button
                     type="button"
                     class="flex flex-none cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--chrome-control-border)] px-2.5 py-1 font-semibold text-ink hover:border-accent/60 disabled:cursor-default disabled:opacity-60"
@@ -1440,10 +1294,7 @@
     /* Its own stacking context, so the tiles' z-indexed buttons stay inside it. */
     isolation: isolate;
     /* The drawer's whole type scale, four rungs, inherited by the tiles and
-       badges rendered inside (PatchTile, Tone3000Badge, BrowseTone3000Tile).
-       Each consumer carries a fallback for its life outside this root —
-       Rack's drag ghost repeats the tile at these same sizes, while the
-       module card's Tone3000Badge keeps its own smaller one. */
+       badges rendered inside (PatchTile). */
     --drawer-font-heading: 0.75rem; /* section headers */
     --drawer-font-title: 0.8rem; /* tile titles, plugin chips */
     --drawer-font-label: 0.7rem; /* badges, hints, secondary text */

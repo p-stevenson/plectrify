@@ -23,9 +23,8 @@
     suspended; processBlock honours that suspension exactly as the player did,
     clearing the buffer under the graph's callback lock.
 
-    Both builds read the same per-user data root, so rigs, patches, installed
-    packages and the TONE3000 account are shared with the standalone by
-    construction.
+    Both builds read the same per-user data root, so rigs, patches and
+    installed packages are shared with the standalone by construction.
 */
 class PlectrifyAudioProcessor : public juce::AudioProcessor,
                                 public plectrify::HostServices

@@ -116,8 +116,7 @@ public:
     // relaunches the new version. Standalone-only like backup, and Windows
     // and macOS only on top (HostCapabilities::selfUpdate). Reported on the updateInstallState
     // stream. Refused while a Plectrify plugin in some DAW holds the data root
-    // — the installer would find the bundle it replaces in use — and while a
-    // Packages-panel install runs, which the quit would cut short.
+    // — the installer would find the bundle it replaces in use.
     void handleInstallUpdate (const juce::var& payload) override;
     void handleCancelUpdateInstall() override;
     void handleRequestUpdateInstallState() override;
@@ -197,8 +196,7 @@ private:
 
     // --- The engine -------------------------------------------------------
     // Constructed before the web view (its event listeners go into the view's
-    // options) and destroyed before it (the TONE3000 slice it owns holds a
-    // second WebView2 environment on Windows).
+    // options) and destroyed before it.
     std::unique_ptr<PlectrifyEngine> engine;
 
     // After the engine, whose emit() its state callback reaches, so it is

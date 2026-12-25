@@ -36,7 +36,7 @@
      needs a second file to point at; add Assets/screenshot-rack-light.png and
      the two <source> lines together if that shot is ever taken. -->
 
-<img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a wah into two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open on TONE3000 amp captures and cabinet IRs" width="100%">
+<img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a wah into two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open below" width="100%">
 
 ---
 
@@ -51,22 +51,9 @@ lowest latency your interface can do.
 
 ## What you get
 
-<!-- TONE3000's own wordmark, verbatim from ui/src/lib/assets/tone3000/ and
-     padded to a common canvas so both variants render at one width. Their rules:
-     the full logo before the compact T3K mark, never recoloured or redrawn. It
-     is pure red/blue/yellow on nothing, drawn for a dark ground, so light-theme
-     readers get the -plate copy (the same near-black chip Tone3000Logo.svelte
-     draws) rather than a tweaked logo. -->
-
 - **Your plugins, any order.** Any plugin amp or effect, from any maker, in any
   chain: a free overdrive into a commercial amp sim into whatever reverb you
   love.
-- **Thousands of real amp captures.** Browse the
-  <a href="https://www.tone3000.com"><picture>
-  <source media="(prefers-color-scheme: light)" srcset="Assets/tone3000-logo-plate.svg">
-  <img src="Assets/tone3000-logo.svg" alt="TONE3000" height="18" valign="middle">
-  </picture></a>
-  library and load a capture without leaving the app.
 - **Two amps at once.** Split the chain into parallel paths, each with its own
   volume, pan, mute and solo, and merge them back.
 - **Only the controls you use.** Map the few knobs you actually reach for onto
@@ -117,9 +104,7 @@ Grab the latest installer from the
 > [full instructions](https://plectrify.com/docs/opening-on-macos). Every
 > installer ships with a SHA-256 checksum you can verify.
 
-Bring your own plugins; plenty of great ones are free.
-[Neural Amp Modeler](https://www.neuralampmodeler.com) is included, so TONE3000
-captures play with nothing else installed. On Windows, install your interface's
+Bring your own plugins; plenty of great ones are free. On Windows, install your interface's
 ASIO driver for the lowest latency; macOS uses CoreAudio; on Linux pick JACK
 (PipeWire's JACK works) over ALSA.
 

@@ -3,8 +3,6 @@
 #include <JuceHeader.h>
 #include "AppPaths.h"
 #include "BackgroundImageStore.h"
-#include "CatalogueInstaller.h"
-#include "CataloguePictureCache.h"
 #include "HostServices.h"
 #include "LooperSessionStore.h"
 #include "PluginEditorWindow.h"
@@ -13,7 +11,6 @@
 #include "PluginThumbnailStore.h"
 #include "RackProcessor.h"
 #include "StandbyController.h"
-#include "Tone3000Service.h"
 
 #include <atomic>
 #include <functional>
@@ -25,9 +22,8 @@
 
 /**
     Everything of Plectrify that is the same whether it runs standalone or as a
-    VST3 plugin: the rack graph, the plugin library and catalogue, the TONE3000
-    slice, rig capture/apply, Auto Standby's policy hookup, the sandboxed file
-    I/O — and both directions of the event-only bridge to the Svelte UI.
+    VST3 plugin: the rack graph, the plugin library, rig
+    capture/apply, Auto Standby's policy hookup, the sandboxed file I/O — and both directions of the event-only bridge to the Svelte UI.
 
     Deliberately not a juce::Component. A plugin editor is created and
     destroyed freely while audio keeps running, so the engine outlives any
@@ -80,11 +76,6 @@ public:
         represents user intent — and by the shell's MIDI callback, since a
         footswitch press is user intent even while the rig is parked. */
     void noteStandbyActivity();
-
-    /** True while a Packages-panel install or uninstall runs. The standalone
-        refuses to start an in-app update over one: the update ends by quitting
-        the process, which would cut the run short mid-download. */
-    bool catalogueInstallRunning() const { return catalogue.isRunning(); }
 
     // The plugin editor's last size, remembered here because the editor dies
     // with every close while the engine lives on (and persisted with the host
@@ -236,35 +227,6 @@ private:
     // been loaded again.
     void handleRetryBlacklistedPlugins (const juce::var& payload);
 
-    // --- Plugin catalogue ---------------------------------------------------
-    // The downloadable plugin packages offered in the Packages panel. The
-    // catalogue is fetched from the server (Debug builds read the source tree),
-    // so `catalogueState` carries where it came from — a cached or missing
-    // catalogue must not be mistaken for the current one.
-    juce::var buildCatalogueState();
-    void emitCatalogueState();
-    void handleRequestCatalogue (const juce::var& payload);
-    // The catalogue's pictures (CataloguePictureCache): fetched after every
-    // refresh, then the panel is pushed again with their addresses and the
-    // drawer is given the ones it lacks.
-    void syncCataloguePictures();
-    // Puts a catalogue picture into the drawer's store for each known plugin
-    // it names that has no picture and was never given one
-    // (PluginThumbnailStore::wasSeeded), so a plugin installed from the
-    // Packages panel has a face before its editor is opened. Runs whenever the
-    // plugin list is pushed and after each picture sync; cheap when there is
-    // nothing to do.
-    void seedCataloguePictures();
-    // Installs or updates the payload's `ids`. Progress rides its own event
-    // stream rather than a request/response pair: a download runs for minutes,
-    // far past JuceEngine.request()'s timeout.
-    void handleInstallPackages (const juce::var& payload);
-    void handleCancelInstall (const juce::var& payload);
-    // Removes installed packages. Fast enough to need no progress stream, but
-    // it answers with the same installFinished shape so the panel's error
-    // handling is one path rather than two.
-    void handleUninstallPackages (const juce::var& payload);
-
     // --- Rig capture/apply + generic file I/O -----------------------------
     // The UI/TypeScript owns rig format, naming, listing and session logic.
     // C++ only does what it alone can: capture the live plugins' state and
@@ -277,28 +239,16 @@ private:
         state (tens of megabytes with a few captures loaded) on every save. */
     void handleCaptureModuleState (const juce::var& payload);
     void handleApplyModuleState (const juce::var& payload);
-    /** The state alone, for callers that already know which module they mean.
-        Shared by handleCaptureModuleState and the TONE3000 service, so a tone
-        swap starts from exactly what a patch save would have captured. */
+    /** One module's state alone, or empty if there is no such module. */
     juce::String captureStateOf (const juce::String& moduleId,
                                  juce::String* pluginName = nullptr,
                                  juce::String* pluginVersion = nullptr) const;
-    /** Instantiate a plugin off the graph purely to read its factory state, with
-        NAM's own noise gate switched off and the user's tone template values
-        (`{ paramIndex, value }` entries from the page) applied, and parameter list. The TONE3000 panel
-        needs this when a tone is turned into a patch with no module to start
-        from; it is the alternative to shipping a template blob that would rot
-        against the plugin's version. */
-    void captureFactoryState (const juce::String& pluginId,
-                              const juce::var& templateValues,
-                              std::function<void (juce::String, juce::var)> onDone);
     /** The scanned Neural Amp Modeler's plugin id, or empty if no scan has
         found one yet. Matched on the plugin's own name the same loose way the
         UI does — it reports itself as "NeuralAmpModeler" and is written
         "Neural Amp Modeler" nearly everywhere else, and spacing is not
-        identity. Used by the TONE3000 service, which needs a plugin to build a
-        capture's state into and can no longer be told "install it first": it
-        ships with Plectrify. */
+        identity. Tells scanBundledPluginsIfNeeded whether the shipped copy is
+        already known. */
     juce::String findNamPluginId();
     /** Scan the shipped plugin directory alone, and only when what it contains
         is not in the cache yet.
@@ -402,55 +352,6 @@ private:
     // it escapes that directory (defends against the webview writing anywhere).
     bool resolveAppFile (const juce::String& rel, juce::File& out) const;
 
-    // Patch packs installed from the catalogue, under the shared package root
-    // rather than appDataDir(): %PROGRAMDATA%/Plectrify/patches on Windows,
-    // /Users/Shared/Plectrify/patches on macOS.
-    static juce::File sharedPatchesDir();
-    // The read-only counterpart to resolveAppFile, rooted at sharedPatchesDir().
-    // Scoped to that one folder and not to the whole package root, so a read
-    // cannot enumerate the sibling VST3 load path. Only handleReadFile and
-    // handleListFiles consult it — handleWriteFile and handleDeleteFile have no
-    // path to it at all, which is what keeps the page unable to touch anything
-    // outside the per-user app-data sandbox no matter what it asks for.
-    bool resolveSharedFile (const juce::String& rel, juce::File& out) const;
-   #if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-    // Debug-only: a patch pack's sources in the repo shadow the installed copy
-    // of the same package id, so authoring one is "edit patch.json and restart"
-    // rather than build, publish, install. Returns the source folder for an id
-    // (this platform's build in preference to the OS-neutral one), or a null
-    // File when the repo has no pack by that name — in which case the installed
-    // copy answers as it always did.
-    //
-    // Read-only, like the root it shadows: nothing here is on a writable path,
-    // and the override lives in a compile-time symbol that does not exist
-    // outside Debug rather than in a setting a shipped build could be talked
-    // into honouring.
-    //
-    // Keyed by the folder a patch occupies in patches/, which is not always the
-    // package id: a source folder holding a patch.json is one patch and installs
-    // wrapped in a folder named for the package, while a pack of several ships
-    // flat and each of its subfolders installs under its own name.
-    static std::map<juce::String, juce::File> sharedPatchSources();
-    static juce::File sharedPatchSourceDir (const juce::String& patchId);
-    // The one writable path in this build, and it deliberately does not point
-    // where resolveSharedFile reads from: a write lands in the repo's sources
-    // for the pack, never in the installed copy. Refuses a pack the repo does
-    // not carry, and anything naming the pack folder itself rather than a file
-    // inside it.
-    static bool resolveSharedSourceFile (const juce::String& rel, juce::File& out);
-   #endif
-    // Picks the resolver for a payload's optional "root" ("app" by default,
-    // "shared" for a patch pack). Unknown roots resolve as "app".
-    bool resolveReadableFile (const juce::var& payload, const juce::String& rel,
-                              juce::File& out) const;
-    // The writing counterpart. "app" is the whole of it in a shipped build —
-    // "shared" resolves to nothing at all there, rather than falling back to
-    // the app-data root. A Debug build resolves it against the pack's sources
-    // in the repo, so a pack can be re-saved from the app while it is being
-    // authored; see resolveSharedSourceFile.
-    bool resolveWritableFile (const juce::var& payload, const juce::String& rel,
-                              juce::File& out) const;
-
     // Per-module (keyed by clientId) set of plugin parameter indices the UI has
     // mapped to knobs — the only params the timer polls and streams back.
     std::map<juce::String, std::vector<int>> watchedParams;
@@ -488,42 +389,10 @@ private:
                                    bool openEditor = true);
     void scanForPlugins();
 
-    /** The scan that follows a package install or removal: the managed plugin
-        directory alone, never the whole search path.
-
-        That directory is the only one a package run can have written to, and
-        scanning one folder of ours is quick enough that the list catches up
-        while the user is still looking at the row they clicked — where a full
-        scan walks every VST3 folder on the machine, loading each plugin in this
-        process, and takes long enough to need covering up. A removal is served
-        as well as an install: every scan begins by pruning known-list entries
-        whose file is gone (PluginManager::pruneMissingPlugins), wherever they
-        lived. */
-    void scanManagedPlugins();
-
-    /** A scan of the whole search path on a package run's behalf: what the
-        first-run starter install asks for, so the plugins the user already had
-        in their own folders are found in the same step as the ones just
-        installed — on a machine that has never been scanned, nothing else
-        would look there until they pressed Rescan. Queued rather than dropped
-        when a scan is in flight, exactly as scanManagedPlugins is. */
-    void requestFullRescan();
-
-    /** What all of the above are: one scan of `paths`, reporting scanning /
+    /** What every scan is: one scan of `paths`, reporting scanning /
         complete to the page. Returns false without doing anything when a scan
         is already running — that one keeps emitting its own progress. */
     bool startScan (const juce::FileSearchPath& paths);
-
-    /** Set when a package run's scan could not start because another was in
-        flight, and consumed when that one completes. A scan that began before
-        the install or removal cannot describe what it did. */
-    bool pendingManagedRescan = false;
-
-    /** The same for a run that asked for the whole search path (the first-run
-        starter install — see handleInstallPackages). Takes precedence over the
-        narrow one when both are set: a full scan covers the managed directory
-        as well, so running it alone loses nothing. */
-    bool pendingFullRescan = false;
 
     /** The user's own plugin folders (PluginManager::getUserFolders). The page
         asks (`requestPluginFolders`) and is pushed the list on every change
@@ -536,15 +405,12 @@ private:
     void emitPluginFolders();
 
     /** Scans one folder the user just added, so the drawer fills while they
-        are still looking at the row — a narrow scan in the scanManagedPlugins
-        sense, queued the same way when a scan is in flight. A pending full
-        rescan covers it (the folder is on the search path from the moment it
-        is added) and so drops the queue. */
+        are still looking at the row — that folder alone, and queued when a
+        scan is in flight, since that one may have passed it already. */
     void scanPluginFolder (const juce::File& folder);
     juce::StringArray pendingFolderScans;
 
-    /** Starts the next queued scan, if any (full before managed before
-        folders). Called when any scan ends — startScan's and the first-launch
+    /** Starts the next queued folder scan, if any. Called when any scan ends — startScan's and the first-launch
         bundled scan alike, since a request queued behind either waits on it. */
     void runQueuedScan();
     std::unique_ptr<juce::FileChooser> folderChooser;
@@ -711,21 +577,7 @@ private:
 
     // --- Owned state ------------------------------------------------------
     PluginManager       pluginManager;
-    CatalogueInstaller  catalogue;
-    CataloguePictureCache cataloguePictures {
-        plectrify::appDataDir().getChildFile ("catalogue-pictures"),
-       #ifdef PLECTRIFY_PICTURES_SOURCE_DIR
-        juce::File (PLECTRIFY_PICTURES_SOURCE_DIR)
-       #else
-        juce::File()
-       #endif
-    };
     RackProcessor       rack;
-
-    // TONE3000. Destroyed in the engine's destructor, which the shell runs
-    // before the web view's: on Windows the sign-in window owns a second
-    // WebView2 environment whose COM release is asynchronous.
-    std::unique_ptr<Tone3000Service> tone3000;
 
     // Looper session archive (WAVs under looper-sessions/). Completion
     // callbacks are WeakReference-guarded, so destruction order against the

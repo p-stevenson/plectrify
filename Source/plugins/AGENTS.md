@@ -76,7 +76,8 @@ the added folder is scanned at once through the existing scan queue, and the
 list rides its own `pluginFoldersChanged` stream rather than `appInfo`, which
 the diagnostics paste into public issues. **Each format walks only its own
 places** (`PluginManager::pathsForFormat`): its default locations, every user
-folder, and — VST3 alone — the managed and bundled directories. The legacy
+folder, and — VST3 alone — the bundled directory and, on Windows, the folder
+older versions installed plugins into (`getOldPackagesDirectory`). The legacy
 format's search takes every loose `.dll` it meets, so walking the VST3 folders
 too LoadLibrary'd vendor helper DLLs during the scan and reported the 32-bit
 ones as skipped plugins. A folder the user adds is searched by both, since

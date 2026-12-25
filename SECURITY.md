@@ -27,22 +27,13 @@ branches — a fix ships in the next version, not as a patch to an older one.
 The parts of Plectrify that decide whether native code or foreign data reaches a
 user's machine, roughly in order of how much a flaw there would cost:
 
-- **The plugin catalogue trust root.** The manifest is signed and its SHA-256
-  pins are what authorise a DLL or dylib to be written into the VST3 load path
-  and executed in this process (`Source/plugins/Catalogue.cpp`,
-  `CatalogueInstaller.cpp`). Anything that installs a payload whose hash was not
-  verified, gets an unsigned or wrong-key manifest accepted, or moves a
-  `kind: "content"` payload into the load path, is the highest-severity class of
-  bug in this repository.
-- **Archive extraction.** A path-traversal entry escaping `installDir`, or a
-  symlink used to write outside it (`isSafeArchiveEntryName`).
+- **Archive extraction.** A path-traversal entry in a backup
+  escaping the per-user data root (`isSafeArchiveEntryName`).
 - **The web page's file sandbox.** The UI runs in an embedded web view and may
-  read and write only under the per-user data root; the machine-wide content
-  root is read-only to it, and `tone3000/` is denied outright because it holds a
-  bearer token (`MainComponent::resolveAppFile` / `resolveSharedFile`). A path
-  that escapes either boundary is a vulnerability.
-- **TONE3000 credentials.** The OAuth token lives natively and must never reach
-  the page, a log, a crash report, or a URL that leaves the machine.
+  read and write only under the per-user data root. `tone3000/` there is denied
+  outright, because an older version may have left a sign-in token in it
+  (`PlectrifyEngine::resolveAppFile`). A path that escapes that boundary is a
+  vulnerability.
 - **The installer and the release pipeline**, including anything that would let
   a downloaded update be substituted for another binary.
 

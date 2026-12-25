@@ -13,8 +13,7 @@ import type { AppInfo } from './types';
  *
  * Deliberately not a request/response pair. A download runs for a minute or
  * more, far past the bridge's 15 s deadline, so this copies the shape
- * `installPackages` and `backupState` use: fire the intent, then read a stream
- * of state.
+ * `backupState` uses: fire the intent, then read a stream of state.
  *
  * On Linux there is nothing to download: the engine runs `apt-get` as root
  * behind polkit's password dialog (issue #99), so the stream goes straight to

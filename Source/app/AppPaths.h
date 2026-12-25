@@ -12,9 +12,8 @@ namespace plectrify
         `pnpm purge` and a backup can name).
 
         This tree doubles as the web page's file sandbox
-        (MainComponent::resolveAppFile), so nothing that must stay out of the
-        page's reach — installed plugins, install markers, the verified
-        catalogue cache — may live under it.
+        (PlectrifyEngine::resolveAppFile), so nothing that must stay out of
+        the page's reach may live under it.
     */
     inline juce::File appDataDir()
     {

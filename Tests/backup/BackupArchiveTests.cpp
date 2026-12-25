@@ -52,6 +52,19 @@ void write (const juce::File& file, const juce::String& text)
 }
 
 //==============================================================================
+void testSafeEntryNames()
+{
+    using plectrify::backup::isSafeArchiveEntryName;
+
+    check (isSafeArchiveEntryName ("rigs/a.rig"), "an ordinary relative path is safe");
+    check (! isSafeArchiveEntryName ("../evil.rig"), "a parent-directory escape is rejected");
+    check (! isSafeArchiveEntryName ("a/../../evil.rig"), "a nested escape is rejected");
+    check (! isSafeArchiveEntryName ("/etc/passwd"), "an absolute path is rejected");
+    check (! isSafeArchiveEntryName ("C:/Windows/evil.dll"), "a drive letter is rejected");
+    check (! isSafeArchiveEntryName (""), "an empty name is rejected");
+    check (! isSafeArchiveEntryName ("..\\evil.rig"), "a backslash escape is rejected");
+}
+
 void testEntryAllowList()
 {
     using plectrify::backup::isBackupEntryName;
@@ -118,7 +131,7 @@ void testManifest()
     check (manifest.createdAt.startsWith ("2026-08-19"), "the creation time is recorded");
 
     // The version ceiling. A newer build's archive is refused whole rather than
-    // half-restored — the same reasoning as the catalogue's schemaVersion gate.
+    // half-restored.
     check (! parseManifest (juce::JSON::parse (R"({"format":"plectrify-backup","formatVersion":99})"),
                             manifest),
            "a newer format version is refused");
@@ -633,6 +646,7 @@ void testLeaseIsCountedPerHandle()
 
 int main()
 {
+    testSafeEntryNames();
     testEntryAllowList();
     testManifest();
     testRoundTrip();

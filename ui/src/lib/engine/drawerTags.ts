@@ -12,14 +12,13 @@ const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric
  * Favourites are the one built-in tag (issue #89), kept in lists of their own
  * so a star is a single toggle rather than a word to type.
  *
- * Everything lives in `settings.json`, never in a patch file: a pack's patches
- * are read-only, plugins have no file of ours at all, and one place for both
- * is what lets a rename or a delete reach every tagged item at once. It is
+ * Everything lives in `settings.json`, never in a patch file: plugins have
+ * no file of ours at all, and one place for both is what lets a rename or a delete reach every tagged item at once. It is
  * therefore backed up, reset and shared by the standalone and the plugin
  * build like the rest of the settings.
  *
  * **Categories became tags.** Before tags, a patch carried one `category`
- * (a heading path the user typed, or a pack's `patch.json` set). A patch with
+ * (a heading path the user typed). A patch with
  * no entry in `patchTags` still answers with that category as its one tag, so
  * nothing anyone filed is lost and no patch file has to be rewritten: the
  * first edit to a patch's tags writes its entry, and from then on the entry
@@ -33,7 +32,6 @@ export type DrawerTagState = Pick<
   | 'pluginTags'
   | 'favoritePatches'
   | 'favoritePlugins'
-  | 'favoriteTone3000'
   | 'favoriteOrder'
   | 'favoriteCustomOrder'
 >;
@@ -43,7 +41,6 @@ export const EMPTY_TAG_STATE: DrawerTagState = {
   pluginTags: {},
   favoritePatches: [],
   favoritePlugins: [],
-  favoriteTone3000: false,
   favoriteOrder: [],
   favoriteCustomOrder: [],
 };
@@ -208,15 +205,6 @@ function favoriteOrderChange(
       ? state.favoriteCustomOrder
       : state.favoriteCustomOrder.filter((k) => k !== key),
   };
-}
-
-/** The TONE3000 browse card's name among the favourites' keys. */
-export const TONE3000_FAVORITE_KEY = 'tone3000:browse';
-
-/** Star or unstar the TONE3000 browse card. It carries no tags (it is not
-    something one files), only the star. */
-export function setTone3000Favorite(on: boolean, state: DrawerTagState): Partial<DrawerTagState> {
-  return { favoriteTone3000: on, ...favoriteOrderChange(TONE3000_FAVORITE_KEY, on, state) };
 }
 
 /** Favourites in the chosen order. `keys` are the items' `favoriteKey`s and

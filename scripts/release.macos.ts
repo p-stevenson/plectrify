@@ -183,7 +183,7 @@ if (!/^[0-9a-f]{40}$/i.test(commit)) fail('could not determine the release sourc
 const branch = capture('git', ['-C', ROOT, 'symbolic-ref', '--quiet', '--short', 'HEAD']).trim()
   || '(detached HEAD)';
 
-// --- Licence + catalogue gates ----------------------------------------------
+// --- Licence gate -----------------------------------------------------------
 // Byte-exact canonical AGPLv3, same pin as release.windows.ts: refuse to package a
 // stub or accidentally replaced licence.
 const licenseBytes = readFileSync(join(ROOT, 'LICENSE'));
@@ -194,12 +194,6 @@ if (
 ) {
   fail('LICENSE is not the complete canonical 34,523-byte GNU AGPLv3 document.');
 }
-
-// Delegate catalogue validation to the one implementation of the rules.
-if (!existsSync(join(ROOT, 'packaging/node_modules'))) {
-  pnpm('Installing packaging tooling', ['--dir', join(ROOT, 'packaging'), 'install', '--frozen-lockfile']);
-}
-pnpm('Validating the plugin catalogue', ['--dir', join(ROOT, 'packaging'), 'validate']);
 
 // --- The tag must exist and name this commit --------------------------------
 // The Windows pipeline creates the tag, the release, and the corresponding-
@@ -357,9 +351,7 @@ function signArgs(): string[] {
     signature seal, which is why it happens before codesign like everything else
     staged here.
 
-    Downloaded and hash-checked rather than rebuilt: these are the archives
-    `pnpm --dir packaging build-plugin` produced, with a PROVENANCE record
-    beside each. Extraction keeps the bundle's permission bits and symlinks —
+    Downloaded and hash-checked rather than rebuilt. Extraction keeps the bundle's permission bits and symlinks —
     ditto rather than `unzip`, since a mac VST3's Mach-O has to stay executable
     and a framework's Versions/Current has to stay a link, or the plugin hashes
     fine and refuses to load. */
@@ -438,23 +430,8 @@ against Steinberg's VST3 SDK as bundled with JUCE, which Plectrify uses under
 the SDK's GPLv3 option, and against FST — Free Studio Technology, IEM Graz,
 GPLv3-or-later — the header-only interface through which older single-file
 plugins are hosted; its source is in the archive above under fst/.
-See THIRD_PARTY_NOTICES.md.) Plectrify ships one third-party VST3
-plugin, Neural Amp Modeler, under the MIT licence; its source, the exact
-version, and where that binary came from are recorded in
-THIRD_PARTY_NOTICES.md. At your request
-Plectrify can also download further open-source plugins directly from each
-project's own release page; those transfers are from the project to you, so each
-project supplies its own binaries and its own corresponding source, at the
-repository the Packages panel links to for that plugin.
-
-Where Plectrify does host a plugin binary -- because the project publishes
-nothing that system can install directly -- it does so only where that
-plugin's licence permits it, and its notice travels with it. For any such
-plugin under a copyleft licence, Plectrify is the one conveying that binary to
-you, and the complete corresponding source for it is published and kept
-available: it is the source archive on the same release of the project that
-the Plugins panel links to for that plugin, and if that ever stops being
-available it will be published beside the plugin download itself.
+See THIRD_PARTY_NOTICES.md.) This installer contains
+no third-party plugins and Plectrify downloads none.
 `,
 );
 writeFileSync(

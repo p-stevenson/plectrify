@@ -9,21 +9,17 @@
     made or that the app learned about them: rigs, patches, songs and
     setlists, preferences, the working session, the audio device setup (so the
     next launch makes the first-run device choice and opens the setup wizard
-    again), the looper's recordings and the TONE3000 account — its token, its
-    window state and the browser profile holding TONE3000's own sign-in cookie.
+    again), the looper's recordings, and any TONE3000 sign-in left by a version
+    that had it built in.
 
-    WHAT IT IS NOT. Anything outside the per-user root. Plugins installed from
-    the Packages panel and downloaded captures live under the machine-wide
-    content root and are the user's, exactly as every uninstaller already
-    treats them (`pnpm purge --keep-packages` is the shipped behaviour). Inside
-    the root it deliberately keeps:
+    WHAT IT IS NOT. Anything outside the per-user root: plugins, and the
+    packages and captures older versions downloaded into the machine-wide
+    machine-wide folder, are the user's. Inside the root it deliberately keeps:
 
     - known_plugins.xml and scan_in_progress.txt — a cache of what is on this
       disk, plus the crash blacklist. Dropping it would not make the machine
-      fresh: the user's plugins are still installed, a settings.json-less
-      launch with packages present settles the starter install *without* the
-      full rescan (starterBundle.ts), so the drawer would show only the bundled
-      NAM until someone pressed Rescan — and a plugin that crashed a scan would
+      fresh: the user's plugins are still installed, and the drawer would be
+      empty until someone pressed Rescan — and a plugin that crashed a scan would
       be loaded again to crash the next one.
     - plugin_folders.json — the folders the user added to the search path,
       which is what the plugins known from them in that cache are there for.
@@ -44,8 +40,7 @@
       resetting because something went wrong.
 
     WHY ON THE NEXT LAUNCH. The running app cannot clear its own data: the
-    shell writes audio_settings.xml on the way out, the TONE3000 window writes
-    its state when it closes, the page autosaves on a debounce, and a WebView2
+    shell writes audio_settings.xml on the way out, the page autosaves on a debounce, and a WebView2
     profile cannot be deleted while its browser process holds it. So a reset is
     *scheduled* — a marker beside the data — and then the app relaunches; the
     new process waits for the old one to be gone (Main.cpp) and clears the
@@ -103,7 +98,7 @@ struct Outcome
 /** If a reset is scheduled, removes every target and then the marker; does
     nothing at all otherwise. A target that fails is retried up to `attempts`
     times, `retryDelayMs` apart: the browser processes of the instance that just
-    quit can hold the TONE3000 profile for a moment after it has gone. */
+    quit can hold a file for a moment after it has gone. */
 Outcome performIfScheduled (const juce::File& dataRoot, int attempts = 1, int retryDelayMs = 0);
 
 } // namespace plectrify::reset

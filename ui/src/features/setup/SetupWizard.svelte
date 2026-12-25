@@ -46,15 +46,11 @@
     /** The live status stream, for the round-trip latency readout. */
     status: StatusState;
     appInfo: AppInfo;
-    /** True while the engine is fetching the starter bundle by itself, so the
-        last step can account for the download rather than leaving the user on
-        an empty rack wondering. */
-    starterInstalling: boolean;
     /** Finished, or waved away — the caller records it either way. */
     onDone: () => void;
   }
 
-  let { engine, status, appInfo, starterInstalling, onDone }: Props = $props();
+  let { engine, status, appInfo, onDone }: Props = $props();
 
   type Step = 'device' | 'input' | 'latency' | 'ready';
   const STEPS: readonly Step[] = ['device', 'input', 'latency', 'ready'];
@@ -388,9 +384,7 @@
         </div>
       {:else}
         <p class="text-sm leading-6 text-muted">
-          {starterInstalling
-            ? 'Starter pedals are still downloading. They will appear as they land.'
-            : 'Drop an amp or pedal onto the rack and play. Change any of this in Settings.'}
+          Drop an amp or pedal onto the rack and play. Change any of this in Settings.
         </p>
 
         <dl class="mt-5 flex flex-col gap-[.35rem] text-[.8rem]">

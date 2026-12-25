@@ -19,8 +19,6 @@
  *                                Contents/Resources, the layout moduleResourceDir
  *                                resolves) — the machine-wide VST3 folder every
  *                                Linux host searches
- *   /var/lib/Plectrify           created 1777 by postinst: the shared content
- *                                root (CatalogueInstaller::contentRootDirectory)
  *   /etc/apt/sources.list.d/plectrify.sources
  *   /usr/share/keyrings/plectrify-archive-keyring.asc
  *                                the update channel: the APT repository this
@@ -29,11 +27,8 @@
  *                                (aptRepository.ts explains why)
  *
  * A .deb rather than an AppImage or a tarball for the same reason the Mac ships
- * a pkg rather than a DMG: something has to create directories outside the
- * user's home — the VST3 folder and the content root — and only an installer
- * running as root can. Removing the package leaves /var/lib/Plectrify alone,
- * like the Windows uninstaller leaves ProgramData: those are the user's
- * downloads.
+ * a pkg rather than a DMG: something has to write outside the user's
+ * home, the machine-wide VST3 folder, and only an installer running as root can.
  *
  * Neural Amp Modeler is not downloaded here as on the other platforms: Linux
  * builds its own (Source/namplugin, target PlectrifyNam_VST3) in this same
@@ -126,11 +121,6 @@ const unshippable = bundledPluginsMissingFor(PLATFORM).filter((p) => !(p.id in I
 if (unshippable.length > 0) {
   fail(`no ${PLATFORM} build of ${unshippable.map((p) => p.name).join(', ')} (packaging/bundled-plugins.json).`);
 }
-
-if (!existsSync(join(ROOT, 'packaging/node_modules'))) {
-  pnpm('Installing packaging tooling', ['--dir', join(ROOT, 'packaging'), 'install', '--frozen-lockfile']);
-}
-pnpm('Validating the plugin catalogue', ['--dir', join(ROOT, 'packaging'), 'validate']);
 
 // --- The tag must exist and name this commit --------------------------------
 const tag = `v${version}`;
@@ -358,23 +348,10 @@ Depends: libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libaso
 Recommends: pipewire-jack | libjack-jackd2-0
 Description: Guitar-rig host for plugin amps and effects
  Plectrify runs a chain of audio plugins live from a guitar input, with
- knob mapping, rigs, a tuner and TONE3000 captures. Installs the
+ knob mapping, rigs and a tuner. Installs the
  standalone application and the Plectrify VST3 plug-in.
 `,
 );
-writeFileSync(
-  join(debian, 'postinst'),
-  `#!/bin/sh
-set -e
-# The shared content root: fixed, so patch packs' baked paths resolve on every
-# machine, and writable by every account without elevation, sticky so each can
-# remove only what it owns — the mode /Users/Shared carries on macOS.
-install -d -m 1777 /var/lib/Plectrify
-chmod 1777 /var/lib/Plectrify
-exit 0
-`,
-);
-chmodSync(join(debian, 'postinst'), 0o755);
 
 // --- Build the .deb ------------------------------------------------------------
 const debName = 'Plectrify-linux-x64.deb';

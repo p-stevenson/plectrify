@@ -247,10 +247,8 @@ MainComponent::~MainComponent()
     saveAudioDeviceState();       // capture setup while the engine's rack is still alive
     deviceManager.closeAudioDevice();
 
-    // The engine detaches plugin listeners, closes editor windows and tears
-    // down the TONE3000 slice — and it must go before the web view: on Windows
-    // the sign-in window owns a second WebView2 environment, and two of them
-    // tearing down COM at once is the failure this ordering avoids.
+    // The engine detaches plugin listeners and closes editor windows, and it
+    // holds a pointer to the web view, so it goes first.
     engine.reset();
     webView.reset();
 }
@@ -700,10 +698,6 @@ void MainComponent::handleInstallUpdate (const juce::var&)
     // the reset's (DataRootLease.h), same answer — close the DAW first.
     if (plectrify::dataRootInUseElsewhere (plectrify::appDataDir()))
         return refuse ("pluginInUse");
-
-    // The run ends by quitting, which would cut a package download short.
-    if (engine->catalogueInstallRunning())
-        return refuse ("busy");
 
     updater->start (JUCE_APPLICATION_VERSION_STRING);
 }

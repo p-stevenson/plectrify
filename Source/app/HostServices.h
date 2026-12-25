@@ -7,9 +7,8 @@
 /**
     The engine's only route to anything host-shaped.
 
-    PlectrifyEngine owns the rack, the plugin library, the catalogue, the
-    TONE3000 slice and the whole UI bridge — everything that is the same
-    whether Plectrify runs as the standalone app or as a VST3 plugin. What
+    PlectrifyEngine owns the rack, the plugin library and the whole UI
+    bridge — everything that is the same whether Plectrify runs as the standalone app or as a VST3 plugin. What
     differs is who owns the audio device, the MIDI inputs and the window, and
     every one of those questions is asked through this interface: the
     standalone shell (MainComponent) answers from its AudioDeviceManager, the
