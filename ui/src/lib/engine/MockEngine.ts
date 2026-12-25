@@ -1,4 +1,10 @@
-﻿import type {
+﻿import {
+  EMPTY_CAPTURES,
+  type CaptureFile,
+  type CaptureFolder,
+  type CaptureState,
+} from './captures';
+import type {
   EngineBridge,
   ModuleInsertTarget,
   ModuleMoveTarget,
@@ -504,6 +510,27 @@ const cloneModules = (mods: RackModule[]): RackModule[] => structuredClone(mods)
 // A tiny pool of stand-in plugin "types". Names repeat across instances (like
 // real VSTs), so a mapping saved on one can be loaded onto another. In the mock
 // the plugin `id` is just its name.
+const MOCK_CAPTURE_FOLDERS: CaptureFolder[] = [
+  {
+    path: 'D:\\Audio\\NAM Captures',
+    files: [
+      ...['Clean', 'Edge of Breakup', 'Crunch'].flatMap((sound) =>
+        [2, 5, 10].map((gain) => `Fender/Twin Reverb/${sound} G${gain}.nam`),
+      ),
+      ...Array.from({ length: 400 }, (_, i) => `Marshall/JCM800/Gain ${i + 1}.nam`),
+      'Vox/AC30 Top Boost.nam',
+      'Tube Screamer.nam',
+      'Damaged.nam',
+    ],
+    truncated: false,
+  },
+  {
+    path: 'D:\\Audio\\Cabinet IRs',
+    files: ['4x12 V30 SM57.wav', '2x12 Blue R121.wav'],
+    truncated: false,
+  },
+];
+
 const MOCK_PLUGINS: PluginInfo[] = [
   {
     id: 'Mock Amp',
@@ -516,6 +543,7 @@ const MOCK_PLUGINS: PluginInfo[] = [
     name: 'Mock Reverb',
     manufacturer: 'Mockingbird Audio',
   },
+  { id: 'Gateway', name: 'Gateway', manufacturer: 'Atkinson Advanced Modeling, LLC' },
   // Left blank on purpose: real scans turn up plugins with no vendor string,
   // and the drawer has to group those somewhere.
   { id: 'Mock Utility', name: 'Mock Utility', manufacturer: '' },
@@ -745,6 +773,8 @@ export class MockEngine implements EngineBridge {
   // One folder so the Settings card has a row to show and remove; "adding"
   // one invents a path, since a browser has no folder picker to offer.
   private pluginFolders: string[] = ['D:\\Audio\\Plugins'];
+  private captures: CaptureState = EMPTY_CAPTURES;
+  private captureListeners = new Set<(state: CaptureState) => void>();
   private pluginFolderListeners = new Set<(folders: string[]) => void>();
   private pluginThumbnails: PluginThumbnailState = MockEngine.loadThumbnails();
   private pluginThumbnailListeners = new Set<(state: PluginThumbnailState) => void>();
@@ -2706,6 +2736,32 @@ export class MockEngine implements EngineBridge {
   removePluginFolder(path: string): void {
     this.pluginFolders = this.pluginFolders.filter((f) => f !== path);
     this.refreshPluginFolders();
+  }
+
+  subscribeCaptures(listener: (state: CaptureState) => void): () => void {
+    this.captureListeners.add(listener);
+    listener(this.captures);
+    return () => this.captureListeners.delete(listener);
+  }
+
+  refreshCaptures(): void {
+    for (const listener of this.captureListeners) listener(this.captures);
+  }
+
+  addCaptureFolder(): void {
+    const next = MOCK_CAPTURE_FOLDERS[this.captures.folders.length];
+    if (next) this.captures = { ...this.captures, folders: [...this.captures.folders, next] };
+    this.refreshCaptures();
+  }
+
+  removeCaptureFolder(path: string): void {
+    const folders = this.captures.folders.filter((f) => f.path !== path);
+    this.captures = { ...this.captures, folders };
+    this.refreshCaptures();
+  }
+
+  async loadCapture(_moduleId: string, { file }: CaptureFile): Promise<string | null> {
+    return file.includes('Damaged') ? 'The file is not a NAM capture, or it is damaged.' : null;
   }
 
   // --- Drawer thumbnails ------------------------------------------------------

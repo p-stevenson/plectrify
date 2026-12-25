@@ -7,6 +7,7 @@
 #include "LooperSessionStore.h"
 #include "PluginEditorWindow.h"
 #include "PluginManager.h"
+#include "CaptureLibrary.h"
 #include "CardPictureStore.h"
 #include "PluginThumbnailStore.h"
 #include "RackProcessor.h"
@@ -417,6 +418,28 @@ private:
         bundled scan alike, since a request queued behind either waits on it. */
     void runQueuedScan();
     std::unique_ptr<juce::FileChooser> folderChooser;
+
+    /** The user's capture folders (CaptureLibrary). The first request scans
+        them; `rescan` scans again. The list goes out on `capturesChanged`. */
+    void handleRequestCaptures (const juce::var& payload);
+    void handleAddCaptureFolder();
+    void handleRemoveCaptureFolder (const juce::var& payload);
+    void scanCaptures();
+    void emitCaptures();
+
+    /** Loads a capture or an impulse response into a module that runs Neural
+        Amp Modeler or a plugin built from it (`loadCapture` ->
+        `captureLoaded`), keeping the module's other settings. */
+    void handleLoadCapture (const juce::var& payload);
+    juce::String loadCapture (const juce::String& moduleId, const juce::File& file);
+
+    CaptureLibrary captureLibrary { plectrify::appDataDir().getChildFile ("capture_folders.json") };
+    std::vector<std::pair<juce::String, CaptureLibrary::Contents>> captures;
+    /** The scan running now, set to stop it. Null when none is. */
+    std::shared_ptr<std::atomic<bool>> captureScanCancelled;
+    bool capturesScanned = false;
+    juce::ThreadPool captureScans { 1 };
+    std::unique_ptr<juce::FileChooser> captureFolderChooser;
 
     /** Opens (or fronts) a module's plugin editor. `captureIfUnpictured`
         schedules the drawer thumbnail's first capture when the plugin has

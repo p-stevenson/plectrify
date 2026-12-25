@@ -2,6 +2,7 @@
 #include "AppPaths.h"
 #include "BuildInfo.h"
 #include "EngineHelpers.h"
+#include "NamStateCodec.h"
 #include "SystemStatsHelper.h"
 
 #include <algorithm>
@@ -168,6 +169,9 @@ PlectrifyEngine::~PlectrifyEngine()
 {
     stopTimer();
     spectrumPump.stopTimer();
+
+    if (captureScanCancelled != nullptr)
+        *captureScanCancelled = true;
 
     for (const auto& slot : rack.getSlots())
         if (auto* instance = rack.getPluginInstance (slot.nodeID))
@@ -353,6 +357,10 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         .withEventListener ("stopThumbnailBatch", onActivity ([this] (juce::var) { handleStopThumbnailBatch(); }))
         .withEventListener ("addPluginFolder",  onActivity ([this] (juce::var v) { handleAddPluginFolder (v); }))
         .withEventListener ("removePluginFolder", onActivity ([this] (juce::var v) { handleRemovePluginFolder (v); }))
+        .withEventListener ("requestCaptures", [this] (juce::var v) { handleRequestCaptures (v); })
+        .withEventListener ("addCaptureFolder", onActivity ([this] (juce::var) { handleAddCaptureFolder(); }))
+        .withEventListener ("removeCaptureFolder", onActivity ([this] (juce::var v) { handleRemoveCaptureFolder (v); }))
+        .withEventListener ("loadCapture", [this] (juce::var v) { handleLoadCapture (v); })
         // Reads a list the scan thread owns while it runs, so it is answered
         // from the message thread like requestPlugins; the retry itself refuses
         // mid-scan (PluginManager::unblacklistPlugins).
@@ -2831,6 +2839,173 @@ void PlectrifyEngine::runQueuedScan()
         pendingFolderScans.remove (0);
         scanPluginFolder (folder);
     }
+}
+
+void PlectrifyEngine::handleRequestCaptures (const juce::var& payload)
+{
+    if (! capturesScanned || (bool) payload["rescan"])
+        scanCaptures();
+    else
+        emitCaptures();
+}
+
+void PlectrifyEngine::handleAddCaptureFolder()
+{
+    if (captureFolderChooser != nullptr)
+        return;
+
+    const auto existing = captureLibrary.getFolders();
+    const auto startIn = existing.isEmpty()
+        ? juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+        : juce::File (existing[existing.size() - 1]).getParentDirectory();
+
+    captureFolderChooser = std::make_unique<juce::FileChooser> ("Add a folder of captures", startIn);
+
+    juce::WeakReference<PlectrifyEngine> safe (this);
+    captureFolderChooser->launchAsync (juce::FileBrowserComponent::openMode
+                                           | juce::FileBrowserComponent::canSelectDirectories,
+                                       [safe] (const juce::FileChooser& chooser)
+    {
+        if (safe == nullptr)
+            return;
+
+        // The chooser is calling us, so it can only be released afterwards.
+        juce::MessageManager::callAsync ([safe]
+        {
+            if (safe != nullptr)
+                safe->captureFolderChooser.reset();
+        });
+
+        const auto folder = chooser.getResult();
+        if (folder != juce::File() && safe->captureLibrary.addFolder (folder))
+            safe->scanCaptures();
+    });
+}
+
+void PlectrifyEngine::handleRemoveCaptureFolder (const juce::var& payload)
+{
+    if (captureLibrary.removeFolder (payload["path"].toString()))
+        scanCaptures();
+}
+
+void PlectrifyEngine::scanCaptures()
+{
+    if (captureScanCancelled != nullptr)
+        *captureScanCancelled = true;
+
+    capturesScanned = true;
+    captureScanCancelled = std::make_shared<std::atomic<bool>> (false);
+
+    // The folders show at once, with the files already known in them.
+    const auto folders = captureLibrary.getFolders();
+    std::vector<std::pair<juce::String, CaptureLibrary::Contents>> known;
+    for (const auto& folder : folders)
+    {
+        const auto before = std::find_if (captures.begin(), captures.end(),
+                                          [&] (const auto& c) { return c.first == folder; });
+        known.emplace_back (folder, before != captures.end() ? before->second : CaptureLibrary::Contents {});
+    }
+    captures = std::move (known);
+    emitCaptures();
+
+    juce::WeakReference<PlectrifyEngine> safe (this);
+    captureScans.addJob ([safe, folders, cancelled = captureScanCancelled]
+    {
+        std::vector<std::pair<juce::String, CaptureLibrary::Contents>> found;
+        for (const auto& folder : folders)
+            found.emplace_back (folder, CaptureLibrary::scan (juce::File (folder), *cancelled));
+
+        juce::MessageManager::callAsync ([safe, cancelled, found = std::move (found)]() mutable
+        {
+            if (safe == nullptr || *cancelled)
+                return;
+
+            safe->captures = std::move (found);
+            safe->captureScanCancelled.reset();
+            safe->emitCaptures();
+        });
+    });
+}
+
+void PlectrifyEngine::emitCaptures()
+{
+    juce::Array<juce::var> folders;
+    for (const auto& [path, contents] : captures)
+    {
+        juce::Array<juce::var> files;
+        files.ensureStorageAllocated (contents.files.size());
+        for (const auto& file : contents.files)
+            files.add (file);
+
+        auto* folder = new juce::DynamicObject();
+        folder->setProperty ("path", path);
+        folder->setProperty ("files", files);
+        folder->setProperty ("truncated", contents.truncated);
+        folders.add (juce::var (folder));
+    }
+
+    auto* state = new juce::DynamicObject();
+    state->setProperty ("folders", folders);
+    state->setProperty ("scanning", captureScanCancelled != nullptr);
+    emit ("capturesChanged", juce::var (state));
+}
+
+void PlectrifyEngine::handleLoadCapture (const juce::var& payload)
+{
+    const auto error = wakeForRackEdit()
+        ? loadCapture (payload["moduleId"].toString(),
+                       captureLibrary.resolve (payload["folder"].toString(), payload["file"].toString()))
+        : juce::String ("The rig is waking from standby. Try again in a moment.");
+
+    auto* result = new juce::DynamicObject();
+    result->setProperty ("requestId", payload["requestId"]);
+    result->setProperty ("error", error);
+    emit ("captureLoaded", juce::var (result));
+}
+
+juce::String PlectrifyEngine::loadCapture (const juce::String& moduleId, const juce::File& file)
+{
+    const auto kind = CaptureLibrary::kindOf (file);
+    if (! kind)
+        return "The file is not in one of your capture folders.";
+
+    if (const auto problem = CaptureLibrary::problemWith (file); problem.isNotEmpty())
+        return problem;
+
+    const auto& slots = rack.getSlots();
+    const auto slot = std::find_if (slots.begin(), slots.end(),
+                                    [&] (const auto& s) { return s.clientId == moduleId; });
+    auto* plugin = slot != slots.end() ? rack.getPluginInstance (slot->nodeID) : nullptr;
+    if (plugin == nullptr)
+        return "The module is no longer in the rack.";
+
+    const bool isCapture = kind == CaptureLibrary::Kind::capture;
+    const auto path = file.getFullPathName();
+    juce::String state;
+    const auto result = NamStateCodec::rewrite (captureStateOf (moduleId),
+                                                isCapture ? std::optional (path) : std::nullopt,
+                                                isCapture ? std::nullopt : std::optional (path),
+                                                state);
+    if (result == NamStateCodec::Result::notNamState)
+        return "This plugin cannot load the file.";
+    if (result == NamStateCodec::Result::unsupportedLayout)
+        return "This version of the plugin saves its settings in a way Plectrify does not know.";
+
+    juce::MemoryOutputStream decoded;
+    juce::Base64::convertFromBase64 (decoded, state);
+    rack.applyPluginState (moduleId, decoded.getMemoryBlock());
+
+    const auto loaded = NamStateCodec::read (captureStateOf (moduleId));
+    if (! loaded || (isCapture ? loaded->capture : loaded->impulseResponse) != path)
+        return "The plugin did not accept the file.";
+
+    // Off, the plugin would load the impulse response and not use it.
+    if (! isCapture)
+        for (auto* parameter : plugin->getParameters())
+            if (parameter->getName (32) == "IRToggle")
+                parameter->setValueNotifyingHost (1.0f);
+
+    return {};
 }
 
 bool PlectrifyEngine::startScan (const juce::FileSearchPath& paths)

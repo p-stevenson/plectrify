@@ -14,7 +14,7 @@
    *
    * One row, the controls worth reaching with the drawer shut: on the left the
    * tabs, which say what the list below is — Favourites first while anything is
-   * starred, then Patches and Plugins; on the right the search and the view
+   * starred, then Patches, Plugins and Captures; on the right the search and the view
    * menu, behind which sits everything set once and left alone — size, plugin
    * type, rescan, skipped plugins, tag editing. The tag chips are the list's,
    * not the lid's: they sit on the row under it.
@@ -104,6 +104,7 @@
     ['favorites', 'Favourites'],
     ['patches', 'Patches'],
     ['plugins', 'Plugins'],
+    ['captures', 'Captures'],
   ] as const satisfies readonly (readonly [DrawerTabKey, string])[];
 </script>
 
@@ -240,7 +241,7 @@
           clearable
           class="w-full"
           placeholder={`Search ${TABS.find(([key]) => key === tabs.open)![1].toLowerCase()}`}
-          aria-label="Search patches and plugins"
+          aria-label="Search the open tab"
           onfocus={onFilterFocus}
         />
       </div>

@@ -1,3 +1,4 @@
+import type { CaptureFile, CaptureState } from './captures';
 import type {
   AppInfo,
   AppSettings,
@@ -114,8 +115,16 @@ export interface EngineBridge {
       loaded — so this is a promise about a future `rackChanged`, not a handle
       to something present. Callers use it to have something ready for the
       module when it lands (the rack switches its control editor on, a fresh
-      plugin having no knob mapping yet). */
-  insertModule(pluginId: string, target: ModuleInsertTarget, patchId?: string): string | null;
+      plugin having no knob mapping yet).
+
+      `openEditor` is whether the plugin's own window opens with it; by default
+      only for a module that arrives without a patch. */
+  insertModule(
+    pluginId: string,
+    target: ModuleInsertTarget,
+    patchId?: string,
+    openEditor?: boolean,
+  ): string | null;
 
   /** Swap the plugin behind an existing module for another, in place: same
       signal-path position, same lane, same split structure. The old module is
@@ -131,7 +140,12 @@ export interface EngineBridge {
       module is not collapsed out from under the replacement.
 
       Returns the replacement's id on the same terms as `insertModule`. */
-  replaceModule(moduleId: string, pluginId: string, patchId?: string): string | null;
+  replaceModule(
+    moduleId: string,
+    pluginId: string,
+    patchId?: string,
+    openEditor?: boolean,
+  ): string | null;
 
   /** Subscribe to the list of plugins the host can instantiate (populated by a
       scan). Returns an unsubscribe function. */
@@ -420,6 +434,21 @@ export interface EngineBridge {
   /** Stop searching `path` and forget the plugins found under it. Refused
       (with a corrective push of the unchanged list) while a scan is running. */
   removePluginFolder(path: string): void;
+
+  /** Subscribe to the user's folders of amp captures and impulse responses.
+      Replays the last known state. Returns an unsubscribe function. */
+  subscribeCaptures(listener: (state: CaptureState) => void): () => void;
+  /** Ask for the state again; the engine reads the folders the first time, and
+      whenever `rescan` is set. */
+  refreshCaptures(rescan?: boolean): void;
+  /** The engine opens the folder picker, as for `addPluginFolder`. */
+  addCaptureFolder(): void;
+  /** Takes a folder off the list. Its files are not touched. */
+  removeCaptureFolder(path: string): void;
+  /** Load a file into a module, keeping its other settings. A module that was
+      only just inserted is waited for. Resolves to null once loaded, or to
+      what to tell the user. */
+  loadCapture(moduleId: string, file: CaptureFile): Promise<string | null>;
 
   /** Subscribe to the module drawer's pictures of plugins and to how the
       last capture or choice the user asked for went (see

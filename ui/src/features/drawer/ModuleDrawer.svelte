@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, type ComponentProps } from 'svelte';
   import { ArrowClockwiseIcon } from 'phosphor-svelte';
   import FavoritesOrderSwitch from './FavoritesOrderSwitch.svelte';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -56,6 +56,9 @@
     type TagKind,
     type TagSubject,
   } from '../../lib/engine/drawerTags';
+  import CaptureBrowser from '../captures/CaptureBrowser.svelte';
+  import type { CaptureLoader } from '../captures/captureLoader.svelte';
+  import { searchCaptures, type CaptureFile } from '../../lib/engine/captures';
   import { DrawerDrag } from './drawerDrag.svelte';
   import { SORT_MS, TileSort } from './tileSort.svelte';
   import { flip } from 'svelte/animate';
@@ -177,6 +180,11 @@
         lower the drawer yet: the drag may be a move within the Favourites
         tab's custom order, so the drawer stays until `onReleaseDrawer`. */
     onDragStart: (payload: { pluginId: string; patchId?: string; holdDrawer?: boolean }) => void;
+    /** The Captures tab: what it shows and loads, and the engine its folder
+        buttons ask. */
+    captureLoader: CaptureLoader;
+    engine: ComponentProps<typeof CaptureBrowser>['engine'];
+    onCaptureDragStart: (file: CaptureFile) => void;
     /** A held drag (above) has left the drawer: lower it now. */
     onReleaseDrawer?: () => void;
     /** How the Favourites tab is ordered (`AppSettings.favoritesSort`). */
@@ -226,6 +234,9 @@
     maxHeight,
     lowered,
     onDragStart,
+    captureLoader,
+    engine,
+    onCaptureDragStart,
     onReleaseDrawer,
     favoritesSort,
     onSetFavoritesSort,
@@ -335,7 +346,7 @@
   // within a second of being opened and keeps it.
   $effect(() => {
     const key = storedOpen;
-    if (key === 'favorites' || !drawn[key].more) return;
+    if (key === 'favorites' || key === 'captures' || !drawn[key].more) return;
     const timer = setTimeout(() => {
       drawnLimit = { ...drawnLimit, [key]: drawnLimit[key] + LATER_DRAWN_ITEMS };
     }, 40);
@@ -353,10 +364,10 @@
 
   const storedOpen = $derived(resolveOpenBar(openBar, tree));
 
-  /** The open tab's bar, when it is one: Favourites mixes both kinds, so it
-      has no tags of its own to chip, choose or edit. */
+  /** The open tab's bar, when it is one: Favourites mixes both kinds and
+      captures have no tags, so neither has any to chip, choose or edit. */
   const openBarKey = $derived<DrawerBarKey | undefined>(
-    storedOpen === 'favorites' ? undefined : storedOpen,
+    storedOpen === 'favorites' || storedOpen === 'captures' ? undefined : storedOpen,
   );
   /** The open tab's tags, for Edit tags. */
   const openTagNames = $derived(
@@ -364,18 +375,30 @@
   );
   const openKind = $derived<TagKind>(openBarKey === 'plugins' ? 'plugin' : 'patch');
 
+  const captureMatches = $derived(
+    searching ? searchCaptures(captureLoader.library.folders, query) : undefined,
+  );
+  const captureTotal = $derived(
+    captureLoader.library.folders.reduce((sum, folder) => sum + folder.files.length, 0),
+  );
+
   /** Each tab's list, the open one, and the others — which a search still
       reads, so their tabs can say how many it found there. */
   const tabTrees = $derived({
     favorites: tree.favorites,
     patches: tree.patches,
     plugins: tree.plugins,
+    captures: {
+      key: 'captures' as const,
+      total: captureTotal,
+      count: captureMatches?.length ?? captureTotal,
+    },
   });
   const openTree = $derived(tabTrees[storedOpen]);
   /** The other tabs with something to show: Favourites only while anything
       is starred, since it has no tab otherwise. */
   const otherTrees = $derived(
-    (['favorites', 'patches', 'plugins'] as const)
+    (['favorites', 'patches', 'plugins', 'captures'] as const)
       .filter((key) => key !== storedOpen && (key !== 'favorites' || tree.favorites.total > 0))
       .map((key) => tabTrees[key]),
   );
@@ -384,6 +407,7 @@
     favorites: 'Favourites',
     patches: 'Patches',
     plugins: 'Plugins',
+    captures: 'Captures',
   };
 
   function selectBar(key: DrawerTabKey) {
@@ -469,6 +493,7 @@
     favorites: ['favourite', 'favourites'],
     patches: ['patch', 'patches'],
     plugins: ['plugin', 'plugins'],
+    captures: ['file', 'files'],
   };
   const noun = (key: DrawerTabKey, n: number) => NOUNS[key][n === 1 ? 0 : 1];
 
@@ -566,6 +591,7 @@
     favorites: 0,
     patches: 0,
     plugins: 0,
+    captures: 0,
   };
   /** How far down each tab's drawn list the view reaches, as a share of the
       list's height: what `selectBar` keeps of a tab it leaves. */
@@ -573,6 +599,7 @@
     favorites: 0,
     patches: 0,
     plugins: 0,
+    captures: 0,
   };
 
   /** Restores a bar body's scroll offset as it mounts and records it as it
@@ -879,6 +906,7 @@
         favorites: tree.favorites.total,
         patches: tree.patches.total,
         plugins: tree.plugins.total,
+        captures: captureTotal,
       },
       hits: tabHits,
       onSelect: selectBar,
@@ -1155,6 +1183,14 @@
             {:else}
               <p class="pt-1 pb-3 text-xs text-muted">Nothing here matches.</p>
             {/if}
+          {:else if storedOpen === 'captures'}
+            <CaptureBrowser
+              loader={captureLoader}
+              {engine}
+              matches={captureMatches}
+              onDragStart={onCaptureDragStart}
+              {onDragEnd}
+            />
           {:else if storedOpen === 'patches'}
             {#each drawnPatches.headings as { heading: group, items } (group.key)}
               <section

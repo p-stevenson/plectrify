@@ -90,6 +90,7 @@ describe('normalizeAppSettings', () => {
   it('keeps the open drawer bar, reading anything else as not chosen', () => {
     expect(normalizeAppSettings({ drawerOpenBar: 'plugins' }).drawerOpenBar).toBe('plugins');
     expect(normalizeAppSettings({ drawerOpenBar: 'favorites' }).drawerOpenBar).toBe('favorites');
+    expect(normalizeAppSettings({ drawerOpenBar: 'captures' }).drawerOpenBar).toBe('captures');
     expect(normalizeAppSettings({ drawerOpenBar: 'none' }).drawerOpenBar).toBeNull();
     expect(normalizeAppSettings({ drawerOpenBar: 'tags' }).drawerOpenBar).toBeNull();
     expect(normalizeAppSettings({}).drawerOpenBar).toBeNull();
