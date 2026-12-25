@@ -1597,6 +1597,7 @@ export class MockEngine implements EngineBridge {
       displayName: patch.displayName ?? patch.name,
       ...applyLookChange(module, patchLookOf(patch)),
       params: withMockState(knobsFromPatch(patch), patch.state),
+      cardPicture: patch.cardPicture,
     };
   }
 

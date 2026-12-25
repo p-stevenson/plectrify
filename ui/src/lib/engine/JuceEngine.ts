@@ -3060,6 +3060,7 @@ export class JuceEngine implements EngineBridge {
             pos: k.pos,
           })),
         ),
+        cardPicture: patch.cardPicture,
       });
     }
     // Watch set first, then the tone — same ordering as loadPatch, so the

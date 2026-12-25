@@ -82,10 +82,21 @@ describe('a card picture', () => {
     engine.loadPatch(rack[1].id, plain!);
     expect(rack[1].cardPicture).toBeUndefined();
   });
+
+  it('comes with a patch dropped into a gap or onto another module', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const taken = rack[0].cardPicture;
+    const drive = await engine.savePatch(rack[0].id, 'Drive');
+
+    const added = engine.insertModule('Mock Amp', { serialPosition: 2 }, drive!);
+    expect(rack.find((m) => m.id === added)?.cardPicture).toEqual(taken);
+    const swapped = engine.replaceModule(rack[1].id, 'Mock Amp', drive!);
+    expect(rack.find((m) => m.id === swapped)?.cardPicture).toEqual(taken);
+  });
 });
 
 describe('a card picture in the real engine', () => {
-  it('is saved in the rig file and comes back when the rig is loaded', async () => {
+  it('comes back with its rig, and with a patch dropped in as a new module', async () => {
     const files: Record<string, string> = {};
     const handlers = new Map<string, ((data: unknown) => void)[]>();
     const emit = (id: string, data: unknown) => handlers.get(id)?.forEach((fn) => fn(data));
@@ -110,6 +121,7 @@ describe('a card picture in the real engine', () => {
       },
       listFiles: () => ['filesListed', { names: [], dirs: [] }],
       captureCardPicture: () => ['cardPictureCaptured', picture],
+      captureModuleState: () => ['moduleStateCaptured', { ok: true, state: 'QQ==' }],
       captureRig: () => [
         'rigCaptured',
         { rack: [{ id: live, description: '<P/>', state: 'QQ==', bypassed: false }] },
@@ -125,6 +137,10 @@ describe('a card picture in the real engine', () => {
         handlers.set(id, [...(handlers.get(id) ?? []), fn]),
       removeEventListener: () => {},
       emitEvent: (id: string, payload: Record<string, unknown>) => {
+        if (id === 'insertModule') {
+          live = String(payload.clientId);
+          pushRack();
+        }
         const answer = answers[id]?.(payload);
         if (answer)
           queueMicrotask(() => emit(answer[0], { ...answer[1], requestId: payload.requestId }));
@@ -156,6 +172,11 @@ describe('a card picture in the real engine', () => {
     engine.clearCardPicture('m1');
     expect(rack[0].cardPicture).toBeUndefined();
     expect(await engine.loadRig(rigId!)).toBe(true);
+    expect(rack[0].cardPicture).toEqual(picture);
+
+    const patchId = await engine.savePatch(rack[0].id, 'Lead');
+    const added = engine.insertModule('TONEX', { serialPosition: 0 }, patchId!);
+    expect(rack[0].id).toBe(added);
     expect(rack[0].cardPicture).toEqual(picture);
   });
 });
