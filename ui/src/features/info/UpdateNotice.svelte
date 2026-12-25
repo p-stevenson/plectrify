@@ -9,7 +9,7 @@
     describeUpdateInstallPhase,
     isUpdateInstallBusy,
   } from '../../lib/engine/updateInstall';
-  import { LATEST_RELEASE_URL } from '../../lib/links';
+  import { CHANGELOG_URL } from '../../lib/links';
   import { shouldOfferUpdate } from './updateCheck';
   import {
     bindUpdateInstall,
@@ -84,8 +84,8 @@
       : undefined,
   );
 
-  function download() {
-    engine.openExternalUrl(LATEST_RELEASE_URL);
+  function openReleaseNotes() {
+    engine.openExternalUrl(CHANGELOG_URL);
     closed = true;
   }
 
@@ -125,7 +125,7 @@
         {#if busy}
           Updating to Plectrify {install.version || latest}
         {:else}
-          Plectrify {latest} is available
+          The original Plectrify has released {latest}
         {/if}
       </strong>
       {#if busy}
@@ -150,13 +150,9 @@
           </div>
         {/if}
       {:else}
-        <p class="mt-[.15rem] opacity-75">You are running {installed}.</p>
-        {#if linux}
-          <p class="mt-[.3rem] opacity-75">
-            {selfUpdate
-              ? 'Install it here with your password, or run:'
-              : 'It installs with your system updates: open Software Updater, or run:'}
-          </p>
+        <p class="mt-[.15rem] opacity-75">Your build is based on {installed}.</p>
+        {#if linux && selfUpdate}
+          <p class="mt-[.3rem] opacity-75">Install it here with your password, or run:</p>
           <div
             class="mt-[.3rem] flex items-center gap-2 rounded-control-xs border border-ink/15 bg-ink/5 py-[.2rem] pr-[.2rem] pl-2"
           >
@@ -194,16 +190,9 @@
               {failed ? 'Try again' : 'Install update'}
             </Button>
           {/if}
-          {#if linux}
-            <!-- Never a download there: a .deb opened by hand shows
-                 "Installed" with no way to upgrade. -->
-            <Button size="sm" class="gap-1.5" onclick={download}>
-              What's new
-              <ArrowSquareOutIcon size={12} />
-            </Button>
-          {:else if !selfUpdate || failed}
-            <Button size="sm" class="gap-1.5" onclick={download}>
-              Download
+          {#if linux || !selfUpdate || failed}
+            <Button size="sm" class="gap-1.5" onclick={openReleaseNotes}>
+              See what changed
               <ArrowSquareOutIcon size={12} />
             </Button>
           {/if}

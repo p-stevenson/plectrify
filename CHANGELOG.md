@@ -32,6 +32,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Removed
 
+- **Installing updates from inside the app.** The app still says when the original Plectrify has a
+  new release, and links to its release notes.
+  ([#8](https://github.com/p-stevenson/plectrify/pull/8))
 - **The light theme.** Anyone who had it on moves to Plectrify Dark. A custom theme can still have
   a light background. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
 - **The bundled Neural Amp Modeler plugin**, a prebuilt download on Windows and macOS. TONE3000

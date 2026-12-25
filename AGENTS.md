@@ -790,6 +790,13 @@ reset's relaunch hand-over are in
 
 ### Updating
 
+**In this fork nothing installs an update.** `MainComponent::capabilities`
+declines `selfUpdate`, so the engine ignores `installUpdate`, and the notice and
+the About panel only report a new release of the original project
+(`60cycle/plectrify`) and link to its release notes. To take one, merge it from
+upstream. The install code below is kept unused so those merges stay easy. The
+rest of this section describes the original.
+
 The page checks GitHub once per launch for a newer release and the start-up
 notice says so. On Linux it points at Software Updater (the .deb installs an
 APT source, see *Build and run*); on Windows and macOS the standalone installs

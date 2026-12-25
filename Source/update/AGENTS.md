@@ -6,6 +6,9 @@ rules that hold everywhere; the reasoning lives here.
 
 ## Updating
 
+**This fork never runs any of this**: `MainComponent::capabilities` declines
+`selfUpdate`. See *Updating* in the root [AGENTS.md](../../AGENTS.md).
+
 The page checks GitHub's API once per launch for the newest release
 (`ui/src/features/info/updateCheck.ts`, `updateStore.svelte.ts`) and the
 start-up notice (`UpdateNotice.svelte`) says so. What the notice *does* about

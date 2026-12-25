@@ -47,12 +47,9 @@ public:
     // --- HostServices -----------------------------------------------------
     plectrify::HostCapabilities capabilities() const override
     {
-        plectrify::HostCapabilities caps; // the standalone has it all
-       #if JUCE_LINUX
-        // APT owns updates there; the app can run that apt itself only from
-        // the .deb's own installation, with pkexec to ask for the password.
-        caps.selfUpdate = plectrify::UpdateInstaller::linuxInstallAvailable();
-       #endif
+        plectrify::HostCapabilities caps;
+        // The published installer is the original project's, not this fork's.
+        caps.selfUpdate = false;
         return caps;
     }
     /** Sample rate + block size of the current device, or sensible defaults. */
