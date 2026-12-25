@@ -197,8 +197,7 @@ private:
 
     // --- The engine -------------------------------------------------------
     // Constructed before the web view (its event listeners go into the view's
-    // options) and destroyed before it (the TONE3000 slice it owns holds a
-    // second WebView2 environment on Windows).
+    // options) and destroyed before it.
     std::unique_ptr<PlectrifyEngine> engine;
 
     // After the engine, whose emit() its state callback reaches, so it is

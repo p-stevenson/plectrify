@@ -1,19 +1,15 @@
 import type {
   AppSettings,
   KnobDef,
-  TemplateParamValue,
   MidiTrigger,
   NeedlePrecision,
   StrobePrecision,
-  Tone3000Architecture,
   ToolId,
   TunerDisplayMode,
 } from './types';
-import { TONE3000_ARCHITECTURES } from './types';
 import { isMidiTrigger } from './midi';
 import { activePalette, normalizeAppearance, paletteMode, windowColors } from './palettes';
 import { asSwitchLabels, normalizePositions } from './knobLayout';
-import { isLegacyNamDefault, namDefaultKnobs } from './tone3000';
 import { normalizeHiddenPlugins } from './hiddenPlugins';
 import { normalizeTagMap } from './drawerTags';
 import { MAX_RECENT_JAM_TRACKS, normalizeJamTracks, normalizeVideoIds } from './jamTracks';
@@ -75,15 +71,6 @@ export const STANDBY_DEEP_DELAYS: readonly number[] = [15, 30, 45, 60, 120];
     settings suit a hot pickup or a noisy room. */
 export const STANDBY_THRESHOLDS: readonly number[] = [-70, -60, -50, -40, -30];
 
-/** Bounds for the TONE3000 template mapping. The knob cap keeps the settings
-    editor (and the card a tone lands on) to a sane grid; the position cap is
-    the last cell of that grid's columns (2 rows — see knobLayout.ts). The
-    parameter cap is loose on purpose: indices are plugin-specific and NAM's
-    may grow, so the guard only has to reject nonsense, not enumerate. */
-export const MAX_TEMPLATE_KNOBS = 12;
-export const MAX_TEMPLATE_POS = MAX_TEMPLATE_KNOBS - 1;
-export const MAX_TEMPLATE_PARAM_INDEX = 127;
-
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   rackZoom: 1,
   uiScale: 1,
@@ -96,7 +83,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   pluginTags: {},
   favoritePatches: [],
   favoritePlugins: [],
-  favoriteTone3000: false,
   favoriteOrder: [],
   favoriteCustomOrder: [],
   favoritesSort: 'name',
@@ -139,9 +125,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   looperSessionAutoCleanupLimit: 20,
   updateDismissedVersion: '',
   midiBindings: {},
-  tone3000TemplateKnobs: namDefaultKnobs(),
-  tone3000TemplateValues: [],
-  tone3000Architecture: '2',
   activeTool: null,
   songs: [],
   setlists: [],
@@ -238,13 +221,7 @@ function sceneMap(value: unknown): Record<string, string> {
     chosen. */
 function openBar(candidate: Record<string, unknown> | null): AppSettings['drawerOpenBar'] {
   const stored = candidate?.drawerOpenBar;
-  if (
-    stored === 'favorites' ||
-    stored === 'tone3000' ||
-    stored === 'patches' ||
-    stored === 'plugins'
-  )
-    return stored;
+  if (stored === 'favorites' || stored === 'patches' || stored === 'plugins') return stored;
   const legacy = Array.isArray(candidate?.drawerOpenSections)
     ? stringList(candidate.drawerOpenSections)
     : typeof candidate?.drawerOpenSection === 'string' && candidate.drawerOpenSection !== ''
@@ -278,83 +255,6 @@ function midiBindingsMap(value: unknown): Record<string, MidiTrigger> {
         { type: trigger.type, channel: trigger.channel, number: trigger.number },
       ]),
   );
-}
-
-/** Keep only well-formed knob entries from a persisted TONE3000 template.
-
-    Anything that is not an array falls back to the stock NAM layout — a file
-    from before the field existed still gets playable tones. An *empty* array
-    is kept as-is: emptying the template is a deliberate act, and "no knobs"
-    must survive a reload rather than resurrecting the default. Entries are
-    rebuilt field by field (same rule as midiBindingsMap), duplicate or missing
-    positions are resolved by the grid's own normalizer, and meter flags are
-    deliberately not carried — a template maps knobs, not displays. */
-function templateKnobs(value: unknown): KnobDef[] {
-  if (!Array.isArray(value)) return namDefaultKnobs();
-  const knobs = value
-    .filter(
-      (k): k is { paramIndex: number; label?: unknown; pos?: unknown; switchLabels?: unknown } =>
-        typeof k === 'object' &&
-        k !== null &&
-        Number.isInteger((k as { paramIndex?: unknown }).paramIndex) &&
-        (k as { paramIndex: number }).paramIndex >= 0 &&
-        (k as { paramIndex: number }).paramIndex <= MAX_TEMPLATE_PARAM_INDEX,
-    )
-    .slice(0, MAX_TEMPLATE_KNOBS)
-    .map((k) => ({
-      paramIndex: k.paramIndex as number,
-      label: typeof k.label === 'string' && k.label.trim() !== '' ? k.label : `P${k.paramIndex}`,
-      switchLabels: asSwitchLabels(k.switchLabels),
-      pos:
-        Number.isInteger(k.pos) && (k.pos as number) >= 0 && (k.pos as number) <= MAX_TEMPLATE_POS
-          ? (k.pos as number)
-          : undefined,
-    }));
-  const normalized = normalizePositions(knobs);
-  // The untouched old default moves on to the current one; a template the
-  // user arranged, however close to it, is theirs and stays.
-  return isLegacyNamDefault(normalized) ? namDefaultKnobs() : normalized;
-}
-
-/** Keep only well-formed parameter values from a persisted TONE3000 template.
-
-    Anything unusable — including a missing field, which is every settings file
-    written before the template carried values — is "no values": new tones then
-    start from the plugin's own defaults, as they always did. Values are
-    normalised, so they are clamped to 0..1 rather than dropped when out of
-    range; a parameter named twice keeps its first value. */
-function templateValues(value: unknown): TemplateParamValue[] {
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<number>();
-  const values: TemplateParamValue[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'object' || entry === null) continue;
-    const { paramIndex, value: v } = entry as { paramIndex?: unknown; value?: unknown };
-    if (
-      typeof paramIndex !== 'number' ||
-      !Number.isInteger(paramIndex) ||
-      paramIndex < 0 ||
-      paramIndex > MAX_TEMPLATE_PARAM_INDEX ||
-      typeof v !== 'number' ||
-      !Number.isFinite(v) ||
-      seen.has(paramIndex)
-    )
-      continue;
-    seen.add(paramIndex);
-    values.push({ paramIndex, value: Math.min(1, Math.max(0, v)) });
-    if (values.length === MAX_TEMPLATE_KNOBS) break;
-  }
-  return values;
-}
-
-/** Guard the TONE3000 browse architecture. Anything unrecognised — including
-    a missing field, which is every settings file written before the switch —
-    is A2: that is what the window always browsed by, and an empty value would
-    be TONE3000's legacy selection, which hides every modern capture. */
-function tone3000Architecture(value: unknown): Tone3000Architecture {
-  return (TONE3000_ARCHITECTURES as readonly unknown[]).includes(value)
-    ? (value as Tone3000Architecture)
-    : DEFAULT_APP_SETTINGS.tone3000Architecture;
 }
 
 /** Did this come from a stored settings document at all? Only
@@ -401,7 +301,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     pluginTags: normalizeTagMap(candidate?.pluginTags),
     favoritePatches: stringList(candidate?.favoritePatches),
     favoritePlugins: stringList(candidate?.favoritePlugins),
-    favoriteTone3000: bool(candidate?.favoriteTone3000, DEFAULT_APP_SETTINGS.favoriteTone3000),
     favoriteOrder: stringList(candidate?.favoriteOrder),
     favoriteCustomOrder: stringList(candidate?.favoriteCustomOrder),
     favoritesSort:
@@ -502,9 +401,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     updateDismissedVersion:
       typeof candidate?.updateDismissedVersion === 'string' ? candidate.updateDismissedVersion : '',
     midiBindings: midiBindingsMap(candidate?.midiBindings),
-    tone3000TemplateKnobs: templateKnobs(candidate?.tone3000TemplateKnobs),
-    tone3000TemplateValues: templateValues(candidate?.tone3000TemplateValues),
-    tone3000Architecture: tone3000Architecture(candidate?.tone3000Architecture),
     activeTool: activeTool(
       candidate?.activeTool,
       (value as Record<string, unknown> | null)?.['toolsSidebarOpen'],

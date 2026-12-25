@@ -43,12 +43,8 @@ const juce::StringArray& targets()
         // none; captures come back as editors are opened again.
         "plugin-thumbnails",
 
-        // The TONE3000 account: token, window state, and the browser profile
-        // that keeps TONE3000's own sign-in — WebView2's on Windows, the
-        // WebKitGTK cookie store on Linux. macOS has no such folder: WKWebView
-        // keeps its cookies in the system's per-app store, outside this root,
-        // so TONE3000's website may still remember the account there even
-        // though Plectrify has forgotten it.
+        // Left by versions that had TONE3000 built in: the sign-in token and
+        // the browser profiles.
         "tone3000",
         "WebView2-Tone3000",
         "WebKit-Tone3000",

@@ -290,7 +290,7 @@ endif()
 # for its two optional system libraries: WebKitGTK for the embedded UI (without
 # NEEDS_WEB_BROWSER JUCE compiles the browser out there) and libcurl, because
 # JUCE's own socket fallback speaks plain HTTP and every URL Plectrify fetches —
-# catalogue, packages, TONE3000 — is HTTPS.
+# catalogue, packages — is HTTPS.
 if (WIN32)
     set(PLECTRIFY_PLATFORM_APP_ARGS NEEDS_WEBVIEW2 TRUE)
 elseif (APPLE)
@@ -386,15 +386,7 @@ set(PLECTRIFY_ENGINE_SOURCES
     Source/rackui/BackgroundImageStore.cpp
     Source/rackui/CardPictureStore.cpp
     Source/rackui/PluginEditorWindow.cpp
-    Source/rackui/PluginThumbnailStore.cpp
-    Source/tone3000/NamStateCodec.cpp
-    Source/tone3000/Tone3000Auth.cpp
-    Source/tone3000/Tone3000BrowserWindow.cpp
-    Source/tone3000/Tone3000Client.cpp
-    Source/tone3000/Tone3000Library.cpp
-    Source/tone3000/Tone3000SelectUrl.cpp
-    Source/tone3000/Tone3000Service.cpp
-    Source/tone3000/Tone3000WindowState.cpp)
+    Source/rackui/PluginThumbnailStore.cpp)
 
 # The drawer thumbnails' screen read-back on macOS is Objective-C++; the other
 # two are guarded .cpp files that compile to nothing elsewhere. Clang takes the
@@ -442,41 +434,6 @@ target_sources(Plectrify PRIVATE
 set(PLECTRIFY_CATALOGUE_URL
     "https://cdn.plectrify.com/plugins/v1"
     CACHE STRING "Base URL of the published plugin catalogue")
-
-# ---------------------------------------------------------------------------
-# TONE3000. The client id is the *publishable* half of an API key and is meant
-# to be embedded in a client application, so it lives here rather than in a
-# secret: it identifies the OAuth client, it authorises nothing on its own, and
-# PKCE is what proves a code may be redeemed. The `t3k_cs_` secret key is a
-# server-only credential — Plectrify has no server, needs none, and must never
-# carry one.
-#
-# Deliberately not in catalogue.json: that file is a signed trust root about
-# *binaries*, an OAuth client id is app identity, and a build that cannot reach
-# R2 must still be able to sign in.
-#
-# The Debug URI's port is *not* the Vite dev server's (see scripts/devServer.ts)
-# and must not be made to follow it: this URI is registered against the client
-# id at TONE3000, and the window vetoes the navigation before it loads, so
-# nothing ever has to be listening there.
-#
-# The redirect URI only has to be *accepted* by TONE3000 and registered against
-# the key — the app intercepts the navigation before it loads, so it never has
-# to resolve. Localhost is allowed for development, which is why the two
-# configurations differ; the release URI is a real prerendered page in site/ so
-# the fallback path (see Tone3000BrowserWindow) has somewhere to land.
-set(PLECTRIFY_TONE3000_CLIENT_ID
-    "t3k_pub_2v0r7-_nE2VNyk8knetlfMqnIwTdEZR3"
-    CACHE STRING "TONE3000 publishable OAuth client id")
-set(PLECTRIFY_TONE3000_API
-    "https://www.tone3000.com"
-    CACHE STRING "TONE3000 API base URL")
-set(PLECTRIFY_TONE3000_REDIRECT_URI
-    "https://plectrify.com/oauth/tone3000"
-    CACHE STRING "TONE3000 redirect URI registered against the client id (release)")
-set(PLECTRIFY_TONE3000_REDIRECT_URI_DEBUG
-    "http://localhost:5173/oauth/tone3000"
-    CACHE STRING "TONE3000 redirect URI used by Debug builds")
 
 set(PLECTRIFY_BUILD_INFO_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 add_custom_target(PlectrifyBuildInfo
@@ -529,7 +486,6 @@ function(plectrify_configure_target target)
         Source/backup
         Source/plugins
         Source/rackui
-        Source/tone3000
         Source/update
         "${PLECTRIFY_BUILD_INFO_DIR}")
 
@@ -620,14 +576,6 @@ function(plectrify_configure_target target)
         # gate; it only spares the upload.
         $<$<CONFIG:Debug>:PLECTRIFY_PICTURES_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/packaging/pictures">
         PLECTRIFY_CATALOGUE_URL="${PLECTRIFY_CATALOGUE_URL}"
-        # TONE3000. The redirect URI differs per configuration because localhost is
-        # always accepted for development, which keeps the dev loop independent of
-        # whatever is deployed to plectrify.com. Both must be listed under the key's
-        # allowed redirect URIs, or OAuth refuses them.
-        PLECTRIFY_TONE3000_CLIENT_ID="${PLECTRIFY_TONE3000_CLIENT_ID}"
-        PLECTRIFY_TONE3000_API="${PLECTRIFY_TONE3000_API}"
-        $<$<CONFIG:Debug>:PLECTRIFY_TONE3000_REDIRECT_URI="${PLECTRIFY_TONE3000_REDIRECT_URI_DEBUG}">
-        $<$<NOT:$<CONFIG:Debug>>:PLECTRIFY_TONE3000_REDIRECT_URI="${PLECTRIFY_TONE3000_REDIRECT_URI}">
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:${target},JUCE_PRODUCT_NAME>"
         JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:${target},JUCE_VERSION>")
 
@@ -696,8 +644,8 @@ target_link_libraries(Plectrify PRIVATE PlectrifyAssets)
 # The VST3 plugin: the same engine hosted inside a DAW. Shares
 # PLECTRIFY_ENGINE_SOURCES and the whole configuration function with the app;
 # only the thin processor/editor pair in Source/plugin/ is its own. The same
-# per-user data root means rigs, patches, installed packages and the TONE3000
-# account are shared with the standalone by construction.
+# per-user data root means rigs, patches, and installed packages are
+# shared with the standalone by construction.
 # ---------------------------------------------------------------------------
 if (WIN32)
     set(PLECTRIFY_PLATFORM_PLUGIN_ARGS NEEDS_WEBVIEW2 TRUE)
@@ -776,9 +724,8 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Neural Amp Modeler for Linux (Source/namplugin/). Upstream's plugin is built on
-# iPlug2, which has no Linux target, and Plectrify ships NAM because every
-# TONE3000 tone is a capture for it — so on Linux the same DSP is wrapped in a
-# JUCE VST3 of our own. It is a separate plugin with no engine sources, built
+# iPlug2, which has no Linux target, so on Linux the same DSP is wrapped in a JUCE VST3
+# of our own. It is a separate plugin with no engine sources, built
 # here only so one configure produces everything a Linux release stages.
 #
 # The DSP is fetched at exactly the commits NAM v0.7.15 pins as submodules, as
@@ -786,9 +733,8 @@ endif()
 # names a directory that does not exist so FetchContent only unpacks: their own
 # CMakeLists build test tools we have no use for.
 #
-# PRODUCT_NAME is upstream's PLUG_NAME on purpose: patches, the drawer and the
-# TONE3000 slice find NAM by name, so this is the name that makes every one of
-# them work unchanged. Manufacturer and class id are ours.
+# PRODUCT_NAME is upstream's PLUG_NAME on purpose: patches and the drawer find
+# NAM by name, so this is the name that makes both work unchanged. Manufacturer and class id are ours.
 # ---------------------------------------------------------------------------
 if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
     FetchContent_Declare(NeuralAmpModelerCore
@@ -1054,103 +1000,23 @@ if (BUILD_TESTING)
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.Backup COMMAND PlectrifyBackupTests)
 
-    # The TONE3000 integration's one piece of surgery on an opaque plugin
-    # state: repointing Neural Amp Modeler at a downloaded capture. Pure
-    # string/buffer work, so it runs offline and with no plugin installed —
-    # the synthetic cases always run, and any state captured from a real NAM
-    # and dropped into Tests/tone3000/fixtures is checked as well.
-    juce_add_console_app(PlectrifyNamStateTests PRODUCT_NAME "Plectrify NAM State Tests")
-    juce_generate_juce_header(PlectrifyNamStateTests)
-    target_sources(PlectrifyNamStateTests PRIVATE
-        Source/tone3000/NamStateCodec.cpp
-        Tests/tone3000/NamStateCodecTests.cpp)
-    target_include_directories(PlectrifyNamStateTests PRIVATE Source/tone3000)
-    target_compile_definitions(PlectrifyNamStateTests PRIVATE
-        JUCE_USE_CURL=0
-        JUCE_WEB_BROWSER=0
-        JUCE_PLUGINHOST_VST3=0
-        PLECTRIFY_TONE3000_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/tone3000/fixtures")
-    target_link_libraries(PlectrifyNamStateTests PRIVATE
-        # For AudioProcessor::copyXmlToBinary/getXmlFromBinary — the codec goes
-        # through JUCE's own pair rather than reimplementing the envelope.
-        juce::juce_audio_processors
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
-    add_test(NAME Plectrify.NamStateCodec COMMAND PlectrifyNamStateTests)
-
-    # TONE3000's OAuth rules: the PKCE derivation, the authorize URL and the
-    # callback checks that decide whether a sign-in is this app's to redeem.
-    juce_add_console_app(PlectrifyTone3000AuthTests PRODUCT_NAME "Plectrify TONE3000 Auth Tests")
-    juce_generate_juce_header(PlectrifyTone3000AuthTests)
-    target_sources(PlectrifyTone3000AuthTests PRIVATE
-        Source/tone3000/Tone3000Auth.cpp
-        Tests/tone3000/Tone3000AuthTests.cpp)
-    target_include_directories(PlectrifyTone3000AuthTests PRIVATE Source/tone3000)
-    target_compile_definitions(PlectrifyTone3000AuthTests PRIVATE
-        JUCE_USE_CURL=0
-        JUCE_WEB_BROWSER=0
-        JUCE_PLUGINHOST_VST3=0)
-    target_link_libraries(PlectrifyTone3000AuthTests PRIVATE
-        juce::juce_cryptography
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
-    add_test(NAME Plectrify.Tone3000Auth COMMAND PlectrifyTone3000AuthTests)
-
-    # Where a TONE3000 download lands and what it is called: the id-only naming
-    # every patch's plugin state depends on, and the two guards that keep a
-    # network-supplied id or URL from naming a file outside the download root.
-    juce_add_console_app(PlectrifyTone3000LibraryTests PRODUCT_NAME "Plectrify TONE3000 Library Tests")
-    juce_generate_juce_header(PlectrifyTone3000LibraryTests)
-    target_sources(PlectrifyTone3000LibraryTests PRIVATE
-        Source/tone3000/Tone3000Library.cpp
-        Source/tone3000/Tone3000SelectUrl.cpp
-        Source/tone3000/Tone3000WindowState.cpp
+    # Where the main window reopens, tested without a screen.
+    juce_add_console_app(PlectrifyWindowPlacementTests PRODUCT_NAME "Plectrify Window Placement Tests")
+    juce_generate_juce_header(PlectrifyWindowPlacementTests)
+    target_sources(PlectrifyWindowPlacementTests PRIVATE
         Source/app/WindowPlacement.cpp
-        Tests/tone3000/Tone3000LibraryTests.cpp)
-    # Source/app for AppPaths.h, which the slice's Debug-only window trace
-    # writes through — the same per-user root the app itself uses.
-    target_include_directories(PlectrifyTone3000LibraryTests PRIVATE Source/tone3000 Source/app)
-    target_compile_definitions(PlectrifyTone3000LibraryTests PRIVATE
+        Tests/app/WindowPlacementTests.cpp)
+    target_include_directories(PlectrifyWindowPlacementTests PRIVATE Source/app)
+    target_compile_definitions(PlectrifyWindowPlacementTests PRIVATE
         JUCE_USE_CURL=0
         JUCE_WEB_BROWSER=0
         JUCE_PLUGINHOST_VST3=0)
-    target_link_libraries(PlectrifyTone3000LibraryTests PRIVATE
-        juce::juce_core
-        # juce_graphics for juce::Rectangle alone — the window-placement rule is
-        # geometry, and it is tested without a screen.
+    target_link_libraries(PlectrifyWindowPlacementTests PRIVATE
         juce::juce_graphics
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
-    add_test(NAME Plectrify.Tone3000Library COMMAND PlectrifyTone3000LibraryTests)
-
-    # A manual probe, deliberately NOT registered with add_test: it loads a real
-    # Neural Amp Modeler into the process to prove the plugin accepts a state
-    # whose model path we rewrote. `ctest` stays offline and plugin-free —
-    # scanning is user-triggered in Plectrify and must be here too. Run it by hand
-    # after bumping NAM (see the release procedure in packaging/AGENTS.md):
-    #   PlectrifyNamStateProbe <NeuralAmpModeler.vst3> <capture.nam> [fixture dir]
-    juce_add_console_app(PlectrifyNamStateProbe PRODUCT_NAME "Plectrify NAM State Probe")
-    juce_generate_juce_header(PlectrifyNamStateProbe)
-    target_sources(PlectrifyNamStateProbe PRIVATE
-        Source/tone3000/NamStateCodec.cpp
-        Tests/tone3000/NamStateProbe.cpp)
-    target_include_directories(PlectrifyNamStateProbe PRIVATE Source/tone3000)
-    target_compile_definitions(PlectrifyNamStateProbe PRIVATE
-        JUCE_USE_CURL=0
-        JUCE_WEB_BROWSER=0
-        JUCE_PLUGINHOST_VST3=1
-        # NAM stages its model off the message thread, so the probe has to pump
-        # the loop while it waits. Safe in a console tool; never in the app.
-        JUCE_MODAL_LOOPS_PERMITTED=1)
-    target_link_libraries(PlectrifyNamStateProbe PRIVATE
-        juce::juce_audio_processors
-        juce::juce_audio_utils
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
+    add_test(NAME Plectrify.WindowPlacement COMMAND PlectrifyWindowPlacementTests)
 
     # A manual probe, deliberately NOT registered with add_test: it loads a real
     # third-party VST3 to answer whether bypassing it the way the rack does
@@ -1165,8 +1031,7 @@ if (BUILD_TESTING)
         JUCE_USE_CURL=0
         JUCE_WEB_BROWSER=0
         JUCE_PLUGINHOST_VST3=1
-        # The probe pumps the loop after setting the bypass parameter, the same
-        # licence NamStateProbe has. Safe in a console tool; never in the app.
+        # The probe pumps the loop after setting the bypass parameter. Safe in a console tool; never in the app.
         JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(PlectrifyBypassProbe PRIVATE
         juce::juce_audio_processors

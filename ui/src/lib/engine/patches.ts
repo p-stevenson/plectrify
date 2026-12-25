@@ -16,7 +16,6 @@ import {
 } from './moduleAppearance';
 import type { LookChange } from './moduleAppearance';
 import { normalizePositions } from './knobLayout';
-import { isTone3000Provenance, type Tone3000Provenance } from './tone3000';
 
 /**
  * Patches: a module's knob layout plus the plugin's own tone, one file each.
@@ -102,13 +101,6 @@ export interface StoredPatch {
       state versioning — but worth logging when a restore looks wrong. */
   pluginVersion?: string;
   state?: string;
-  /** Where this patch's capture came from, when it came from TONE3000.
-      It is what lets the drawer show the tone's artwork and creator, what
-      makes attribution possible, and what a repair uses to fetch the model
-      again after a reinstall or on another machine. Derived from nothing, so
-      every path that rebuilds a document has to carry it forward explicitly —
-      `storedFromModule` knows nothing about it, exactly as with `category`. */
-  tone3000?: Tone3000Provenance;
 }
 
 /** An installed patch is a folder, not a file: `<id>/patch.json` beside an
@@ -268,11 +260,7 @@ export function isStoredPatch(value: unknown): value is StoredPatch {
     (doc.category === undefined || typeof doc.category === 'string') &&
     (doc.order === undefined || typeof doc.order === 'number') &&
     (doc.pluginVersion === undefined || typeof doc.pluginVersion === 'string') &&
-    (doc.state === undefined || (typeof doc.state === 'string' && doc.state.length > 0)) &&
-    // Same leniency as the union fields above, and it matters more here: a
-    // malformed provenance costs the patch its TONE3000 identity, and that is a
-    // far better outcome than refusing to load the patch at all.
-    (doc.tone3000 === undefined || isTone3000Provenance(doc.tone3000))
+    (doc.state === undefined || (typeof doc.state === 'string' && doc.state.length > 0))
   );
 }
 
@@ -293,7 +281,6 @@ export function toPatch(id: string, doc: StoredPatch, readOnly = false, devSourc
     knobs: doc.knobs,
     category: doc.category,
     order: typeof doc.order === 'number' && Number.isFinite(doc.order) ? doc.order : undefined,
-    tone3000: isTone3000Provenance(doc.tone3000) ? doc.tone3000 : undefined,
   };
   if (!readOnly) return patch;
   // Only ever together: a patch the repo has sources for is still a pack
@@ -325,21 +312,6 @@ export function storedLookChange(change: LookChange): Partial<StoredPatch> {
   if (change.texture !== undefined) out.texture = change.texture ?? STORED_NONE;
   if (change.picture !== undefined) out.picture = change.picture ?? 'show';
   return out;
-}
-
-/** The card title a patch asks for when it lands on a module, or `undefined`
-    when it asks for nothing and the module's own name should stand.
-
-    A TONE3000 patch is the exception, and the reason this is a function rather
-    than a field read: its name *is* the tone, and a card sealed to a capture
-    must say which capture it is playing. Its stored `displayName` is whatever
-    the module was called when the tone was downloaded onto it — the tone
-    before this one, as often as not — so trusting it leaves every card in the
-    rack wearing the name of the first tone ever loaded there. */
-export function patchTitleOverride(
-  patch: Pick<Patch, 'name' | 'displayName' | 'tone3000'>,
-): string | undefined {
-  return patch.tone3000 ? patch.name : patch.displayName;
 }
 
 /** Display order. A directory listing's order is the file system's business,

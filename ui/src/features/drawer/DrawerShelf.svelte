@@ -7,18 +7,17 @@
   import type { DrawerFormatFilter } from './drawerTree';
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import DrawerViewMenu from './DrawerViewMenu.svelte';
-  import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
 
   /**
    * The drawer's lid: the grab bar and the header row, the part that stays
    * when everything below is collapsed away.
    *
-   * One row, the controls worth reaching with the drawer shut: on the left
-   * the tabs, which say what the list below is — Favourites first while
-   * anything is starred, then TONE3000, Patches and Plugins; on the
-   * right the search and the view menu, behind which sits everything set once and left alone —
-   * size, plugin type, rescan, skipped plugins, tag editing. The tag chips
-   * are the list's, not the lid's: they sit on the row under it.
+   * One row, the controls worth reaching with the drawer shut: on the left the
+   * tabs, which say what the list below is — Favourites first while anything is
+   * starred, then Patches and Plugins; on the right the search and the view
+   * menu, behind which sits everything set once and left alone — size, plugin
+   * type, rescan, skipped plugins, tag editing. The tag chips are the list's,
+   * not the lid's: they sit on the row under it.
    *
    * The whole band is the resize control, not just the grip: a 16px strip is a
    * hard thing to hit, and the shelf already reads as the drawer's movable
@@ -103,7 +102,6 @@
 
   const TABS = [
     ['favorites', 'Favourites'],
-    ['tone3000', 'TONE3000'],
     ['patches', 'Patches'],
     ['plugins', 'Plugins'],
   ] as const satisfies readonly (readonly [DrawerTabKey, string])[];
@@ -168,16 +166,7 @@
             {#if key === 'favorites'}
               <StarIcon size={13} weight="fill" class="-mr-0.5 text-hot" aria-hidden="true" />
             {/if}
-            {#if key === 'tone3000'}
-              <!-- Their wordmark rather than the name in our type: the tab is an
-                   entry point, where the full logo (not the T3K mark) belongs. -->
-              <!-- One text line tall, so this tab is as tall as its neighbours
-                   (the strip aligns tabs at the bottom) and the logo centres on
-                   their cap height rather than sitting low. -->
-              <span class="flex h-[1lh] items-center"><Tone3000Logo height={15} /></span>
-            {:else}
-              {label}
-            {/if}
+            {label}
             {#if key === 'plugins'}
               <!-- Only the plugin count says something on its own (how much the
                    scan found); the other tabs' totals were noise beside it. -->
@@ -250,7 +239,7 @@
           size="sm"
           clearable
           class="w-full"
-          placeholder={`Search ${tabs.open === 'tone3000' ? 'TONE3000' : TABS.find(([key]) => key === tabs.open)![1].toLowerCase()}`}
+          placeholder={`Search ${TABS.find(([key]) => key === tabs.open)![1].toLowerCase()}`}
           aria-label="Search patches and plugins"
           onfocus={onFilterFocus}
         />

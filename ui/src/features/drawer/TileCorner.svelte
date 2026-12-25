@@ -40,9 +40,8 @@
     compact?: boolean;
     /** A panel the menu opened is showing: the ⋯ stays lit with it. */
     active?: boolean;
-    /** The menu's rows. `close` wraps a row's action so the menu closes
-        before it runs. Absent: the star alone (the TONE3000 card, which has
-        nothing to edit). */
+    /** The menu's rows. `close` wraps a row's action so the menu closes before
+        it runs. Absent: the star alone. */
     menu?: Snippet<[(action: () => void) => () => void]>;
   }
 

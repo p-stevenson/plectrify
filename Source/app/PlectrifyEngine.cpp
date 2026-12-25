@@ -149,17 +149,6 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
                                       + " was open when Plectrify last closed unexpectedly; skipped from now on");
         }
 
-    // Its first act may be to emit a session state; with no web view attached
-    // yet that push is dropped, and the page's own requestTone3000 at boot
-    // re-asks — the same recovery every occluded-window drop relies on.
-    tone3000 = std::make_unique<Tone3000Service> (Tone3000Service::Delegate {
-        [this] (const juce::String& moduleId) { return captureStateOf (moduleId); },
-        [this] (const juce::String& pluginId, const juce::var& templateValues,
-                std::function<void (juce::String, juce::var)> onDone)
-        { captureFactoryState (pluginId, templateValues, std::move (onDone)); },
-        [this] { return findNamPluginId(); },
-        [this] (const juce::String& eventId, const juce::var& payload) { emit (eventId, payload); } });
-
     // The shipped plugin has to be in the list on first launch: it is part of
     // the installation, and nothing about it is the user's to opt into.
     scanBundledPluginsIfNeeded();
@@ -227,11 +216,6 @@ PlectrifyEngine::~PlectrifyEngine()
         thumbnails.clearCapturing();
     }
 
-    // The shell destroys the engine before the web view, which is what makes
-    // this the right place for the TONE3000 teardown: on Windows its sign-in
-    // window owns a second WebView2 environment, and two of them tearing down
-    // COM at once is the failure that ordering avoids.
-    tone3000.reset();
     webView = nullptr;
 
     // A clean quit is not a crash: closing the app while a session restore is
@@ -455,23 +439,7 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         // place of working-rack.json — see handleWriteSession. Deliberately
         // not activity events, exactly as the file I/O is not.
         .withEventListener ("writeSession",     [this] (juce::var v) { handleWriteSession (v); })
-        .withEventListener ("readSession",      [this] (juce::var v) { handleReadSession (v); })
-        // TONE3000. Every one of these is forwarded verbatim: the service owns
-        // the session, the network and the download root, and the engine only
-        // routes. The list is short because browsing is not on this side of
-        // the bridge at all — `tone3000Connect` opens TONE3000's own window,
-        // and a tone picked there is downloaded and applied natively. What
-        // comes back is a progress stream (a capture on a slow connection
-        // outlives any request timeout) followed by a fresh tone3000State the
-        // page reconciles from.
-        .withEventListener ("requestTone3000",      [this] (juce::var)   { if (tone3000) tone3000->pushState(); })
-        .withEventListener ("tone3000Connect",      [this] (juce::var v) { if (tone3000) tone3000->connect (v); })
-        .withEventListener ("tone3000Disconnect",   [this] (juce::var)   { if (tone3000) tone3000->disconnect(); })
-        .withEventListener ("tone3000SplashSeen",   [this] (juce::var)   { if (tone3000) tone3000->markSplashSeen(); })
-        .withEventListener ("tone3000CancelInstall",[this] (juce::var)   { if (tone3000) tone3000->cancelInstall(); })
-        .withEventListener ("tone3000SelectModel",  [this] (juce::var v) { if (tone3000) tone3000->selectModel (v); })
-        .withEventListener ("tone3000Verify",       [this] (juce::var v) { if (tone3000) tone3000->verify (v); })
-        .withEventListener ("tone3000Repair",       [this] (juce::var v) { if (tone3000) tone3000->repair (v); });
+        .withEventListener ("readSession",      [this] (juce::var v) { handleReadSession (v); });
 }
 
 // ---------------------------------------------------------------------------
@@ -2379,80 +2347,6 @@ juce::String PlectrifyEngine::findNamPluginId()
     return {};
 }
 
-void PlectrifyEngine::captureFactoryState (const juce::String& pluginId,
-                                           const juce::var& templateValues,
-                                           std::function<void (juce::String, juce::var)> onDone)
-{
-    const auto description = findKnownPlugin (pluginId);
-
-    if (! description.has_value())
-    {
-        onDone ({}, {});
-        return;
-    }
-
-    const auto [sampleRate, blockSize] = host.currentRateAndBlock();
-
-    pluginManager.createInstanceAsync (
-        *description, sampleRate, blockSize,
-        [onDone, templateValues] (std::unique_ptr<juce::AudioPluginInstance> instance, const juce::String&)
-        {
-            if (instance == nullptr)
-            {
-                onDone ({}, {});
-                return;
-            }
-
-            // A new TONE3000 patch starts with NAM's own gate off: the rig's
-            // noise gate already sits ahead of the chain.
-            for (auto* parameter : instance->getParameters())
-                if (parameter->getName (64) == "NoiseGateActive")
-                    parameter->setValue (0.0f);
-
-            // Then the user's tone template: where their knobs stood when they
-            // chose "Set as tone template". After the gate above, so a template
-            // that maps the gate switch has the last word on it. Indices come
-            // off the page, so they are checked against this instance.
-            if (const auto* values = templateValues.getArray())
-            {
-                const auto& parameters = instance->getParameters();
-
-                for (const auto& entry : *values)
-                {
-                    const auto index = entry["paramIndex"];
-                    const auto value = entry["value"];
-
-                    if (! index.isInt() || ! (value.isDouble() || value.isInt()))
-                        continue;
-
-                    if (juce::isPositiveAndBelow ((int) index, parameters.size()))
-                        parameters[(int) index]->setValue (juce::jlimit (0.0f, 1.0f, (float) (double) value));
-                }
-            }
-
-            juce::MemoryBlock block;
-            instance->getStateInformation (block);
-
-            // The parameter list travels with the state so the page can build a
-            // sensible default knob mapping for a patch created with no module
-            // on screen — the same information a live module would have given it.
-            juce::Array<juce::var> parameters;
-            const auto& params = instance->getParameters();
-
-            for (int i = 0; i < params.size(); ++i)
-            {
-                auto* entry = new juce::DynamicObject();
-                entry->setProperty ("index", i);
-                entry->setProperty ("name", params[i]->getName (64));
-                parameters.add (juce::var { entry });
-            }
-
-            onDone (juce::Base64::toBase64 (block.getData(), block.getSize()), parameters);
-            // The instance is dropped here: it was never in the graph, never
-            // prepared, and existed only to be asked what its factory state is.
-        });
-}
-
 void PlectrifyEngine::handleApplyModuleState (const juce::var& payload)
 {
     // Fire-and-forget, like setParam: the truth comes back on the next
@@ -3018,13 +2912,8 @@ bool PlectrifyEngine::resolveAppFile (const juce::String& rel, juce::File& out) 
     if (f != base && ! f.isAChildOf (base))
         return false; // path escaped the sandbox (e.g. "../something")
 
-    // The one carve-out in this sandbox, and the reason it exists is worth
-    // stating: tone3000/credentials.json holds a TONE3000 access and refresh
-    // token. Everything else under appDataDir() is the page's own data — rigs,
-    // patches, settings — and it may read, write and delete all of it. A bearer
-    // credential is not the page's, and this directory also hosts third-party
-    // plugin editors, so the segment is reserved for the native slice and
-    // refused here for reads, writes, listings and deletes alike.
+    // An earlier version's TONE3000 sign-in token may still be in this folder,
+    // and a credential is never the page's to read.
     if (f.isAChildOf (base.getChildFile ("tone3000")) || f == base.getChildFile ("tone3000"))
         return false;
 

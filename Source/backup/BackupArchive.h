@@ -31,7 +31,8 @@
     explicitly rather than walking the data root, so nothing can be swept in by
     a folder appearing beside them later. Deliberately absent:
 
-    - tone3000/ — credentials.json holds a bearer token. The web page is
+    - tone3000/ — may hold a sign-in token from a version that had TONE3000
+      built in. The web page is
       refused that whole subtree (PlectrifyEngine::resolveAppFile); a backup
       built natively *could* reach it and must not.
     - audio_settings.xml — device state, not work. Restoring another machine's
@@ -44,9 +45,9 @@
     - looper-sessions/, crashes/, the WebView2 profiles — bulk, and none of it
       is the user's work.
 
-    Installed plugins and downloaded TONE3000 captures are not here either:
-    they are payload the Packages panel and TONE3000 fetch again, not something
-    Plectrify may redistribute through a file the user carries around.
+    Installed plugins are not here either: they are payload the Packages panel
+    fetches again, not something Plectrify may redistribute through a file the
+    user carries around.
 
     THREADING. Everything here runs on the message thread and blocks it. That
     is deliberate and only defensible because the payload is JSON text measured

@@ -87,13 +87,13 @@ describe('mojibakeReviver', () => {
   it('repairs every string in a parsed document and nothing else', () => {
     const doc = {
       name: damageTimes('5150III®', 3),
-      tone3000: { title: damage('Señor'), toneId: 7 },
+      extra: { title: damage('Señor'), toneId: 7 },
       knobs: [{ label: damage('Gain °') }],
       bypassed: false,
     };
     expect(JSON.parse(JSON.stringify(doc), mojibakeReviver)).toEqual({
       name: '5150III®',
-      tone3000: { title: 'Señor', toneId: 7 },
+      extra: { title: 'Señor', toneId: 7 },
       knobs: [{ label: 'Gain °' }],
       bypassed: false,
     });

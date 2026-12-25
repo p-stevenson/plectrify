@@ -10,8 +10,7 @@ class ResizableWindow;
 }
 
 /**
-    Where a top-level window was, and where it should reopen — shared by the
-    main window and the TONE3000 browser window.
+    Where a top-level window was, and where it should reopen.
 
     The interesting rule is `place`: a saved rectangle is a fact about the
     monitors that were plugged in when it was saved, and restoring it blindly

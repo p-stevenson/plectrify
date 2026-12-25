@@ -1,9 +1,5 @@
 <script lang="ts">
   import { EMPTY_THUMBNAILS, type PluginThumbnailState } from './lib/engine/pluginThumbnails';
-  import PartnershipSplash from './features/tone3000/PartnershipSplash.svelte';
-  import Tone3000InstallStatus from './features/tone3000/Tone3000InstallStatus.svelte';
-  import { isNamPlugin, type Tone3000State } from './lib/engine/tone3000';
-  import type { ModuleMoveTarget } from './lib/engine/EngineBridge';
   import { onMount } from 'svelte';
   import { MockEngine } from './lib/engine/MockEngine';
   import { JuceEngine, juceAvailable } from './lib/engine/JuceEngine';
@@ -36,7 +32,6 @@
   import { buildDiagnostics, type DiagReport } from './features/info/diagnostics';
   import { UI_BUILD_STAMP, UI_COMMIT } from './lib/buildStamp';
   import UpdateNotice from './features/info/UpdateNotice.svelte';
-  import { revealPatchInDrawer } from './features/drawer/reveal';
   import { registerTap } from './features/metronome/tapTempo';
   import { MAX_BPM, MIN_BPM } from './features/metronome/metronomeBeat';
   import Rack from './features/rack/Rack.svelte';
@@ -64,31 +59,6 @@
   // `shareStructure`), so a knob's value moving redraws that knob alone.
   let rack = $state.raw<RackModule[]>([]);
   let patches = $state.raw<Patch[]>([]);
-  // The TONE3000 session, and which module (if any) the browser was opened
-  // for. `undefined` vs a module id is the whole difference between "replace
-  // this module's tone" and "make me a patch in the drawer".
-  let tone3000 = $state<Tone3000State>({
-    connected: false,
-    pending: false,
-    apiAccess: 'none',
-    splashSeen: false,
-    downloads: [],
-  });
-  /** The partnership splash, shown once ever before the first trip to
-      TONE3000. The only thing that now stands between the button and their
-      site, and it earns that: it is where the user learns whose service this
-      is and agrees to go there. */
-  let splashOpen = $state(false);
-  /** Which patches name a TONE3000 capture that is not on disk. Asked of the
-      engine rather than inferred: only it can see the download folder. Quiet
-      by design — a rig recalled on a fresh machine shows a chip and a
-      re-download button, it does not stop the show. */
-  let missingCaptures = $state<ReadonlySet<string>>(new Set());
-  let tone3000ModuleId = $state<string | undefined>(undefined);
-  /** Where a tile dropped on the rack asked for its module. Held until a tone
-      has actually been downloaded — dragging says *where*, browsing says
-      *what*, and the module cannot exist until both are answered. */
-  let tone3000InsertAt = $state<ModuleMoveTarget | undefined>(undefined);
   let rigs = $state<Rig[]>([]);
   let plugins = $state.raw<PluginInfo[]>([]);
   let routing = $state.raw<RoutingState>({ groups: [] });
@@ -179,8 +149,7 @@
   // Gated on the capability: in a DAW the host owns the audio device, so the
   // first-run audio wizard must never appear.
   const setupOpen = $derived(
-    caps.audioDevices &&
-      (setupReopened || (settingsLoaded && !appSettings.setupCompleted && !splashOpen)),
+    caps.audioDevices && (setupReopened || (settingsLoaded && !appSettings.setupCompleted)),
   );
   /** Finished or waved away — the same write either way. A player who dismissed
       it must not be asked again on every launch, and Settings keeps the way
@@ -201,75 +170,6 @@
     const bpm = Math.max(MIN_BPM, Math.min(MAX_BPM, status.metronomeBpm + step));
     engine.setStatus({ metronomeBpm: bpm });
   }
-  // Re-checked whenever the patch list or the download folder changes — a
-  // patch can arrive from a rig, an import or a fresh install, and the answer
-  // is only ever true of a moment.
-  // Effect: an engine request whose answer depends on two engine streams; the
-  // cleanup is what drops a superseded answer.
-  $effect(() => {
-    void patches;
-    void tone3000.downloads;
-    let cancelled = false;
-    void engine.tone3000Verify().then((missing) => {
-      if (!cancelled) missingCaptures = missing;
-    });
-    return () => {
-      cancelled = true;
-    };
-  });
-  /** Neural Amp Modeler, matched by the plugin's own name — the same key a
-      patch is matched by. It ships with Plectrify and is scanned from inside the
-      installation, so it is normally there; `undefined` means the scan has not
-      run yet (or someone has taken the app apart), and the browse simply opens
-      without a module to land on. */
-  const namPlugin = $derived(plugins.find((p) => isNamPlugin(p.name)));
-
-  /**
-   * Go to TONE3000. There is no in-app browser to open: this hands the whole
-   * thing to the engine, which shows TONE3000's own pages in their own window
-   * — reopened on the page, the size and the monitor it was left on — and
-   * turns whatever the user picks there into a patch.
-   *
-   * Two things can come first, and only ever once each: the partnership splash
-   * (the first time, ever) and installing Neural Amp Modeler (if it is not
-   * there). Both resume into the same call rather than making the user click
-   * Browse again.
-   */
-  function browseTone3000(moduleId?: string, insertAt?: ModuleMoveTarget) {
-    tone3000ModuleId = moduleId;
-    tone3000InsertAt = insertAt;
-
-    if (!tone3000.splashSeen) {
-      splashOpen = true;
-      return;
-    }
-
-    openTone3000();
-  }
-
-  /** The trip itself, past the splash. Separate from `browseTone3000` because
-      the splash's Continue has to go straight here: it has just told the engine
-      the splash was seen, and that answer arrives on the next state push —
-      re-asking `tone3000.splashSeen` in between would show the splash again. */
-  function openTone3000() {
-    engine.tone3000Browse({
-      moduleId: tone3000ModuleId,
-      // Ships with Plectrify, so this is all but always there; if a scan has not
-      // finished yet the engine falls back to its own lookup by name.
-      pluginId: namPlugin?.id,
-      // A2 unless the user switched to A1 or Custom in Settings to reach
-      // captures never published as A2. Not sent until settings.json has
-      // loaded: before then this is the default, and the engine would read it
-      // as a switch and drop the place remembered under the real choice.
-      // Omitted, the engine keeps the architecture it last browsed by.
-      architecture: settingsLoaded ? appSettings.tone3000Architecture : undefined,
-      // Where the template's knobs stood ("Save as my starting knobs"). Only a tone
-      // built from the factory state takes them; one picked onto a module
-      // keeps that module's settings.
-      templateValues: appSettings.tone3000TemplateValues,
-    });
-  }
-
   // onMount rather than $effect: the engine is created once for the app's
   // lifetime, so there is nothing to react to, and onMount tracks nothing —
   // the returned unsubscribe is the teardown.
@@ -283,7 +183,6 @@
       }),
       engine.subscribeScenes((s) => (sceneState = s)),
       engine.subscribePatches((a) => (patches = a)),
-      engine.subscribeTone3000((t) => (tone3000 = t)),
       engine.subscribeRigs((r) => (rigs = r)),
       engine.subscribePlugins((p) => (plugins = p)),
       engine.subscribeRouting((r) => {
@@ -308,23 +207,6 @@
       engine.subscribePluginScan((state) => (pluginScan = state)),
       engine.subscribeCatalogue((state) => (catalogue = state)),
       engine.subscribeStarterInstall((running) => (starterInstalling = running)),
-      // A tone dropped onto the rack becomes a module only once it has been
-      // downloaded and turned into a patch — the engine reports the patch id,
-      // and the position the drop chose is still waiting here. The callback
-      // reads `tone3000InsertAt` and `namPlugin` when it fires, not when it is
-      // registered, so nothing here needs to be reactive.
-      engine.subscribeTone3000Install((event) => {
-        if (event.stage !== 'done' || !event.patchId) return;
-        const target = tone3000InsertAt;
-        tone3000InsertAt = undefined;
-        if (target && namPlugin) engine.insertModule(namPlugin.id, target, event.patchId);
-        // Wherever it was headed, a downloaded tone is also a new patch, and
-        // "it is in the drawer" is only true once the drawer has shown it:
-        // the same arrival a package install gets, down to turning edit mode
-        // on so there is a drawer to arrive in (see reveal.ts).
-        engine.setAppSettings({ editMode: true });
-        revealPatchInDrawer(event.patchId);
-      }),
     ];
     // The first-run wizard's gate: the defaults say "never set up", which is
     // true of a fresh machine and a lie everywhere else, so nothing may act on
@@ -514,9 +396,6 @@
         ? legacyPluginExtension(appInfo.platform)
         : undefined}
       platform={appInfo.platform}
-      onBrowseTone3000={browseTone3000}
-      {missingCaptures}
-      onRepairPatch={(patchId) => void engine.tone3000Repair(patchId)}
       onSetAppSettings={(settings) => engine.setAppSettings(settings)}
       midiLearnActive={tunerMidiLearning ||
         muteMidiLearning ||
@@ -527,27 +406,6 @@
         settingsMidiLearning}
       bind:rackMidiLearning
     />
-
-    {#if splashOpen}
-      <!-- The one thing between the button and TONE3000's own site, and only
-           ever the first time: whose service this is, and an explicit "take me
-           there". Dismissing it cancels the trip; continuing resumes exactly
-           the browse that was asked for, module and drop position intact. -->
-      <div class="absolute inset-0 z-40 flex items-stretch bg-void/60 backdrop-blur-[2px]">
-        <div
-          class="m-auto max-w-[min(34rem,94%)] overflow-hidden rounded-2xl border border-ink/15 bg-panel shadow-2xl"
-        >
-          <PartnershipSplash
-            onContinue={() => {
-              splashOpen = false;
-              engine.tone3000SplashSeen();
-              openTone3000();
-            }}
-            onCancel={() => (splashOpen = false)}
-          />
-        </div>
-      </div>
-    {/if}
   </main>
   <StatusBar
     {engine}
@@ -577,11 +435,6 @@
 {/if}
 
 <StandbyOverlay {status} onWake={() => engine.standbyCommand('wake')} onReport={openInfoPanel} />
-
-<!-- App level, and the only trace TONE3000 leaves inside Plectrify while a tone is
-     on its way: the picking happened in TONE3000's own window, which has
-     already closed by the time this appears. -->
-<Tone3000InstallStatus {engine} />
 
 <!-- App level: every writer goes through the same engine, so one notice covers
      rigs, patches, settings and the session autosave alike. -->

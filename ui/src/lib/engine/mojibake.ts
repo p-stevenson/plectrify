@@ -6,8 +6,7 @@
  * and read back as 8-bit characters, so each crossing turned a non-ASCII
  * character into the Latin-1 reading of its UTF-8 bytes: "®" became "Â®", and
  * the next crossing turned that into "Ã\u0082Â®". Anything the page saved and
- * read again went through more crossings each time, so patch names, TONE3000
- * credits, rig names and module titles on disk carry several layers of it.
+ * read again went through more crossings each time, so patch names, rig names and module titles on disk carry several layers of it.
  * The pipe is patched now (cmake/juce-linux-webkit-utf8-ipc.patch); this reads
  * what it already wrote.
  *

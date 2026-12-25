@@ -33,7 +33,6 @@ export type DrawerTagState = Pick<
   | 'pluginTags'
   | 'favoritePatches'
   | 'favoritePlugins'
-  | 'favoriteTone3000'
   | 'favoriteOrder'
   | 'favoriteCustomOrder'
 >;
@@ -43,7 +42,6 @@ export const EMPTY_TAG_STATE: DrawerTagState = {
   pluginTags: {},
   favoritePatches: [],
   favoritePlugins: [],
-  favoriteTone3000: false,
   favoriteOrder: [],
   favoriteCustomOrder: [],
 };
@@ -208,15 +206,6 @@ function favoriteOrderChange(
       ? state.favoriteCustomOrder
       : state.favoriteCustomOrder.filter((k) => k !== key),
   };
-}
-
-/** The TONE3000 browse card's name among the favourites' keys. */
-export const TONE3000_FAVORITE_KEY = 'tone3000:browse';
-
-/** Star or unstar the TONE3000 browse card. It carries no tags (it is not
-    something one files), only the star. */
-export function setTone3000Favorite(on: boolean, state: DrawerTagState): Partial<DrawerTagState> {
-  return { favoriteTone3000: on, ...favoriteOrderChange(TONE3000_FAVORITE_KEY, on, state) };
 }
 
 /** Favourites in the chosen order. `keys` are the items' `favoriteKey`s and

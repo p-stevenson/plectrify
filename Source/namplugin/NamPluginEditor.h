@@ -8,8 +8,7 @@
     The Linux Neural Amp Modeler's own window: two file slots (the capture and
     the cabinet IR) above JUCE's generic parameter editor.
 
-    Deliberately plain. Inside Plectrify the six knobs live on the module card and
-    a TONE3000 pick loads the capture without this window ever opening; what this
+    Deliberately plain. Inside Plectrify the knobs can live on the module card; what this
     is for is the rest — choosing a capture by hand, the IR, the noise gate and
     calibration switches — which upstream's iPlug2 editor offers and a host's
     generic view would leave without a way to pick a file.

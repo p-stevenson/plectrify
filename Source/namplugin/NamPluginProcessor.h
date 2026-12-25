@@ -20,15 +20,15 @@
     It is built to be *indistinguishable from upstream to Plectrify*, and that is
     the whole design:
 
-      - the same plugin name, "NeuralAmpModeler", which is what patches, the
-        drawer and the TONE3000 slice find it by (the manufacturer is Plectrify
+      - the same plugin name, "NeuralAmpModeler", which is what patches
+        and the drawer find it by (the manufacturer is Plectrify
         and the VST3 class id is its own, so no host confuses the two);
       - the same parameters in the same order, with Bypass first exactly as
-        iPlug2 exports it — so the TONE3000 knob template's indices (1 = Input
-        … 6 = Output) mean the same knobs on every OS;
+        iPlug2 exports it — so a patch's knob indices (1 = Input … 6 = Output)
+        mean the same knobs on every OS;
       - the same state layout iPlug2's SerializeState writes (marker, version,
         model path, IR path, then every parameter as a double), so
-        NamStateCodec rewrites a capture into it with no second code path.
+        a state saved on one OS loads on another.
 
     The audio chain is upstream's, stage for stage: input gain (with optional
     input calibration) → noise-gate trigger → model (resampled to the capture's

@@ -6,7 +6,6 @@ import {
   type PatchHeadingKind,
 } from '../../lib/engine/drawerGroups';
 import {
-  TONE3000_FAVORITE_KEY,
   favoriteKey,
   isFavoritePatch,
   isFavoritePlugin,
@@ -25,17 +24,11 @@ import type {
   PluginInfo,
 } from '../../lib/engine/types';
 import { pluginFormatOf } from '../../lib/engine/legacyPlugins';
-import { patchTitleOverride } from '../../lib/engine/patches';
 
 /**
- * The shape the module drawer draws: three bars, TONE3000, Patches and
- * Plugins, each with its automatic headings and the tag chips that filter it,
- * and Favourites, the starred patches and plugins mixed in one grid.
- *
- * TONE3000 and Patches split one list: a patch downloaded from TONE3000 is on
- * the TONE3000 bar, under its gear, and every other patch — the user's own and
- * the installed packs — is on Patches. Both are patches, so they share one tag
- * vocabulary; each bar chips the tags its own patches carry.
+ * The shape the module drawer draws: two bars, Patches and Plugins, each with
+ * its automatic headings and the tag chips that filter it, and Favourites, the
+ * starred patches and plugins mixed in one grid.
  *
  * Pure over the lists the drawer already holds — the same doctrine
  * `drawerGroups.ts` states for the grouping it composes: the component stays
@@ -63,18 +56,17 @@ export interface DrawerFilter {
 export const NO_FILTER: DrawerFilter = {
   query: '',
   format: 'all',
-  tags: { tone3000: [], patches: [], plugins: [] },
+  tags: { patches: [], plugins: [] },
 };
 
 /** What an automatic tag stands for: a plugin's maker on the Plugins tab, a
-    tone's gear (Amp + Cab, Pedal…) on the TONE3000 tab, a patch's group (My
-    patches or its pack) on the Patches tab. */
-export type AutoTagKind = 'maker' | 'gear' | 'group';
+    patch's group (My patches or its pack) on the Patches tab. */
+export type AutoTagKind = 'maker' | 'group';
 
-/** One filter chip in a bar. `count` is how many of the bar's items carry
-    its tag within the search and format. `auto` marks a chip nobody added and
-    nobody can rename or delete — a plugin's maker, a tone's gear or a
-    patch's group (see `buildDrawerTree`) — and says which. */
+/** One filter chip in a bar. `count` is how many of the bar's items carry its
+    tag within the search and format. `auto` marks a chip nobody added and
+    nobody can rename or delete — a plugin's maker or a patch's group (see
+    `buildDrawerTree`) — and says which. */
 export interface TagChip {
   tag: string;
   count: number;
@@ -87,8 +79,6 @@ export interface DrawerHeading<T> {
   key: string;
   label: string;
   kind?: PatchHeadingKind;
-  /** A TONE3000 heading's gear alone, drawn after the wordmark. */
-  detail?: string;
   items: T[];
 }
 
@@ -103,12 +93,9 @@ export interface DrawerBar<T> {
   chips: TagChip[];
 }
 
-/** One card on the Favourites tab: a patch or a plugin, mixed — or the
-    TONE3000 browse card, once starred. */
+/** One card on the Favourites tab: a patch or a plugin. */
 export type FavoriteItem = { key: string } & (
-  | { kind: 'patch'; id: string; patch: Patch }
-  | { kind: 'plugin'; id: string; plugin: PluginInfo }
-  | { kind: 'tone3000'; id: 'tone3000' }
+  { kind: 'patch'; id: string; patch: Patch } | { kind: 'plugin'; id: string; plugin: PluginInfo }
 );
 
 /** The Favourites tab: everything starred, patches and plugins in one grid
@@ -127,9 +114,7 @@ export interface FavoritesBar {
 
 export interface DrawerTree {
   favorites: FavoritesBar;
-  /** The patches downloaded from TONE3000, by gear. */
-  tone3000: DrawerBar<Patch>;
-  /** Every other patch: the user's own, then the packs. */
+  /** The user's own patches, then the packs. */
   patches: DrawerBar<Patch>;
   plugins: DrawerBar<PluginInfo>;
   /** Whether the bars are flattened (see the module comment). */
@@ -138,7 +123,7 @@ export interface DrawerTree {
 
 /** What a patch tile is titled — the same title loading it puts on a card. */
 export function patchTitle(patch: Patch): string {
-  return patchTitleOverride(patch) ?? patch.name;
+  return patch.displayName ?? patch.name;
 }
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -292,9 +277,8 @@ export function buildDrawerTree(input: {
     (filter.format === 'all' || pluginFormatOf(p.format) === filter.format) &&
     (!q || matchPlugin(p, q, input.legacyExtension, pluginTags(p, tagState)));
 
-  // A patch likewise carries its heading as a tag (`patchHeadingTag`): a
-  // TONE3000 download its gear, so "Pedal" is a chip on the TONE3000 tab, and
-  // every other patch "My patches" or its pack's name on the Patches tab.
+  // A patch likewise carries its heading as a tag (`patchHeadingTag`):
+  // "My patches" or its pack's name.
   // Every heading present is one, in heading order, counted over the whole
   // list like the makers; never stored.
   const headingTag = new Map(input.patches.map((p) => [p, patchHeadingTag(p, input.packages)]));
@@ -308,38 +292,25 @@ export function buildDrawerTree(input: {
   ];
 
   const patchTagNames = tagNames(input.patches, [], tagState);
-  const patchBar = (key: 'tone3000' | 'patches', items: readonly Patch[]) =>
-    buildBar<Patch>(
-      key,
-      {
-        items,
-        base: patchBase,
-        tags: tagsOfPatch,
-        title: patchTitle,
-        headings: (shown) =>
-          patchGroups(shown, input.packages).map(({ patches: groupItems, ...heading }) =>
-            // On its own tab a TONE3000 heading is its gear alone: the tab
-            // already says whose tones these are.
-            heading.kind === 'tone3000'
-              ? { ...heading, label: heading.detail ?? heading.label, items: groupItems }
-              : { ...heading, items: groupItems },
-          ),
-      },
-      filter,
-      patchTagNames,
-      flat,
-      headingTags(items),
-      key === 'tone3000' ? 'gear' : 'group',
-    );
-  const tone3000 = patchBar(
-    'tone3000',
-    input.patches.filter((p) => p.tone3000),
-  );
-  const patches = patchBar(
+  const patches = buildBar<Patch>(
     'patches',
-    input.patches.filter((p) => !p.tone3000),
+    {
+      items: input.patches,
+      base: patchBase,
+      tags: tagsOfPatch,
+      title: patchTitle,
+      headings: (shown) =>
+        patchGroups(shown, input.packages).map(({ patches: groupItems, ...heading }) => ({
+          ...heading,
+          items: groupItems,
+        })),
+    },
+    filter,
+    patchTagNames,
+    flat,
+    headingTags(input.patches),
+    'group',
   );
-
   const plugins = buildBar<PluginInfo>(
     'plugins',
     {
@@ -366,10 +337,7 @@ export function buildDrawerTree(input: {
       { items: input.plugins.filter((p) => isFavoritePlugin(p, tagState)), base: pluginBase },
       input.favoritesSort ?? 'name',
       tagState,
-      // The browse card answers a search for what it offers, as its label reads.
-      !q || 'tone3000 browse amp captures & irs'.includes(q),
     ),
-    tone3000,
     patches,
     plugins,
     flat,
@@ -385,7 +353,6 @@ function buildFavorites(
   plugins: Matching<PluginInfo>,
   sort: FavoritesSort,
   tagState: DrawerTagState,
-  tone3000Shown: boolean,
 ): FavoritesBar {
   type Entry = { item: FavoriteItem; title: string; shown: boolean };
   const listed: Entry[] = [
@@ -404,15 +371,6 @@ function buildFavorites(
       title: plugin.name,
       shown: plugins.base(plugin),
     })),
-    ...(tagState.favoriteTone3000
-      ? [
-          {
-            item: { kind: 'tone3000', id: 'tone3000', key: TONE3000_FAVORITE_KEY },
-            title: 'TONE3000',
-            shown: tone3000Shown,
-          } satisfies Entry,
-        ]
-      : []),
   ];
   // Two copies of one plugin (same name and format, different folders) are
   // one favourite: the star is on the identity, so the first copy stands in.
@@ -491,18 +449,16 @@ export function drawnThrough<T extends { id: string }>(
 /** Which tab shows open — always one. The stored choice
     (`AppSettings.drawerOpenBar`) when there is one, except Favourites with
     nothing starred, which has no tab; before the user has chosen, Patches
-    when there are any, then TONE3000 when there are any, and Plugins
-    otherwise. */
+    when there are any, and Plugins otherwise. */
 export function resolveOpenBar(stored: DrawerTabKey | null, tree: DrawerTree): DrawerTabKey {
   if (stored === 'favorites' && tree.favorites.total === 0) stored = null;
   if (stored !== null) return stored;
-  if (tree.patches.total > 0) return 'patches';
-  return tree.tone3000.total > 0 ? 'tone3000' : 'plugins';
+  return tree.patches.total > 0 ? 'patches' : 'plugins';
 }
 
 /** The bar holding one of these ids, in tab order — the one a reveal opens. */
 export function barWith(tree: DrawerTree, ids: ReadonlySet<string>): DrawerBarKey | undefined {
-  return (['tone3000', 'patches', 'plugins'] as const).find((key) =>
+  return (['patches', 'plugins'] as const).find((key) =>
     tree[key].headings.some((h) => h.items.some((item) => ids.has(item.id))),
   );
 }

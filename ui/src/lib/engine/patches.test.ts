@@ -12,7 +12,6 @@ import {
   patchIdsFrom,
   patchLookOf,
   patchPath,
-  patchTitleOverride,
   pluginIdentityKey,
   sharedPatchIdsFrom,
   storedFromModule,
@@ -253,40 +252,6 @@ describe('isStoredPatch', () => {
     expect(isStoredPatch([{ id: 'p1', name: 'Lead', pluginName: 'Mock Amp', knobs: [] }])).toBe(
       false,
     );
-  });
-});
-
-describe('patchTitleOverride', () => {
-  const tone = {
-    toneId: 42,
-    modelId: 7,
-    title: '1997 Match Brave Hi',
-    gear: 'amp-cab',
-    format: 'nam',
-    creator: { username: 'someone' },
-    file: 'nam/42-7.nam',
-  };
-
-  it('asks for nothing when the patch carries no title of its own', () => {
-    expect(patchTitleOverride(toPatch('p1', stored('Lead')))).toBeUndefined();
-  });
-
-  it('asks for the saved override on an ordinary patch', () => {
-    expect(patchTitleOverride(toPatch('p1', { ...stored('Lead'), displayName: 'Lead Amp' }))).toBe(
-      'Lead Amp',
-    );
-  });
-
-  it('names a TONE3000 card after its tone, not after the card it was captured on', () => {
-    // The download writes no displayName, but patches written before that rule
-    // carry the previous tone's — the card would otherwise wear the name of the
-    // first tone ever loaded onto it, whatever it is playing now.
-    const patch = toPatch('p1', {
-      ...stored('1997 Match Brave Hi'),
-      displayName: 'Bogner Uberschall Rev Blue (E34L)',
-      tone3000: tone,
-    });
-    expect(patchTitleOverride(patch)).toBe('1997 Match Brave Hi');
   });
 });
 

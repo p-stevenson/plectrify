@@ -8,7 +8,6 @@
   import InlineConfirmRow from '../../lib/components/InlineConfirmRow.svelte';
   import SaveAsRow from '../../lib/components/SaveAsRow.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
-  import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
 
   interface Props {
     /** Whether the menu is showing. Bindable so the host can keep its own
@@ -38,18 +37,6 @@
     onCancelPreview?: () => void;
     onRename: (patchId: string, name: string) => void;
     onDelete: (patchId: string) => void;
-    /** Keep this module's current knob layout as the template every newly
-        downloaded TONE3000 tone starts from. Present only on modules hosting
-        Neural Amp Modeler — the one plugin those tones load into — so the row
-        never appears where it could not mean anything. Lives in this menu
-        because it is the same gesture as saving a patch: arrange the knobs,
-        then name what the arrangement is for. */
-    onSetToneTemplate?: () => void;
-    /** Put the module's knobs back to that template: same knobs, same cells,
-        same settings, with the loaded tone left alone (issue #105). Present
-        only while the knobs differ from the template, so the row is never an
-        offer to do nothing. Read when the menu opens (see `resetOffered`). */
-    onResetToToneTemplate?: () => void;
   }
 
   let {
@@ -63,8 +50,6 @@
     onCancelPreview,
     onRename,
     onDelete,
-    onSetToneTemplate,
-    onResetToToneTemplate,
   }: Props = $props();
 
   const MENU_MAX_HEIGHT = 320; // px
@@ -106,14 +91,7 @@
   // there is no cost to charge a delay against.
   let previewingId = $state('');
 
-  // Whether the reset row is on offer, decided when the menu opens. The prop
-  // follows the module's live mapping, and resting on a patch row previews
-  // that patch's mapping onto the card — read live, the row would come and go
-  // under the menu as the pointer walked down the list.
-  let resetOffered = $state(false);
-
   function resetOnOpen() {
-    resetOffered = !!onResetToToneTemplate;
     saving = false;
     editingId = '';
     confirmingDeleteId = '';
@@ -198,9 +176,6 @@
       aria-label="Patches"
       {@attach tooltip('Save or load a knob layout and tone for this plugin')}
     >
-      {#if activePatch?.tone3000}
-        <Tone3000Logo variant="mark" height={9} class="shrink-0" />
-      {/if}
       {#if dirty}
         <span
           class="size-1.5 shrink-0 rounded-full bg-accent"
@@ -275,11 +250,6 @@
               onpointerenter={() => preview(p.id)}
               onfocus={() => preview(p.id)}
             >
-              {#if p.tone3000}
-                <!-- The compact mark, so a tone from TONE3000 is identifiable in
-                   the menu the user actually switches tones from. -->
-                <Tone3000Logo variant="mark" height={9} class="shrink-0" />
-              {/if}
               <span class="truncate">{p.name}</span>
             </button>
             {#if p.readOnly}
@@ -357,46 +327,6 @@
       inputLabel="Patch name"
       onSave={commitSave}
     />
-
-    {#if onSetToneTemplate}
-      <button
-        type="button"
-        class="flex w-full items-center gap-1.5 rounded px-3 py-1.5 text-left text-xs text-ink/80 hover:bg-ink/10"
-        onclick={() => {
-          // The template is captured from the module's params on the page
-          // side, so the preview must be settled before the callback reads
-          // them — the engine's own guard never sees this path.
-          endPreview();
-          onSetToneTemplate();
-          open = false;
-        }}
-        {@attach tooltip(
-          'Every tone you get from TONE3000 will start with these knobs, set just like now',
-        )}
-      >
-        <Tone3000Logo variant="mark" height={9} class="shrink-0" />
-        Save as my starting knobs
-      </button>
-    {/if}
-
-    {#if resetOffered}
-      <button
-        type="button"
-        class="flex w-full items-center gap-1.5 rounded px-3 py-1.5 text-left text-xs text-ink/80 hover:bg-ink/10"
-        onclick={() => {
-          // Settle the preview first, as above: the reset replaces the
-          // module's own mapping, and a cancel arriving after it would put the
-          // try-on's snapshot back over the result.
-          endPreview();
-          onResetToToneTemplate?.();
-          open = false;
-        }}
-        {@attach tooltip('Set the knobs to your starting knobs. The tone you loaded stays')}
-      >
-        <Tone3000Logo variant="mark" height={9} class="shrink-0" />
-        Reset to my starting knobs
-      </button>
-    {/if}
   </div>
 </Popover>
 

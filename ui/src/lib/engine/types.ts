@@ -1,5 +1,4 @@
 import type { Appearance, WindowColors } from './palettes';
-import type { Tone3000Provenance } from './tone3000';
 import type {
   CardPicture,
   ModuleIcon,
@@ -104,26 +103,14 @@ export interface RackModule {
   /** How strongly the card wears its accent colour. Unset means `subtle`, the
       default look — `subtle` is never stored. UI-only, like `color`. */
   styleVariant?: ModuleStyleVariant;
-  /** The TONE3000 tone this module is playing, when it came from one.
-      Carried on the module rather than looked up from the patch it was loaded
-      from, because the patch can be renamed or deleted and the module is still
-      playing that tone — and because the card has to be able to name its
-      creator and link to its page without asking anything.
-
-      The mapping it arrives with comes from the user's template (see
-      `AppSettings.tone3000TemplateKnobs`); the module can be re-mapped like
-      any other afterwards. See ModuleCard. */
-  tone3000?: Tone3000Provenance;
   /** Glyph shown beside the module title. UI-only; unset means none. */
   icon?: ModuleIcon;
   /** CSS material laid under the card's tint. UI-only; unset means none. */
   texture?: ModuleTexture;
-  /** Whether the card shows its picture (the TONE3000 photo, else the
-      plugin's drawer picture). Unset means Show. Counts only while
+  /** Whether the card shows its picture (the plugin's drawer picture). Unset means Show. Counts only while
       `AppSettings.rackPictures` is `perModule`. UI-only, saved like `color`. */
   picture?: ModulePicture;
-  /** The card's own picture, shown instead of the tone's photo or the plugin's
-      picture. UI-only, saved like `color`. */
+  /** The card's own picture, shown instead of the plugin's picture. UI-only, saved like `color`. */
   cardPicture?: CardPicture;
   bypassed: boolean;
   /** True when the hosted plugin takes MIDI at all — the only modules that
@@ -289,13 +276,6 @@ export interface Setlist {
 /** One knob in a saved patch — just the mapping (which parameter, what
     label), without a live value. A loaded patch's knob *values* come from the
     plugin state it was saved with, not from here. */
-/** One parameter of the TONE3000 template and the normalised (0..1) value it
-    was at when the template was set. See `AppSettings.tone3000TemplateValues`. */
-export interface TemplateParamValue {
-  paramIndex: number;
-  value: number;
-}
-
 export interface KnobDef {
   paramIndex: number;
   label: string;
@@ -349,10 +329,6 @@ export interface Patch {
       reads it as the patch's one tag until the user edits the patch's tags,
       whose list then lives in `AppSettings.patchTags` (see drawerTags.ts). */
   category?: string;
-  /** Where this patch's capture came from, when it came from TONE3000. The
-      drawer tile, the module card and the patch dropdown all render it, and a
-      missing-capture repair needs it — see `Tone3000Provenance`. */
-  tone3000?: Tone3000Provenance;
   /** The order this patch asks for within its drawer heading, ahead of the
       name sort. Only ever authored — a pack numbers the patches it ships so
       they read in the order they were designed to (a chorus before a delay
@@ -532,23 +508,15 @@ export type MidiActionId =
 /** How much setup chrome a performance tool shows around its live controls. */
 export type ToolViewMode = 'simple' | 'expert';
 
-/** TONE3000's `architecture` values Plectrify browses by: "2" is current
-    Neural Amp Modeler, "1" the legacy generation, "custom" captures trained on
-    a non-standard network. Sent to TONE3000 as-is. Single-valued on their
-    side — there is no "all", and omitting it is their legacy A1 + Custom
-    selection, which hides every A2 capture. */
-export const TONE3000_ARCHITECTURES = ['2', '1', 'custom'] as const;
-export type Tone3000Architecture = (typeof TONE3000_ARCHITECTURES)[number];
-
 /** User preferences for the application itself. These survive restarts but are
     deliberately excluded from saved rigs and the working session. */
 /** The drawer's four plugin sizes, smallest first. */
 export type DrawerPluginSize = 'small' | 'medium' | 'large' | 'xlarge';
 
-/** The module drawer's three bars: TONE3000 downloads, the other patches
-    (the user's own and installed packs), and plugins. */
-export type DrawerBarKey = 'tone3000' | 'patches' | 'plugins';
-/** A tab of the drawer: one of the three bars, or Favourites, which mixes the
+/** The module drawer's two bars: patches (the user's own and installed
+    packs) and plugins. */
+export type DrawerBarKey = 'patches' | 'plugins';
+/** A tab of the drawer: one of the two bars, or Favourites, which mixes the
     patches and plugins the user starred and shows only while there are any. */
 export type DrawerTabKey = 'favorites' | DrawerBarKey;
 
@@ -577,7 +545,7 @@ export interface AppSettings extends Appearance {
       stays visible so edit mode keeps its way back in; the stored height is
       untouched, so expanding restores the drawer as it was. */
   drawerCollapsed: boolean;
-  /** Which of the drawer's tabs is open — Favourites, TONE3000, Patches or
+  /** Which of the drawer's tabs is open — Favourites, Patches or
       Plugins, one at a time, and never none. `null` until the user first chooses, which
       opens Patches when there are any; Favourites stored while nothing is
       starred any more reads the same way. Replaces
@@ -601,9 +569,6 @@ export interface AppSettings extends Appearance {
   /** Starred plugins, by `pluginTagKey`. Hiding a plugin wins over starring
       it: a hidden plugin is out of the drawer, Favourites included. */
   favoritePlugins: string[];
-  /** The TONE3000 browse card is starred, so it is on the Favourites tab too
-      — it is no patch or plugin, so it has no list of its own to be in. */
-  favoriteTone3000: boolean;
   /** Every favourite, patches and plugins in one list (`favoriteKey`), in
       the order starred: what "Recently starred" reads, since the two lists
       above cannot say which of a patch and a plugin came first. */
@@ -618,13 +583,13 @@ export interface AppSettings extends Appearance {
       the plugin's picture beside the name when it has one), `medium`,
       `large` and `xlarge` are tiles led by the picture, as wide as it is. `medium` is the default.
       Patch tiles follow it too: names only at `small` (no knob preview,
-      picture or photo), and a larger picture or TONE3000 photo at each step
+      or picture), and a larger picture at each step
       above (`PATCH_PICTURE_HEIGHTS`). Chosen in the View
       menu of the drawer's header, and acts on the whole drawer. The name predates
       that and is kept, since it is persisted. See pluginThumbnails.ts. */
   drawerPluginSize: DrawerPluginSize;
-  /** Whether module cards show their picture — the TONE3000 tone's photo, or
-      else the plugin's drawer picture. `perModule` (the default) lets each
+  /** Whether module cards show their picture — the plugin's drawer
+      picture. `perModule` (the default) lets each
       card decide (`RackModule.picture`); `showAll` and `hideAll` override
       every card's choice without changing it, so going back to `perModule`
       restores them. Patch tiles in the drawer follow it too, for the plugin
@@ -768,25 +733,6 @@ export interface AppSettings extends Appearance {
       record so normalization stays simple; the key shape is validated on
       load (see appSettings.midiBindingsMap). */
   midiBindings: Record<string, MidiTrigger>;
-  /** The knob mapping a freshly downloaded TONE3000 tone arrives with, when
-      no module supplies one. Starts as Neural Amp Modeler's stock six-knob
-      layout (see NAM_DEFAULT_KNOBS) and is editable in Settings; each module
-      can still be re-mapped individually afterwards. An empty list is a real
-      choice — the tone then lands with no knobs mapped. */
-  tone3000TemplateKnobs: KnobDef[];
-  /** Where the template's knobs stood when it was set: normalised parameter
-      values by parameter index, captured by the same "Save as my starting knobs"
-      click as the layout above. Applied by the engine to the factory state a
-      fresh tone is built from — so only where a tone starts fresh; a tone
-      picked onto an existing module keeps that module's own settings. Empty
-      means the plugin's own defaults. */
-  tone3000TemplateValues: TemplateParamValue[];
-  /** Which Neural Amp Modeler generation the TONE3000 window lists. TONE3000's
-      Select flow takes one architecture, so a tone only ever published as A1
-      or Custom is invisible while browsing for A2 — this is how it is
-      reached. Also what the engine prefers when a picked tone carries models
-      of several. */
-  tone3000Architecture: Tone3000Architecture;
   /** Which tool's panel is open beside the right-hand rail, or null for none.
       The rail's icons stay visible either way. Replaces the pre-rail
       toolsSidebarOpen boolean (migrated on load). */

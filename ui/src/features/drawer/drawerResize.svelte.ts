@@ -28,7 +28,7 @@ import { MAX_DRAWER_HEIGHT, MIN_DRAWER_HEIGHT } from '../../lib/engine/appSettin
 
 /** The shelf — grab bar plus header row — is what a collapsed drawer keeps.
     A bare 16px grip was a hairline nobody could find, and the header holds
-    the two controls (Browse TONE3000, the filter) that are worth reaching
+    the tabs and the filter, which are worth reaching
     without reopening the list. Measured rather than assumed: the header's
     own height moves with the chrome type scale and with the container
     queries that drop its label text. The fallback is only what is drawn for
@@ -47,8 +47,8 @@ const CLICK_SLOP = 4;
 /** How far one arrow key moves the edge. */
 const HEIGHT_STEP = 24;
 
-/** Anything on the shelf that owns the pointer itself — the TONE3000 tile
-    (which is dragged), the filter field, the buttons. The shelf is the
+/** Anything on the shelf that owns the pointer itself — the filter
+    field, the buttons. The shelf is the
     resize surface everywhere else. */
 const SHELF_CONTROLS = 'button, input, textarea, select, a, label, [draggable="true"]';
 

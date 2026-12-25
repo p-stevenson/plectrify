@@ -17,7 +17,6 @@
     TrayIcon,
     CameraIcon,
     ImageIcon,
-    CaretRightIcon,
     TextAaIcon,
     CaretLeftIcon,
     DotsThreeVerticalIcon,
@@ -60,7 +59,6 @@
   import RowButton from '../../lib/components/RowButton.svelte';
   import menu from '../../lib/components/optionsMenu.module.css';
   import PatchBar from './PatchBar.svelte';
-  import Tone3000Logo from '../tone3000/Tone3000Logo.svelte';
   import { cellOf, knobSignature, normalizePositions, ROWS } from '../../lib/engine/knobLayout';
 
   interface Props {
@@ -151,20 +149,9 @@
     onCancelPatchPreview: () => void;
     onRenamePatch: (patchId: string, name: string) => void;
     onDeletePatch: (patchId: string) => void;
-    /** Present only on modules hosting Neural Amp Modeler — the one plugin a
-        TONE3000 tone loads into. Absent leaves the dock as it was, so no other
-        module grows a TONE3000 button. */
-    onBrowseTone3000?: () => void;
-    /** Keep this module's knob layout as the TONE3000 template — see PatchBar,
-        which is where the row lives. NAM modules only, like onBrowseTone3000. */
-    onSetTone3000Template?: () => void;
-    /** Put this module's knobs back to the TONE3000 template — PatchBar's row
-        under the one above. Present only on NAM modules whose knobs differ
-        from the template, which is when there is anything to put back. */
-    onResetToTone3000Template?: () => void;
     onOpen: () => void;
-    /** Scroll the module drawer to what this module is — its plugin, or the
-        tone a TONE3000 module plays — and pulse it. */
+    /** Scroll the module drawer to what this module is — its plugin — and
+        pulse it. */
     onShowInDrawer: () => void;
     /** Why the drawer has nothing to show for this module (a missing plugin,
         or one hidden from the drawer in Settings); the tile is greyed and says
@@ -185,8 +172,7 @@
         (pluginThumbnails.ts). Shared by every module hosting that plugin, and
         managed from the drawer, not from here (issue #84). */
     pluginPicture?: PluginPicture;
-    /** This card's own picture, shown instead of the tone's photo or the
-        plugin's picture. */
+    /** This card's own picture, shown instead of the plugin's picture. */
     cardPicture?: PluginPicture;
     /** Photograph this module's editor for this card alone. Resolves with why
         it failed, or null. Absent where capturing is not offered. */
@@ -201,12 +187,6 @@
     /** Remove this module from the rack — the menu's counterpart to dragging
         the card onto the Remove pill, for when the pointer is already here. */
     onRemove: () => void;
-    /** Open this tone's page on TONE3000. Present only on a module playing a
-        TONE3000 tone, and absent if the tone carries no URL — an older patch
-        may not. */
-    onOpenTone?: () => void;
-    /** Switch to another of the tone's captures. */
-    onSelectTone3000Model?: (modelId: number) => void;
   }
 
   let {
@@ -253,9 +233,6 @@
     onCancelPatchPreview,
     onRenamePatch,
     onDeletePatch,
-    onBrowseTone3000,
-    onSetTone3000Template,
-    onResetToTone3000Template,
     onOpen,
     onShowInDrawer,
     showInDrawerBlocked,
@@ -267,8 +244,6 @@
     rackPictures = 'perModule',
     pictureScale = 1,
     onRemove,
-    onOpenTone,
-    onSelectTone3000Model,
   }: Props = $props();
 
   // A CLIP badge clicked holds the level bar open until the pointer leaves the
@@ -420,11 +395,6 @@
   });
   const cellParam = $derived(new Map(positioned.map((p) => [p.knobId, p])));
 
-  /** The tone's artwork, and the one flag that turns it off: it is a remote
-      image on TONE3000's CDN, so it can simply not arrive — offline, or a tone
-      taken down — and the card goes back to being an ordinary card. */
-  let artworkFailed = $state(false);
-
   /** Whether this card shows a picture at all: Settings' Show all or Hide
       all, else its own Show / Hide (issue #84). */
   const pictureShown = $derived(showsCardPicture(module.picture, rackPictures));
@@ -434,21 +404,16 @@
     return false;
   });
   const ownArt = $derived(pictureShown && !cardPictureFailed ? cardPicture : undefined);
-  const artwork = $derived(
-    pictureShown && !ownArt && !artworkFailed ? module.tone3000?.imageUrl : undefined,
-  );
-
-  /** The plugin's drawer picture, on every card that has one and is not
-      showing a tone's photo — the tone wins, and a tone whose photo never
-      arrives falls back to it. A picture that fails to load is no picture,
-      until the plugin's picture changes (a retake is a new address).
-      Writable derived: set by the image's error, reset by a new address. */
+  /** The plugin's drawer picture, on every card that has one. A picture that
+      fails to load is no picture, until the plugin's picture changes (a retake is
+      a new address). Writable derived: set by the image's error, reset by a new
+      address. */
   let pluginPictureFailed = $derived.by(() => {
     void pluginPicture?.image;
     return false;
   });
   const plugArt = $derived(
-    ownArt ?? (pictureShown && !artwork && !pluginPictureFailed ? pluginPicture : undefined),
+    ownArt ?? (pictureShown && !pluginPictureFailed ? pluginPicture : undefined),
   );
 
   let cardCapture = $state<'idle' | 'capturing' | ThumbnailFailure>('idle');
@@ -469,10 +434,9 @@
 
   /** Whether there is any picture the card could show, shown or not — what
       offers the Picture choice in the menu. */
-  const hasPicture = $derived(!!module.tone3000?.imageUrl || !!pluginPicture || !!cardPicture);
+  const hasPicture = $derived(!!pluginPicture || !!cardPicture);
 
-  /** The Picture page's preview: the plugin's picture (not a tone's photo —
-      that is the tone's, and nothing here changes it), at the copy that covers
+  /** The Picture page's preview: the plugin's picture, at the copy that covers
       the panel's 3:2 box (about 150 px tall) at this scale. */
   const picturePreview = $derived(
     pluginPicture ? pictureCopyFor(pluginPicture, Math.ceil(150 * pictureScale)) : undefined,
@@ -492,31 +456,9 @@
         : null,
   );
 
-  /** The tone's other captures, when it has more than one. */
-  const variants = $derived(module.tone3000?.models ?? []);
-
-  /** Where the loaded capture sits in that list — what the step buttons
-      move from. */
-  const variantIndex = $derived(variants.findIndex((v) => v.modelId === module.tone3000?.modelId));
-
-  /** Step to the neighbouring capture. Clamped, not wrapped: auditioning
-      captures in order is the gesture, and a list that jumps from its last
-      entry back to its first mid-sweep is easy to overshoot without noticing —
-      the disabled arrow is what says "you have heard them all". */
-  function stepVariant(delta: number) {
-    if (variantIndex < 0) return;
-    const next = variantIndex + delta;
-    if (next < 0 || next >= variants.length) return;
-    onSelectTone3000Model?.(variants[next].modelId);
-  }
-
-  /** Whether this card is allowed to offer the control editor at all. A
-      missing plugin has no parameters to map, so the "+" cells and the pickers
-      would all be empty. A TONE3000 module is *not* excluded: its mapping
-      arrives with the tone (from the template in Settings), but it is the same
-      plugin as any other module's and the user may re-map it — the tone's own
-      identity (capture, artwork, attribution) rides on the provenance, not on
-      the knob layout. Picking the tone again restores the template. */
+  /** Whether this card is allowed to offer the control editor at all. A missing
+      plugin has no parameters to map, so the "+" cells and the pickers would all
+      be empty. */
   const canEditKnobs = $derived(editing && !module.missing);
 
   /** Edit mode as the knob grid sees it — now an explicit per-module switch
@@ -539,15 +481,14 @@
   // they say otherwise.
   const expanded = $derived(editingKnobs);
 
-  /** The controls column is drawn for knobs, the edit grid or a capture
-      selector. A card with none of them and a picture has a body for the
-      picture alone. */
-  const controlsShown = $derived(module.params.length > 0 || expanded || variants.length > 1);
+  /** The controls column is drawn for knobs or the edit grid. A card with none of
+      them and a picture has a body for the picture alone. */
+  const controlsShown = $derived(module.params.length > 0 || expanded);
 
   /** Whether the card wears a cover (#102): its picture full width across
       the top, the header laid over it, the controls in a band below. A card
       with nothing to show is the plain header-over-controls card. */
-  const hasCover = $derived(!!artwork || !!plugArt);
+  const hasCover = $derived(!!plugArt);
 
   /** The cover's floor width. A tone's photograph gets the fixed floor; a
       plugin picture also as much as its own proportions call for at the
@@ -679,15 +620,14 @@
   let prevSize: { w: number; h: number } | null = null;
   let resizeAnim: Animation | null = null;
 
-  /** Attached to the panel. The card also resizes for reasons the tween
-      tween never sees — a picture's size arrives after mount, a knob label
-      wraps, a capture selector mounts. `prevSize`
-      has to follow those, or the next toggle the effect *does* see animates
-      from a size the card left long ago: the first rename on a TONE3000 card
-      snapped it back to its pre-art width and grew it from there. The
-      observer keeps `prevSize` current whenever no tween is in flight; the
-      tween below still reads it before the observer can see the toggle's
-      own reflow, so an intended tween keeps its true "from" size. */
+  /** Attached to the panel. The card also resizes for reasons the tween tween
+      never sees — a picture's size arrives after mount, a knob label wraps.
+      `prevSize` has to follow those, or the next toggle the effect *does* see
+      animates from a size the card left long ago: the first rename on a card
+      snapped it back to its pre-art width and grew it from there. The observer
+      keeps `prevSize` current whenever no tween is in flight; the tween below
+      still reads it before the observer can see the toggle's own reflow, so an
+      intended tween keeps its true "from" size. */
   function trackRestingSize(el: HTMLElement) {
     const observer = new ResizeObserver(() => {
       if (resizeAnim) return;
@@ -755,21 +695,6 @@
 <!-- The "+" trigger content for an empty knob slot (fills the whole cell). -->
 {#snippet plusPlaceholder()}
   <span class="knob-add-plus" aria-hidden="true">+</span>
-{/snippet}
-
-<!-- The tone's photograph itself. Shared by the frame's two forms — a button
-     when there is a page to open, a plain span otherwise — so the picture and
-     its failure handling are written once. -->
-{#snippet artworkImage()}
-  <img
-    src={artwork}
-    alt=""
-    loading="lazy"
-    decoding="async"
-    referrerpolicy="no-referrer"
-    draggable="false"
-    onerror={() => (artworkFailed = true)}
-  />
 {/snippet}
 
 <!-- The plugin's drawer picture, from the copy that is sharp at the size drawn
@@ -853,64 +778,29 @@
             aria-pressed={!module.bypassed}
             aria-label={module.bypassed ? 'Turn on' : 'Turn off'}
           >
-            {#if artwork}
-              {@render artworkImage()}
-            {:else}
-              {@render pluginImage()}
-            {/if}
+            {@render pluginImage()}
           </button>
         {:else if hasCover}
-          {#if artwork}
-            <!-- The tone's own photograph, on the card rather than in the hover
-               dock: it is what the module *is*, and a picture of the amp is
-               read faster than any title.
-
-               It is the card's cover (#102): full width across the top, the
-               header over it, so it reads as the module's identity rather
-               than as decoration attached to one control.
-
-               In edit mode it is a second Browse button (#112): the same action
-               as the dock's Browse, on the thing someone is actually looking
-               at, so clicking the amp opens TONE3000's catalogue to swap it.
-               The tone's own page stays one click away on the T3K mark in the
-               header. No tooltip: a caption over the picture covered the card
-               next to it. -->
-            {#if onBrowseTone3000}
-              <button
-                type="button"
-                class="cover-art"
-                onclick={() => onBrowseTone3000?.()}
-                aria-label="Swap this tone for one from TONE3000"
-              >
-                {@render artworkImage()}
-              </button>
-            {:else}
-              <span class="cover-art">
-                {@render artworkImage()}
-              </span>
-            {/if}
-          {:else if plugArt}
-            <!-- The plugin's own drawer picture (#84), where a tone's photo
-               sits; the cover is widened to its proportions (`coverFloor`),
-               since an editor cropped to its middle is a few unreadable knobs.
-               It is the plugin's, shared by every module hosting it and
-               managed from the drawer. In edit mode clicking it opens the
-               plugin's editor; a missing plugin has no editor, and its
-               picture stays inert. -->
-            {#if module.missing}
-              <span class="cover-art">
-                {@render pluginImage()}
-              </span>
-            {:else}
-              <button
-                type="button"
-                class="cover-art"
-                onclick={onOpen}
-                aria-label="Open {module.name}"
-              >
-                {@render pluginImage()}
-              </button>
-            {/if}
+          <!-- The plugin's own drawer picture (#84), as the card's cover
+               (#102), full width across the top with the header over it. It is
+               widened to its proportions (`coverFloor`), since an editor cropped
+               to its middle is a few unreadable knobs. It is the plugin's, shared
+               by every module hosting it and managed from the drawer. In edit
+               mode clicking it opens the plugin's editor; a missing plugin has no
+               editor, and its picture stays inert. -->
+          {#if module.missing}
+            <span class="cover-art">
+              {@render pluginImage()}
+            </span>
+          {:else}
+            <button
+              type="button"
+              class="cover-art"
+              onclick={onOpen}
+              aria-label="Open {module.name}"
+            >
+              {@render pluginImage()}
+            </button>
           {/if}
         {/if}
         {#if editing && hasCover && onCaptureCardPicture && !module.missing}
@@ -975,36 +865,6 @@
               missing
             </span>
           {/if}
-          {#if module.tone3000}
-            <!-- The T3K mark leads the header, which is where a mark belongs: it
-               says whose tone this is before the title says which one. It is
-               also the link — clicking opens the tone's own page on TONE3000,
-               which is the attribution their terms ask for and the fastest way
-               back to the notes, comments and other captures of the same amp.
-
-               Small on purpose (11px): the card's subject is the amp in the
-               picture, not the service it came from — which is also why the
-               attribution tooltip hangs off the picture and not off this mark.
-               The mark stays a link so the way out is still there on a card
-               whose artwork never arrived — in edit mode. In perform mode it is
-               the mark alone, like the cover (#112): the credit stays on the
-               card, and the link on the drawer tile and in the patch menu. -->
-            {#if editing}
-              <button
-                type="button"
-                class="tone-mark shrink-0"
-                onclick={onOpenTone}
-                disabled={!onOpenTone}
-                aria-label="View “{module.tone3000.title}” on TONE3000"
-              >
-                <Tone3000Logo variant="mark" height={11} />
-              </button>
-            {:else}
-              <span class="tone-mark shrink-0">
-                <Tone3000Logo variant="mark" height={11} />
-              </span>
-            {/if}
-          {/if}
           {#if shownIcon}
             <!-- Decorative glyph beside the title; coloured by the accent in
                scope, so a tinted card tints its icon with it. -->
@@ -1045,10 +905,10 @@
           {:else}
             <!-- The title shows whatever the user named the module; the tooltip
            carries what the card cannot — the hosted plugin's own name once a
-           rename has hidden it, or the whole title once the width cap has cut
-           it short (a TONE3000 capture's name routinely runs past it). Placed
-           off the card rather than the title, so it sits above the module with
-           its arrow on the border instead of hanging over the knob grid. -->
+           rename has hidden it, or the whole title once the width cap has cut it
+           short. Placed off the card rather than the title, so it sits above the
+           module with its arrow on the border instead of hanging over the knob
+           grid. -->
             <span
               class="module-title"
               {@attach tooltip(titleTruncated ? shownTitle : renamed ? module.name : null, {
@@ -1137,71 +997,7 @@
             hasCover && 'px-3.5 pt-3 pb-2.5',
           ]}
         >
-          <!-- `min-w-52` when there is a capture selector: the row below takes
-               the knob grid's width, and a grid of one column (one --ctl-cell) left the
-               trigger a sliver beside its two arrows — no name at all (#6). 13rem
-               was the three-column grid of the old two-row template; the one-row
-               default is wider than it, so this only ever holds a sparse card
-               open. -->
-          <div class={['flex flex-1 flex-col', variants.length > 1 ? 'min-w-52' : 'min-w-0']}>
-            {#if variants.length > 1}
-              <!-- A tone is usually several captures of one amp — two channels at
-                 three gain settings, say — and choosing between them is playing,
-                 not editing: it belongs on the card, one click away, not behind
-                 a menu. Sits above the knobs because it changes what they are
-                 shaping. The names are TONE3000's own ("TB Brl 3"), which is
-                 what the person who made the capture called it. -->
-              <!-- `w-0 min-w-full`: the row takes the width the knob grid decided
-                 and never asks for more. A capture name is long — that is what
-                 they are like — and a card sized to one would not line up with
-                 anything else in the rack; the trigger truncates instead — from the
-                 start, since captures of one tone share their opening words and
-                 differ in the last ones ("… (mid gain)", "… (high gain)"). -->
-              <!-- No visible label: the selector sits alone above the knobs on a
-                 card that is already a TONE3000 tone, and the names in it read
-                 as captures on sight. The name it needs is on the control
-                 itself, for anything not looking at the card. -->
-              <!-- The arrows audition neighbouring captures without opening
-                 the menu. Both sit to the right of the trigger, a paired
-                 stepper. Deliberately no wheel gesture: the wheel is how the
-                 rack pans, and a row that hijacked it swapped captures while
-                 the player was merely scrolling past. -->
-              <!-- Choosing the capture is edit-mode work: which capture a module
-                 plays is part of what the module *is*, settled while building
-                 the rig, and a stepper an elbow can nudge mid-song is the last
-                 thing a performing rack wants. So in perform mode the arrows go
-                 and the select is inert — still printing the capture's name,
-                 which is the half worth keeping on stage. -->
-              <div class="mb-2 flex w-0 min-w-full items-center gap-1">
-                <Select
-                  class="min-w-0 flex-1"
-                  size="sm"
-                  variant="plain"
-                  options={variants.map((v) => ({ value: String(v.modelId), label: v.name }))}
-                  value={String(module.tone3000?.modelId ?? '')}
-                  onSelect={(v) => onSelectTone3000Model?.(Number(v))}
-                  disabled={!editing}
-                  truncate="start"
-                  aria-label="Capture"
-                />
-                {#if editing}
-                  <IconButton
-                    label="Previous capture"
-                    disabled={variantIndex <= 0}
-                    onclick={() => stepVariant(-1)}
-                  >
-                    <CaretLeftIcon size={13} weight="bold" aria-hidden="true" />
-                  </IconButton>
-                  <IconButton
-                    label="Next capture"
-                    disabled={variantIndex < 0 || variantIndex >= variants.length - 1}
-                    onclick={() => stepVariant(1)}
-                  >
-                    <CaretRightIcon size={13} weight="bold" aria-hidden="true" />
-                  </IconButton>
-                {/if}
-              </div>
-            {/if}
+          <div class="flex min-w-0 flex-1 flex-col">
             <div
               class="grid min-h-(--ctl-cell) items-start justify-center gap-x-2 gap-y-2"
               style={`grid-template-columns: repeat(${cols}, var(--ctl-cell)); grid-template-rows: repeat(${rows}, auto)`}
@@ -1476,24 +1272,6 @@
   {#if editing}
     <div class="module-dock module-dock-bottom">
       <div class="flex shrink-0 items-center gap-1.5">
-        <!-- TONE3000's entry point on the card, leftmost and one press away.
-             It was a row inside the patch menu, which filed "find a tone" under
-             the same control as "load one I already have" and hid it behind an
-             open; a tone is chosen from their catalogue, not from this list, so
-             it gets a button of its own beside the pill. Compact mark only —
-             by the time a module has a dock the drawer has shown the full logo. -->
-        {#if onBrowseTone3000}
-          <button
-            type="button"
-            class="module-t3k-btn"
-            aria-label="Browse TONE3000"
-            onclick={() => onBrowseTone3000?.()}
-            {@attach tooltip('Swap this tone for one from TONE3000')}
-          >
-            <Tone3000Logo variant="mark" height={9} class="shrink-0" />
-            <span>Browse</span>
-          </button>
-        {/if}
         <PatchBar
           bind:open={patchMenuOpen}
           sections={patchSections}
@@ -1505,8 +1283,6 @@
           onCancelPreview={onCancelPatchPreview}
           onRename={onRenamePatch}
           onDelete={onDeletePatch}
-          onSetToneTemplate={onSetTone3000Template}
-          onResetToToneTemplate={onResetToTone3000Template}
         />
         <!-- Module options, docked beside the patch pill rather than in the
              header. Both are module-level actions and this is the one place
@@ -1624,12 +1400,11 @@
                 </button>
               </div>
               <!-- Where this module came from: the drawer tile it would be
-                   dragged out of again (its tone's patch, on a TONE3000
-                   module), scrolled to and pulsed. A slim full-width bar
-                   under the tiles: as visible as they are without being a
-                   fourth, and apart from Remove at the foot. Disabled, with
-                   the reason as its tooltip, when the drawer has no such
-                   tile; aria-disabled so the tooltip still shows. -->
+                   dragged out of again, scrolled to and pulsed. A slim full-width
+                   bar under the tiles: as visible as they are without being a
+                   fourth, and apart from Remove at the foot. Disabled, with the
+                   reason as its tooltip, when the drawer has no such tile;
+                   aria-disabled so the tooltip still shows. -->
               <button
                 class="menu-find"
                 aria-disabled={!!showInDrawerBlocked}
@@ -1779,9 +1554,7 @@
                 {#if module.cardPicture}
                   <RowButton dense onclick={onClearCardPicture}>
                     <ArrowCounterClockwiseIcon size={15} aria-hidden="true" />
-                    <span class="flex-1 truncate">
-                      {module.tone3000?.imageUrl ? "Use the tone's photo" : 'Use plugin picture'}
-                    </span>
+                    <span class="flex-1 truncate"> Use plugin picture </span>
                   </RowButton>
                 {/if}
                 {#if cardCapture !== 'idle'}
@@ -1804,12 +1577,6 @@
                 onChoose={pictureActions.onChoose}
                 onRemove={pictureActions.onRemove}
               />
-              {#if module.tone3000?.imageUrl}
-                <p class="menu-picture-note">
-                  This card shows the tone's photo. This picture is {module.name}'s, shown on its
-                  modules without one.
-                </p>
-              {/if}
             {:else}
               <!-- The back button carries the page's title rather than
                    sitting beside one: the whole strip is the way out, so
@@ -2084,13 +1851,12 @@
       opacity 0.3s ease,
       filter 0.3s ease;
   }
-  /* The title contributes to how wide a card is — that is deliberate, and is
-     why a two-word module name makes a comfortable card. What it must not do is
-     *decide* it: a TONE3000 capture can be called "'02 Vox AC30/6 Top Boost
-     Normal Channel Bright Cap 4", and a card sized to that is a card nothing
-     else in the rack lines up with. Past what fits, the name truncates and the
-     full text lives in the title's tooltip, which the header already shows for
-     a renamed module.
+  /* The title contributes to how wide a card is — that is deliberate, and is why
+     a two-word module name makes a comfortable card. What it must not do is
+     *decide* it: a name can run to a dozen words, and a card sized to that is a
+     card nothing else in the rack lines up with. Past what fits, the name
+     truncates and the full text lives in the title's tooltip, which the header
+     already shows for a renamed module.
 
      Both halves of that are wanted at once — ask for as much width as the name
      needs *up to 22ch*, then take every extra pixel the knob grid below makes
@@ -2150,30 +1916,6 @@
   }
   .module-title-editable:hover {
     color: var(--color-accent);
-  }
-
-  /* The origin mark in the header. A button, because it opens the tone's page;
-     styled as the artwork it sits above rather than as a control, since it is a
-     trademark and must not be recoloured, tinted or given a state of its own —
-     only the surrounding opacity moves. */
-  .tone-mark {
-    display: inline-flex;
-    align-items: center;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-    opacity: 0.85;
-    transition: opacity 0.15s ease;
-  }
-  button.tone-mark:enabled:hover {
-    opacity: 1;
-  }
-  span.tone-mark {
-    cursor: default;
-  }
-  .tone-mark:disabled {
-    cursor: default;
   }
 
   /* The cover (#102): the card's picture full width across its top, the
@@ -2353,7 +2095,6 @@
      panel backing the removed footer band used to provide — otherwise they'd
      read as translucent smudges over the rack background. */
   .module-dock :global(.patch-trigger),
-  .module-dock .module-t3k-btn,
   .module-dock .module-more-btn {
     background: color-mix(in srgb, var(--color-panel-solid) 94%, transparent);
     box-shadow: var(--shadow-panel);
@@ -2637,34 +2378,6 @@
   /* A bound on/off trigger is the one piece of state the menu hides, so the
      button carries it. */
   .module-more-btn.module-more-bound {
-    color: var(--color-accent);
-  }
-
-  /* The TONE3000 button at the other end of the same dock, built to the patch
-     pill's own metrics rather than the kebab's — same font size, same padding,
-     a word of its own — so the two pills are one height without either being
-     told a number. The word is "Browse", not "TONE3000": the mark beside it
-     already says whose catalogue this is, and repeating it would set the
-     wordmark twice in one control. The artwork is never recoloured (see
-     Tone3000Logo), so only the frame and the label react to hover. */
-  .module-t3k-btn {
-    display: inline-flex;
-    gap: 0.375rem;
-    padding: 0.35rem 0.5rem;
-    font-size: 0.7rem;
-    color: var(--color-ink);
-    align-items: center;
-    justify-content: center;
-    border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
-    border-radius: var(--dock-radius, 6px);
-    background: color-mix(in srgb, var(--color-ink) 3%, transparent);
-    cursor: pointer;
-    transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
-  }
-  .module-t3k-btn:hover,
-  .module-t3k-btn:focus-visible {
-    border-color: var(--color-accent);
-    background-color: color-mix(in srgb, var(--color-accent) 15%, var(--color-panel));
     color: var(--color-accent);
   }
 
@@ -3225,15 +2938,14 @@
      scrim and not the panel. The tint stays on the card's border and on the
      controls band.
 
-     At rest a card with a cover shows its picture and nothing over it: the
-     name, the T3K mark and the power switch appear, with their scrim, while
-     the card is hovered or holds focus (a rename, a keyboard user), while one
-     of its menus is open, while it is being dragged — and always on a missing
-     module, whose badge is that state's one marker. The picture already says
-     which module this is; the title is the detail. A card with no
-     picture keeps its header in view as always. `visibility` follows
-     `opacity` so the hidden header takes no clicks — the picture under it
-     does. */
+     At rest a card with a cover shows its picture and nothing over it: the name,
+     and the power switch appear, with their scrim, while the card is hovered or
+     holds focus (a rename, a keyboard user), while one of its menus is open,
+     while it is being dragged — and always on a missing module, whose badge is
+     that state's one marker. The picture already says which module this is; the
+     title is the detail. A card with no picture keeps its header in view as
+     always. `visibility` follows `opacity` so the hidden header takes no clicks —
+     the picture under it does. */
   .module-panel.module-panel .module-cover > .module-header {
     position: relative;
     z-index: 2;

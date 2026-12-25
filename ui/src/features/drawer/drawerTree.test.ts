@@ -46,16 +46,6 @@ const pkg = (over: Partial<CataloguePackage> & { id: string }): CataloguePackage
   ...over,
 });
 
-const tone = (gear: string) => ({
-  toneId: 1,
-  modelId: 1,
-  title: 't',
-  format: 'nam',
-  file: 'f',
-  gear,
-  creator: { username: 'u' },
-});
-
 /** The usual call: patches and plugins, no packages, no tags, no filter. */
 const build = (input: {
   patches?: Patch[];
@@ -63,11 +53,10 @@ const build = (input: {
   packages?: CataloguePackage[];
   tags?: Partial<DrawerTagState>;
   favoritesSort?: FavoritesSort;
-  /** `tags` are the Patches tab's chosen tags, `toneTags` the TONE3000 tab's,
-      `pluginTags` the Plugins tab's. */
+  /** `tags` are the Patches tab's chosen tags, `pluginTags` the
+      Plugins tab's. */
   filter?: Partial<Omit<DrawerFilter, 'tags'>> & {
     tags?: string[];
-    toneTags?: string[];
     pluginTags?: string[];
   };
 }): DrawerTree =>
@@ -80,7 +69,6 @@ const build = (input: {
       ...NO_FILTER,
       ...input.filter,
       tags: {
-        tone3000: input.filter?.toneTags ?? [],
         patches: input.filter?.tags ?? [],
         plugins: input.filter?.pluginTags ?? [],
       },
@@ -96,31 +84,12 @@ const ids = (bar: DrawerBar<{ id: string }>) =>
   bar.headings.flatMap((h) => h.items.map((i) => i.id));
 
 describe('buildDrawerTree — automatic headings', () => {
-  it('puts TONE3000 downloads on their own bar by gear, and the rest on Patches', () => {
+  it('chips only the tags the patches carry', () => {
     const tree = build({
-      patches: [
-        patch({ id: 'pack1', readOnly: true }),
-        patch({ id: 't1', tone3000: tone('pedal') }),
-        patch({ id: 'mine' }),
-        patch({ id: 't2', tone3000: tone('amp') }),
-      ],
-      packages: [pkg({ id: 'pack1', name: 'JTM45' })],
-    });
-    expect(labels(tree.patches)).toEqual(['My patches', 'Pack · JTM45']);
-    // The tab names TONE3000, so a heading is the gear alone.
-    expect(labels(tree.tone3000)).toEqual(['Amp', 'Pedal']);
-    expect(ids(tree.tone3000)).toEqual(['t2', 't1']);
-    expect(tree.tone3000.total).toBe(2);
-    expect(tree.patches.total).toBe(2);
-  });
-
-  it('chips on each patch bar only the tags its own patches carry', () => {
-    const tree = build({
-      patches: [patch({ id: 'mine' }), patch({ id: 't', tone3000: tone('amp') })],
-      tags: { patchTags: { mine: ['Clean'], t: ['Heavy'] } },
+      patches: [patch({ id: 'mine' })],
+      tags: { patchTags: { mine: ['Clean'], gone: ['Heavy'] } },
     });
     expect(own(tree.patches).map((c) => c.tag)).toEqual(['Clean']);
-    expect(own(tree.tone3000).map((c) => c.tag)).toEqual(['Heavy']);
   });
 
   it('ignores a category for the heading — it is a tag now', () => {
@@ -233,18 +202,6 @@ describe('buildDrawerTree — tags and favourites', () => {
     expect(searched.favorites.keys).toEqual(['patch:crunch', 'plugin:vst3/Comp', 'patch:lead']);
   });
 
-  it('puts the starred TONE3000 card among the favourites, and keeps it for its own search', () => {
-    const tags = { favoritePatches: ['lead'], favoriteTone3000: true };
-    const tree = build({ patches: [patch({ id: 'lead', name: 'Lead' })], tags });
-    expect(tree.favorites.items.map((i) => i.kind)).toEqual(['patch', 'tone3000']);
-    expect(tree.favorites.total).toBe(2);
-    const searched = build({ patches: [], tags, filter: { query: 'captures' } });
-    expect(searched.favorites.items.map((i) => i.kind)).toEqual(['tone3000']);
-    const other = build({ patches: [], tags, filter: { query: 'fuzz' } });
-    expect(other.favorites.items).toEqual([]);
-    expect(build({ patches: [] }).favorites.total).toBe(0);
-  });
-
   it('lists two copies of one plugin once', () => {
     const tree = build({
       plugins: [
@@ -346,23 +303,11 @@ describe('buildDrawerTree — maker tags', () => {
 
 describe('buildDrawerTree — heading tags', () => {
   const patches = [
-    patch({ id: 't1', tone3000: tone('pedal') }),
-    patch({ id: 't2', tone3000: tone('amp-cab') }),
-    patch({ id: 't3', tone3000: tone('pedal') }),
     patch({ id: 'mine' }),
     patch({ id: 'pack1', readOnly: true }),
     patch({ id: 'gone', readOnly: true }),
   ];
   const packages = [pkg({ id: 'pack1', name: 'JTM45' })];
-
-  it('chips each TONE3000 gear present, in heading order, after the user’s tags', () => {
-    const tree = build({ patches, packages, tags: { patchTags: { t1: ['Fender'] } } });
-    expect(tree.tone3000.chips).toEqual([
-      { tag: 'Fender', count: 1, selected: false },
-      { tag: 'Amp + Cab', count: 1, selected: false, auto: 'gear' },
-      { tag: 'Pedal', count: 2, selected: false, auto: 'gear' },
-    ]);
-  });
 
   it('chips My patches and each pack on the Patches tab, in heading order', () => {
     expect(build({ patches, packages }).patches.chips).toEqual([
@@ -372,28 +317,16 @@ describe('buildDrawerTree — heading tags', () => {
     ]);
   });
 
-  it('narrows to a gear like any tag, OR with the others', () => {
-    const pedals = build({ patches, packages, filter: { toneTags: ['Pedal'] } });
-    expect(ids(pedals.tone3000)).toEqual(['t1', 't3']);
+  it('narrows to a heading like any tag, OR with the others', () => {
+    const packs = build({ patches, packages, filter: { tags: ['JTM45'] } });
+    expect(ids(packs.patches)).toEqual(['pack1']);
     const both = build({
       patches,
       packages,
-      tags: { patchTags: { t2: ['Fender'] } },
-      filter: { toneTags: ['Pedal', 'Fender'] },
+      tags: { patchTags: { mine: ['Fender'] } },
+      filter: { tags: ['JTM45', 'Fender'] },
     });
-    expect(ids(both.tone3000)).toEqual(['t1', 't2', 't3']);
-  });
-
-  it('drops a gear chip once no tone of that gear is left', () => {
-    const tree = build({ patches: patches.filter((p) => p.id !== 't2'), packages });
-    expect(tree.tone3000.chips.map((c) => c.tag)).toEqual(['Pedal']);
-  });
-
-  it('shows a user tag of the same name once, as the user’s', () => {
-    const tree = build({ patches, packages, tags: { patchTags: { t2: ['Pedal'] } } });
-    expect(tree.tone3000.chips.filter((c) => c.tag === 'Pedal')).toEqual([
-      { tag: 'Pedal', count: 3, selected: false },
-    ]);
+    expect(ids(both.patches)).toEqual(['mine', 'pack1']);
   });
 });
 
@@ -484,10 +417,8 @@ describe('buildDrawerTree — plugin format', () => {
 });
 
 describe('the open bar', () => {
-  it('opens Patches until the user chooses, then TONE3000, or Plugins when there are none', () => {
+  it('opens Patches until the user chooses, or Plugins when there are none', () => {
     expect(resolveOpenBar(null, build({ patches: [patch({ id: 'a' })] }))).toBe('patches');
-    const tones = build({ patches: [patch({ id: 't', tone3000: tone('amp') })] });
-    expect(resolveOpenBar(null, tones)).toBe('tone3000');
     expect(resolveOpenBar(null, build({ plugins: [{ id: 'p', name: 'P' }] }))).toBe('plugins');
   });
 
@@ -508,8 +439,6 @@ describe('the open bar', () => {
     expect(barWith(tree, new Set(['p']))).toBe('plugins');
     expect(barWith(tree, new Set(['a', 'p']))).toBe('patches');
     expect(barWith(tree, new Set(['zzz']))).toBe(undefined);
-    const tones = build({ patches: [patch({ id: 'a' }), patch({ id: 't', tone3000: tone('x') })] });
-    expect(barWith(tones, new Set(['t']))).toBe('tone3000');
   });
 });
 

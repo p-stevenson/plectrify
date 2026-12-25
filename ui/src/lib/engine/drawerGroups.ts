@@ -1,4 +1,3 @@
-import { tone3000Category } from './tone3000';
 import type { CataloguePackage } from './catalogue';
 import { byName } from './patches';
 import type { Patch, PluginInfo } from './types';
@@ -10,7 +9,7 @@ import type { Patch, PluginInfo } from './types';
  * component stays presentation and this stays testable.
  *
  * **Every heading is automatic.** Nobody files anything: a patch is either
- * the user's own, a TONE3000 download (by its gear), or part of a pack (by the
+ * the user's own, or part of a pack (by the
  * package that installed it), and a plugin sits under its maker. What the user
  * adds on top is tags, which filter rather than file (drawerTags.ts). Headings
  * used to be typed categories with hand-ordered tiles under each; that was a
@@ -82,37 +81,27 @@ function packageForPatch(
 }
 
 /** Which automatic heading a patch sits under. */
-export type PatchHeadingKind = 'mine' | 'tone3000' | 'pack';
+export type PatchHeadingKind = 'mine' | 'pack';
 
 /** One heading's patches — the shape both the drawer and a module's patch
-    menu list. `key` is stable for a heading; `label` is how a menu prints it.
-    A TONE3000 heading also carries its gear alone (`detail`), since the
-    drawer draws TONE3000's wordmark in place of the word. */
+    menu list. `key` is stable for a heading; `label` is how a menu prints it. */
 export interface PatchGroup {
   key: string;
   kind: PatchHeadingKind;
   label: string;
-  detail?: string;
   patches: Patch[];
 }
 
 /** The heading a patch sits under. First answer wins:
 
-    1. A TONE3000 download, by its gear — "TONE3000 · Amp + Cab". Before the
-       pack test, though no pack ships one: a tone's credit is what the
-       heading is for.
-    2. A pack's patch (`readOnly`), by the package that installed it —
+    1. A pack's patch (`readOnly`), by the package that installed it —
        "Pack · JTM45". A pack this build's catalogue does not list (withdrawn
        since it was installed) still sits with the packs, under "Packs".
-    3. Everything else is the user's own: "My patches". */
+    2. Everything else is the user's own: "My patches". */
 export function patchHeading(
   patch: Patch,
   packages: readonly CataloguePackage[],
 ): Omit<PatchGroup, 'patches'> {
-  if (patch.tone3000) {
-    const [root, gear] = tone3000Category(patch.tone3000);
-    return { key: `tone3000:${gear}`, kind: 'tone3000', label: `${root} · ${gear}`, detail: gear };
-  }
   if (patch.readOnly) {
     const pkg = packageForPatch(patch, packages);
     return pkg
@@ -123,11 +112,9 @@ export function patchHeading(
 }
 
 /** The automatic tag a patch carries, named after its heading without the
-    prefix the tab already says: a TONE3000 download's gear ("Pedal"), a
-    pack's name ("JTM45", or "Packs" for one the catalogue no longer lists),
+    prefix the tab already says: a pack's name ("JTM45", or "Packs" for one the catalogue no longer lists),
     or "My patches". Never stored — it is the heading, as a filter chip. */
 export function patchHeadingTag(patch: Patch, packages: readonly CataloguePackage[]): string {
-  if (patch.tone3000) return tone3000Category(patch.tone3000)[1];
   if (patch.readOnly) return packageForPatch(patch, packages)?.name ?? 'Packs';
   return MY_PATCHES_HEADING;
 }
@@ -135,8 +122,7 @@ export function patchHeadingTag(patch: Patch, packages: readonly CataloguePackag
 const headingCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 /** The patches under their headings, in the drawer's reading order: the
-    user's own first (what they made is what they reach for), then TONE3000
-    by gear, then the packs, each run A–Z by heading. Within a heading the
+    user's own first (what they made is what they reach for), then the packs, each run A–Z by heading. Within a heading the
     patches sort by name — a pack's authored `order` first, as everywhere
     (`byName`). */
 export function patchGroups(
@@ -150,7 +136,7 @@ export function patchGroups(
     if (group) group.patches.push(patch);
     else groups.set(heading.key, { ...heading, patches: [patch] });
   }
-  const rank = { mine: 0, tone3000: 1, pack: 2 } as const;
+  const rank = { mine: 0, pack: 1 } as const;
   return [...groups.values()]
     .map((group) => ({ ...group, patches: [...group.patches].sort(byName) }))
     .sort((a, b) => rank[a.kind] - rank[b.kind] || headingCollator.compare(a.label, b.label));

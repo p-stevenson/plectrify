@@ -30,7 +30,6 @@ import type {
   Scene,
   SceneState,
   StatusState,
-  TemplateParamValue,
   SwitchLabels,
 } from './types';
 import { looperSessionName, normalizeLooperSessions, pruneLooperSessions } from './looperSessions';
@@ -55,7 +54,6 @@ import { moveModuleInRack, resolveInsert, swapModulesInRack } from './rackMove';
 import {
   byName,
   mergePatches,
-  patchTitleOverride,
   storedFromModule,
   storedLookChange,
   patchLookOf,
@@ -84,19 +82,9 @@ import type {
   InstallProgress,
   CatalogueState,
 } from './catalogue';
-import type {
-  Tone3000InstallEvent,
-  Tone3000Model,
-  Tone3000Provenance,
-  Tone3000State,
-  Tone3000Tone,
-} from './tone3000';
-import { findTone3000Patch, NAM_PLUGIN_NAME, patchesMissingCaptures } from './tone3000';
-import { MOCK_TONES, mockModelsFor } from './tone3000Fixtures';
 import { nextRigName } from './rigNames';
 import { captureScene, isSceneArray, reconcileScenes, remapSceneIds } from './scenes';
 import { uid } from './ids';
-import { knobsFromTemplate } from './toneTemplate';
 import {
   SPECTRUM_BANDS,
   normalizeCustomBackgrounds,
@@ -177,7 +165,7 @@ async function mockCopies(
 const SHIPPED_PATCHES: Record<string, StoredPatch> = {
   'amalgam-jtm45': {
     name: 'JTM45',
-    pluginName: NAM_PLUGIN_NAME,
+    pluginName: 'NeuralAmpModeler',
     knobs: [
       { paramIndex: 1, label: 'Input', pos: 0 },
       { paramIndex: 3, label: 'Bass', pos: 1 },
@@ -1935,9 +1923,8 @@ export class MockEngine implements EngineBridge {
       // module has none of its own to keep. A patch with no title override
       // still names the card: the drawer tile showed the patch's name, and
       // the drop must produce the module the tile promised.
-      displayName: patchTitleOverride(patch) ?? patch.name,
+      displayName: patch.displayName ?? patch.name,
       ...applyLookChange(module, patchLookOf(patch)),
-      tone3000: patch.tone3000,
       params: withMockState(knobsFromPatch(patch), patch.state),
     };
   }
@@ -2512,7 +2499,7 @@ export class MockEngine implements EngineBridge {
     const mod = this.rack.find((m) => m.id === moduleId);
     if (!mod) return null;
     const id = uid('patch');
-    const doc = { ...storedFromModule(mod, name), tone3000: mod.tone3000, state: mockStateOf(mod) };
+    const doc = { ...storedFromModule(mod, name), state: mockStateOf(mod) };
     this.writePatch(id, doc);
     this.retitleModule(moduleId, doc.name);
     return id;
@@ -2531,7 +2518,6 @@ export class MockEngine implements EngineBridge {
     this.writePatch(patchId, {
       ...storedFromModule(mod, existing.name),
       category: existing.category,
-      tone3000: existing.tone3000,
       state: mockStateOf(mod),
     });
     this.retitleModule(moduleId, existing.name);
@@ -2569,32 +2555,6 @@ export class MockEngine implements EngineBridge {
     this.restorePreview();
   }
 
-  resetKnobsToToneTemplate(moduleId: string): void {
-    // JuceEngine's twin: the module's own mapping, never a preview's.
-    this.settlePreview(moduleId);
-    const { tone3000TemplateKnobs, tone3000TemplateValues } = this.appSettings;
-    const values = new Map(tone3000TemplateValues.map((v) => [v.paramIndex, v.value]));
-    this.rack = this.rack.map((m) => {
-      if (m.id !== moduleId) return m;
-      const exposed = (paramIndex: number) => m.availableParams.some((p) => p.index === paramIndex);
-      const live = new Map(m.params.map((p) => [p.paramIndex, p.value]));
-      const params = knobsFromTemplate(
-        tone3000TemplateKnobs.filter((k) => exposed(k.paramIndex)),
-        m.params,
-        () => uid('knob'),
-      ).map((k): MappedParam => {
-        const bool = isBooleanParam(k.label);
-        // The template's setting where it has one; otherwise the value the
-        // parameter already had — this engine keeps values per knob, the real
-        // one per parameter, and an unmapped parameter keeps its own there.
-        const value = values.get(k.paramIndex) ?? live.get(k.paramIndex) ?? (bool ? 0 : 0.5);
-        return { ...k, value, text: valueText(k.label, value), isBoolean: bool };
-      });
-      return { ...m, params };
-    });
-    this.emit();
-  }
-
   /** End any preview running on `moduleId` before a capture reads the module â€”
       what is captured must be the module's own state, never the try-on. */
   private settlePreview(moduleId: string): void {
@@ -2621,9 +2581,8 @@ export class MockEngine implements EngineBridge {
         : {
             ...m,
             // The card's look travels with the mapping; a patch that carries
-            // neither leaves the module's own name and colour alone. A TONE3000
-            // patch always names the card â€” the tone is its identity.
-            displayName: patchTitleOverride(patch) ?? m.displayName,
+            // neither leaves the module's own name and colour alone.
+            displayName: patch.displayName ?? m.displayName,
             // A look field the patch sets to its default outright ("none",
             // picked on the drawer tile) clears the card's instead.
             ...applyLookChange(
@@ -2636,9 +2595,6 @@ export class MockEngine implements EngineBridge {
               },
               patchLookOf(patch),
             ),
-            // Unconditional, unlike the look: this is which tone is playing
-            // now, so an ordinary patch loaded over a TONE3000 one clears it.
-            tone3000: patch.tone3000,
             cardPicture: patch.cardPicture,
             params: withTone
               ? withMockState(knobsFromPatch(patch), patch.state)
@@ -2711,243 +2667,6 @@ export class MockEngine implements EngineBridge {
     if (this.status.persistenceError === key) return;
     this.status = { ...this.status, persistenceError: key };
     this.emitStatus();
-  }
-
-  // --- TONE3000 -------------------------------------------------------------
-  // A scripted stand-in for the real integration: no network, no account, no
-  // files. Browsing happens in a native window there is no equivalent of here,
-  // so the mock plays the user's part too â€” it picks a tone and installs it, so
-  // the splash, the install progress, the drawer tile and the missing-capture
-  // repair can all be driven in the browser.
-
-  private tone3000: Tone3000State = {
-    connected: false,
-    pending: false,
-    apiAccess: 'none',
-    splashSeen: false,
-    downloads: [],
-  };
-  private tone3000Listeners = new Set<(state: Tone3000State) => void>();
-  private tone3000InstallListeners = new Set<(event: Tone3000InstallEvent) => void>();
-
-  subscribeTone3000(listener: (state: Tone3000State) => void): () => void {
-    this.tone3000Listeners.add(listener);
-    listener(this.tone3000);
-    return () => this.tone3000Listeners.delete(listener);
-  }
-
-  refreshTone3000(): void {
-    this.emitTone3000();
-  }
-
-  private emitTone3000(): void {
-    for (const l of this.tone3000Listeners) l(this.tone3000);
-  }
-
-  tone3000Browse(options?: {
-    moduleId?: string;
-    pluginId?: string;
-    architecture?: string;
-    /** Accepted for the contract; the mock's patch state is a token, so there
-        is no plugin state for the values to be written into. */
-    templateValues?: TemplateParamValue[];
-  }): void {
-    // The real thing opens TONE3000's own window and waits on the user. There
-    // is no window here, so the mock plays the whole thing through: connect,
-    // pick a tone, download it. That is the flow the app now has â€” one click
-    // and a patch appears â€” so it is the flow the browser dev loop reproduces.
-    this.tone3000 = { ...this.tone3000, pending: true };
-    this.emitTone3000();
-
-    setTimeout(() => {
-      this.tone3000 = {
-        ...this.tone3000,
-        pending: false,
-        connected: true,
-        apiAccess: 'prompt',
-        user: { id: '1', username: 'you', avatarUrl: MOCK_TONES[0].creator.avatarUrl },
-      };
-      this.emitTone3000();
-
-      // A different tone each time, so repeated clicks build a drawer full of
-      // them rather than re-downloading one.
-      const tone = MOCK_TONES[this.mockToneIndex++ % MOCK_TONES.length];
-      // The standard-size model, which is what the engine's own rule
-      // (Tone3000Library::chooseModel) arrives at for these fixtures. Not
-      // reimplemented here: one copy of that rule, on the side that runs it.
-      const model = mockModelsFor(tone.id)[0];
-      this.installMockTone(tone, model, options?.moduleId);
-    }, 500);
-  }
-
-  /** Which tone the next browse lands on. The mock's stand-in for a person
-      choosing one. */
-  private mockToneIndex = 0;
-
-  private installMockTone(tone: Tone3000Tone, model: Tone3000Model, moduleId?: string): void {
-    const runId = uid('t3k');
-    const total = 4_200_000;
-    let received = 0;
-
-    const provenance: Tone3000Provenance = {
-      toneId: tone.id,
-      modelId: model.id,
-      title: tone.title,
-      gear: tone.gear,
-      format: tone.format,
-      modelName: model.name,
-      size: model.size,
-      architecture: model.architecture,
-      creator: tone.creator,
-      license: tone.license,
-      url: tone.url,
-      imageUrl: tone.imageUrl,
-      file: `${tone.format === 'ir' ? 'ir' : 'nam'}/${tone.id}-${model.id}.${
-        tone.format === 'ir' ? 'wav' : 'nam'
-      }`,
-      downloadedAt: new Date().toISOString(),
-    };
-
-    const tick = () => {
-      received = Math.min(total, received + total / 6);
-      this.emitTone3000Install({ runId, stage: 'downloading', received, total, title: tone.title });
-      if (received < total) return void setTimeout(tick, 180);
-
-      this.emitTone3000Install({ runId, stage: 'building', title: tone.title });
-      setTimeout(() => {
-        const module = moduleId ? this.rack.find((m) => m.id === moduleId) : undefined;
-
-        // The same tone twice is one patch â€” JuceEngine's twin, with the doc in
-        // hand rather than off disk, so there is no unreadable-document case.
-        const existing = findTone3000Patch(
-          Object.entries(this.storedPatches).map(([id, doc]) => ({ id, tone3000: doc.tone3000 })),
-          provenance,
-        );
-        const patchId = existing?.id ?? uid('patch');
-        const stored = existing ? this.storedPatches[existing.id] : undefined;
-
-        if (stored) {
-          // Only the take is written through, and only when the user picked
-          // another one; everything else in the document is theirs.
-          if (stored.tone3000?.modelId !== provenance.modelId)
-            this.writePatch(patchId, {
-              ...stored,
-              state: `mock-t3k:${tone.id}-${model.id}`,
-              tone3000: { ...provenance, models: provenance.models ?? stored.tone3000?.models },
-            });
-        } else {
-          const base = module
-            ? storedFromModule(module, provenance.title)
-            : { name: provenance.title, pluginName: NAM_PLUGIN_NAME, knobs: [] };
-          this.writePatch(patchId, {
-            ...base,
-            // The user's template (Settings â†’ TONE3000), copied â€” JuceEngine's twin.
-            knobs:
-              base.knobs.length > 0
-                ? base.knobs
-                : this.appSettings.tone3000TemplateKnobs.map((k) => ({ ...k })),
-            name: provenance.title,
-            // Never the capturing module's name â€” see JuceEngine's twin.
-            displayName: undefined,
-            state: `mock-t3k:${tone.id}-${model.id}`,
-            tone3000: provenance,
-          });
-        }
-
-        this.tone3000 = {
-          ...this.tone3000,
-          downloads: [
-            ...this.tone3000.downloads.filter((d) => d.file !== provenance.file),
-            { toneId: tone.id, modelId: model.id, file: provenance.file, bytes: total },
-          ],
-        };
-
-        this.emitTone3000Install({ runId, stage: 'done', patchId });
-        // The reconcile push, after the stream â€” the page believes this.
-        this.emitTone3000();
-        if (moduleId) this.loadPatch(moduleId, patchId);
-      }, 300);
-    };
-
-    setTimeout(tick, 120);
-  }
-
-  tone3000Disconnect(): void {
-    // Downloads survive a disconnect, exactly as they do natively: the models
-    // and the patches made from them are the user's.
-    this.tone3000 = { ...this.tone3000, connected: false, apiAccess: 'none', user: undefined };
-    this.emitTone3000();
-  }
-
-  tone3000SplashSeen(): void {
-    this.tone3000 = { ...this.tone3000, splashSeen: true };
-    this.emitTone3000();
-  }
-
-  async tone3000SelectModel(moduleId: string, modelId: number): Promise<boolean> {
-    // No files and no plugin state here, so the switch is the bookkeeping half
-    // alone: the card says it is playing the other capture, which is what the
-    // browser dev loop needs to exercise the switcher.
-    const module = this.rack.find((m) => m.id === moduleId);
-    const variant = module?.tone3000?.models?.find((v) => v.modelId === modelId);
-    if (!module?.tone3000 || !variant) return false;
-
-    this.rack = this.rack.map((m) =>
-      m.id !== moduleId
-        ? m
-        : {
-            ...m,
-            tone3000: {
-              ...m.tone3000!,
-              modelId,
-              modelName: variant.name,
-              size: variant.size,
-              architecture: variant.architecture,
-              file: variant.file,
-            },
-          },
-    );
-    this.emit();
-    return true;
-  }
-
-  tone3000CancelInstall(): void {}
-
-  subscribeTone3000Install(listener: (event: Tone3000InstallEvent) => void): () => void {
-    this.tone3000InstallListeners.add(listener);
-    return () => this.tone3000InstallListeners.delete(listener);
-  }
-
-  private emitTone3000Install(event: Tone3000InstallEvent): void {
-    for (const l of this.tone3000InstallListeners) l(event);
-  }
-
-  async tone3000Repair(patchId: string): Promise<boolean> {
-    const doc = this.storedPatches[patchId];
-    if (!doc?.tone3000) return false;
-    this.tone3000 = {
-      ...this.tone3000,
-      downloads: [
-        ...this.tone3000.downloads.filter((d) => d.file !== doc.tone3000!.file),
-        {
-          toneId: doc.tone3000.toneId,
-          modelId: doc.tone3000.modelId,
-          file: doc.tone3000.file,
-          bytes: 4_200_000,
-        },
-      ],
-    };
-    this.emitTone3000();
-    return true;
-  }
-
-  async tone3000Verify(): Promise<Set<string>> {
-    const have = new Set(this.tone3000.downloads.map((d) => d.file));
-    const patches = mergePatches(patchList(this.storedPatches), SHIPPED_LIST);
-    const missing = patches
-      .map((p) => p.tone3000?.file)
-      .filter((f): f is string => !!f && !have.has(f));
-    return patchesMissingCaptures(patches, missing);
   }
 
   private persistPatches(): void {

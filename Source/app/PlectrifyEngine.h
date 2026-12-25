@@ -13,7 +13,6 @@
 #include "PluginThumbnailStore.h"
 #include "RackProcessor.h"
 #include "StandbyController.h"
-#include "Tone3000Service.h"
 
 #include <atomic>
 #include <functional>
@@ -25,9 +24,8 @@
 
 /**
     Everything of Plectrify that is the same whether it runs standalone or as a
-    VST3 plugin: the rack graph, the plugin library and catalogue, the TONE3000
-    slice, rig capture/apply, Auto Standby's policy hookup, the sandboxed file
-    I/O — and both directions of the event-only bridge to the Svelte UI.
+    VST3 plugin: the rack graph, the plugin library and catalogue, rig
+    capture/apply, Auto Standby's policy hookup, the sandboxed file I/O — and both directions of the event-only bridge to the Svelte UI.
 
     Deliberately not a juce::Component. A plugin editor is created and
     destroyed freely while audio keeps running, so the engine outlives any
@@ -277,28 +275,16 @@ private:
         state (tens of megabytes with a few captures loaded) on every save. */
     void handleCaptureModuleState (const juce::var& payload);
     void handleApplyModuleState (const juce::var& payload);
-    /** The state alone, for callers that already know which module they mean.
-        Shared by handleCaptureModuleState and the TONE3000 service, so a tone
-        swap starts from exactly what a patch save would have captured. */
+    /** One module's state alone, or empty if there is no such module. */
     juce::String captureStateOf (const juce::String& moduleId,
                                  juce::String* pluginName = nullptr,
                                  juce::String* pluginVersion = nullptr) const;
-    /** Instantiate a plugin off the graph purely to read its factory state, with
-        NAM's own noise gate switched off and the user's tone template values
-        (`{ paramIndex, value }` entries from the page) applied, and parameter list. The TONE3000 panel
-        needs this when a tone is turned into a patch with no module to start
-        from; it is the alternative to shipping a template blob that would rot
-        against the plugin's version. */
-    void captureFactoryState (const juce::String& pluginId,
-                              const juce::var& templateValues,
-                              std::function<void (juce::String, juce::var)> onDone);
     /** The scanned Neural Amp Modeler's plugin id, or empty if no scan has
         found one yet. Matched on the plugin's own name the same loose way the
         UI does — it reports itself as "NeuralAmpModeler" and is written
         "Neural Amp Modeler" nearly everywhere else, and spacing is not
-        identity. Used by the TONE3000 service, which needs a plugin to build a
-        capture's state into and can no longer be told "install it first": it
-        ships with Plectrify. */
+        identity. Tells scanBundledPluginsIfNeeded whether the shipped copy is
+        already known. */
     juce::String findNamPluginId();
     /** Scan the shipped plugin directory alone, and only when what it contains
         is not in the cache yet.
@@ -721,11 +707,6 @@ private:
        #endif
     };
     RackProcessor       rack;
-
-    // TONE3000. Destroyed in the engine's destructor, which the shell runs
-    // before the web view's: on Windows the sign-in window owns a second
-    // WebView2 environment whose COM release is asynchronous.
-    std::unique_ptr<Tone3000Service> tone3000;
 
     // Looper session archive (WAVs under looper-sessions/). Completion
     // callbacks are WeakReference-guarded, so destruction order against the

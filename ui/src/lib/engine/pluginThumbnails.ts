@@ -14,8 +14,7 @@ import { visiblePlugins } from './hiddenPlugins';
  * to another folder keeps its picture.
  *
  * A module card shows the same picture (issue #84), unless the card's own
- * choice or the global setting hides it, and a TONE3000 tone's photo wins over
- * it. The picture's actions live on the drawer's plugin entries.
+ * choice or the global setting hides it. The picture's actions live on the drawer's plugin entries.
  *
  * A capture or choice the user asked for also reports how it went, so the
  * drawer's picture menu can say "capturing…" and, when it did not work, why.

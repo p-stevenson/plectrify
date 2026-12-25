@@ -148,20 +148,6 @@ public:
         file sandbox. */
     static juce::File contentDirectory (const juce::String& installDir);
 
-    /** Create `directory` and every level of it up to the content root with
-        the semantics that root needs: on macOS, mode 1777 like /Users/Shared
-        itself, so any account may add something of its own and the sticky bit
-        keeps each able to remove only what it owns. Created through the stock
-        umask it would be 0755 and owned by whichever account installed first,
-        and no second account could add a package — or a TONE3000 download —
-        beside it without elevation. Windows' ProgramData carries an equivalent
-        ACL already, so this is a no-op there.
-
-        Public because the TONE3000 downloads folder is a second writer under
-        the same root and must establish exactly the same semantics; two copies
-        of this rule would be one too many. */
-    static void createSharedContentDirectory (const juce::File& directory);
-
     /** The bundles, joined with how much of each is on disk. */
     std::vector<BundleItem> getBundles() const;
 
@@ -238,6 +224,16 @@ public:
     static bool isInstalledFromCatalogue (const juce::String& id);
 
 private:
+    /** Create `directory` and every level of it up to the content root with
+        the semantics that root needs: on macOS, mode 1777 like /Users/Shared
+        itself, so any account may add something of its own and the sticky bit
+        keeps each able to remove only what it owns. Created through the stock
+        umask it would be 0755 and owned by whichever account installed first,
+        and no second account could add a package
+        beside it without elevation. Windows' ProgramData carries an equivalent
+        ACL already, so this is a no-op there. */
+    static void createSharedContentDirectory (const juce::File& directory);
+
     struct InstallOutcome
     {
         Stage stage = Stage::failed;

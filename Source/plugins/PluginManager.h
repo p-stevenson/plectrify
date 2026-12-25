@@ -88,10 +88,7 @@ public:
         That one holds plugins the user chose to install, in a folder they own,
         which other hosts can see and which survives uninstalling Plectrify. This
         one is part of the application: read-only, never listed by the Packages
-        panel, and gone when the app is. Neural Amp Modeler lives here because
-        every TONE3000 tone is a capture that loads into it — a catalogue of
-        captures with nothing to play them in is not a product, so it is not
-        something to ask the user to go and fetch.
+        panel, and gone when the app is.
 
         Empty in a plain Debug build unless PLECTRIFY_BUNDLED_PLUGIN_DIR points
         somewhere (see CMakeLists.txt); the dev loop otherwise finds whatever is

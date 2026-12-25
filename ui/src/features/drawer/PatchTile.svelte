@@ -7,7 +7,6 @@
     PlugIcon,
     TagIcon,
     TrashIcon,
-    WarningIcon,
   } from 'phosphor-svelte';
   import type { Snippet } from 'svelte';
   import type { DrawerPluginSize, Patch, RackPictures } from '../../lib/engine/types';
@@ -17,43 +16,36 @@
   import Popover from '../../lib/components/Popover.svelte';
   import LookPicker from '../module/LookPicker.svelte';
   import ModuleGlyph from '../../lib/components/icons/ModuleGlyph.svelte';
-  import { patchTitleOverride } from '../../lib/engine/patches';
   import InlineRenameInput from '../../lib/components/InlineRenameInput.svelte';
   import RowButton from '../../lib/components/RowButton.svelte';
   import TileCorner from './TileCorner.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
-  import Tone3000Badge from '../tone3000/Tone3000Badge.svelte';
 
   /**
    * One patch in the module drawer, drawn like a module card with its cover
-   * showing: a tone's photo fills the tile edge to edge, a plugin's picture is
-   * whole and padded, and the title and one line below it sit on the same
-   * black scrim the rack lays over a card's cover. No header or footer bar; every tile at a size is the same size
-   * (`patchCoverBox`), so a row of them lines up whatever pictures they show.
-   * Purely presentational — the full ModuleCard is interactive down to every
-   * knob, and none of that belongs in a picker tile. The patch's colour is
-   * its edge and its icon's colour, as on a tinted card; its style variant
-   * makes that edge stronger or plainer.
+   * showing: the picture is whole and padded, and the title and one line below
+   * it sit on the same black scrim the rack lays over a card's cover. No header
+   * or footer bar; every tile at a size is the same size (`patchCoverBox`), so
+   * a row of them lines up whatever pictures they show. Purely presentational —
+   * the full ModuleCard is interactive down to every knob, and none of that
+   * belongs in a picker tile. The patch's colour is its edge and its icon's
+   * colour, as on a tinted card; its style variant makes that edge stronger or
+   * plainer.
    *
    * The picture says which plugin the patch is for (issue #90): the plugin's
    * own picture, under the card's rule for whether it shows (the patch's
    * Picture choice, overridden by Settings → Rack pictures), with the
-   * plugin's name on the line below. A TONE3000 patch shows its **tone's
-   * photograph** instead — every one of them is the same plugin, while the
-   * picture of the amp is the whole reason someone reaches for one over
-   * another — and its credit on that line, which TONE3000's terms ask for.
+   * plugin's name on the line below.
    * No picture, or one that will not load, leaves a quiet placeholder above
    * the caption, which then sits on the tile's own panel. At small the drawer
-   * lists names only: the tile is one line — grip, icon or T3K mark, title —
+   * lists names only: the tile is one line — grip, icon, title —
    * filling its cell of the drawer's even grid, like the plugins beside it.
    *
-   * The line below the title names the plugin until the patch has tags,
-   * which then take its place (a TONE3000 tone keeps its credit there). A
-   * click on the tile opens its tag menu. Two buttons sit in its top-right
-   * corner on hover: a ⋯ menu (Rename, Look…, Tags…, Delete; a pack patch's
-   * Tags… and Show package) and the star, which stays lit while the patch is
-   * a favourite. A right-click opens the same menu.
-   */
+   * The line below the title names the plugin until the patch has tags, which
+   * then take its place. A click on the tile opens its tag menu. Two buttons
+   * sit in its top-right corner on hover: a ⋯ menu (Rename, Look…, Tags…,
+   * Delete; a pack patch's Tags… and Show package) and the star, which stays
+   * lit while the patch is a favourite. A right-click opens the same menu. */
   interface Props {
     patch: Patch;
     /** The id to instantiate when this tile is dropped, or undefined when
@@ -73,12 +65,11 @@
         drawerPicture.ts). Keyed by name + format, so a dimmed tile has one
         too. */
     pluginPicture?: { src: string };
-    /** The address of the patch's own picture, shown before a tone's photo or
-        the plugin's picture. */
+    /** The address of the patch's own picture, shown before the plugin's
+        picture. */
     cardPicture?: string;
     /** The drawer's size (`AppSettings.drawerPluginSize`, its size switch),
-        which sets the tile's box (`patchCoverBox`). Small is names only: no
-        picture or photo, just the title (and a TONE3000 tone's credit). */
+        which sets the tile's box (`patchCoverBox`). Small is names only. */
     size?: DrawerPluginSize;
     /** `AppSettings.rackPictures`, which decides with the patch's own choice
         whether the picture shows — the same rule as the card's. */
@@ -103,14 +94,6 @@
         it on the card. Absent leaves the tile with no Look button. */
     onSetLook?: (look: LookChange) => void;
     onDelete?: () => void;
-    /** This patch's TONE3000 capture is not on disk. Reported by the engine,
-        never derived — only it knows what is actually there. */
-    captureMissing?: boolean;
-    /** Fetch the capture again and repoint the patch at this machine's copy. */
-    onRepair?: () => void;
-    /** Open this tone's page on TONE3000 — the T3K mark's one action. Absent
-        (a patch with no tone, or no url recorded) leaves the mark inert. */
-    onOpenTone?: () => void;
     /** Show the package this patch was installed with — the **Pack** badge's
         one action. Absent (a patch the user saved, or a pack whose package is
         not in the catalogue this build fetched) leaves the badge a plain
@@ -136,9 +119,6 @@
     tagMenu,
     onSetLook,
     onDelete,
-    captureMissing = false,
-    onRepair,
-    onOpenTone,
     onShowPackage,
   }: Props = $props();
 
@@ -167,10 +147,6 @@
   const cover = $derived(patchCoverBox(size));
   const compact = $derived(cover === undefined);
 
-  /** The artwork is a remote image on TONE3000's CDN, so it can simply not
-      arrive — offline, or a tone taken down. One flag, and the tile goes back
-      to being an ordinary patch tile. */
-  let artworkFailed = $state(false);
   let cardPictureFailed = $derived.by(() => {
     void cardPicture;
     return false;
@@ -179,9 +155,6 @@
     !compact && cardPicture && !cardPictureFailed && showsCardPicture(shown.picture, rackPictures)
       ? { src: cardPicture }
       : undefined,
-  );
-  const artwork = $derived(
-    artworkFailed || compact || ownPicture ? undefined : patch.tone3000?.imageUrl,
   );
   /** The plugin picture failed to load; reset when a different copy is
       handed in (a retake, or another zoom), which may well arrive. */
@@ -199,7 +172,7 @@
   );
   /** A picture fills the tile: the caption sits on the black scrim, in light
       text whatever the theme, as a card's header does over its cover. */
-  const onPicture = $derived(artwork !== undefined || picture !== undefined);
+  const onPicture = $derived(picture !== undefined);
 
   /** Draggable only with an installed plugin: dropping it could otherwise
       create nothing. */
@@ -209,11 +182,7 @@
       see startDrag. */
   let tileEl = $state<HTMLElement>();
 
-  // patchTitleOverride, not a bare displayName read: a TONE3000 patch's stored
-  // displayName is whatever the sealed card was called when it was saved — the
-  // tone's title, as often as not — while its own name is the one the user gave
-  // it. The tile must show the same title loading the patch would put on the card.
-  const title = $derived(patchTitleOverride(patch) ?? patch.name);
+  const title = $derived(patch.displayName ?? patch.name);
 
   function startDrag(e: DragEvent) {
     if (!draggable || pluginId === undefined || !e.dataTransfer) return;
@@ -238,8 +207,8 @@
 
   /** A click on the tile itself opens its tag menu (while `clickToTag`), by
       pressing the menu's own button so the menu hangs off the same place
-      either way; the tile's buttons, the rename field and the T3K mark keep
-      their clicks. */
+      either way; the tile's buttons and the rename field keep their
+      clicks. */
   function clickTile(e: MouseEvent) {
     if (!clickToTag || renaming || (e.target as Element | null)?.closest('button, input, a'))
       return;
@@ -312,22 +281,9 @@
     <!-- The cover: the picture behind the whole tile, the caption laid over
          its foot. Plain lazy images: the plugin picture is the copy the
          drawer picked for this box, so a library of hundreds of patches
-         decodes only small copies of what comes near view. The tone's photo
-         takes no crossOrigin, same reasoning as Tone3000Badge: a plain image
-         load succeeds where a CORS request would fail on any CDN response
-         that happens to lack the header. -->
+         decodes only small copies of what comes near view. -->
     <span class="tile-cover" aria-hidden="true">
-      {#if artwork}
-        <img
-          src={artwork}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerpolicy="no-referrer"
-          draggable="false"
-          onerror={() => (artworkFailed = true)}
-        />
-      {:else if picture}
+      {#if picture}
         <img
           src={picture.src}
           class="whole-picture"
@@ -350,13 +306,9 @@
     </span>
   {/if}
 
-  <!-- The caption: title, then a TONE3000 tone's credit — attribution is an
-       obligation under their terms, not decoration, so it rides on the tile
-       itself rather than living only in a tooltip — else the patch's tags,
-       else which plugin the patch is for. At small it is one line: the title,
-       led by a tone's T3K mark (which carries the creator and licence in its
-       tooltip and opens the tone's page), and the room TileCorner asks for at
-       its end. -->
+  <!-- The caption: title, then the patch's tags, else which plugin the patch
+       is for. At small it is one line: the title, and the room TileCorner asks
+       for at its end. -->
   <div
     class={[
       'tile-caption flex min-w-0 flex-col gap-0.5',
@@ -389,12 +341,7 @@
           onCancel={closeRename}
         />
       {:else}
-        {#if compact && patch.tone3000}
-          <!-- The missing-capture warning is the icon after the title
-               rather than the badge's chip, whose words would take the
-               whole line from the name. -->
-          <Tone3000Badge provenance={patch.tone3000} size="inline" onOpen={onOpenTone} />
-        {:else if shown.icon}
+        {#if shown.icon}
           <span class="tile-glyph shrink-0" aria-hidden="true">
             <ModuleGlyph icon={shown.icon} size={15} />
           </span>
@@ -403,30 +350,11 @@
           class="min-w-0 flex-1 truncate text-[length:var(--drawer-font-title,.8rem)] leading-tight font-semibold tracking-[.2px] text-ink"
           >{title}</span
         >
-        {#if compact && captureMissing}
-          <button
-            type="button"
-            class="flex flex-none cursor-pointer items-center rounded p-0.5 text-warn hover:bg-warn/15"
-            onclick={() => onRepair?.()}
-            aria-label="The capture file of {patch.name} is missing — download it again"
-            {@attach tooltip('The capture file is missing — download it again')}
-          >
-            <WarningIcon size={14} weight="fill" />
-          </button>
-        {/if}
       {/if}
     </div>
     {#if !compact}
       <div class="flex min-w-0">
-        {#if patch.tone3000}
-          <Tone3000Badge
-            provenance={patch.tone3000}
-            size="compact"
-            missing={captureMissing}
-            {onRepair}
-            onOpen={onOpenTone}
-          />
-        {:else if tags.length > 0}
+        {#if tags.length > 0}
           <span class="min-w-0 truncate text-[length:var(--drawer-font-label,.7rem)] text-ink/75"
             >{tags.join(' · ')}</span
           >
@@ -543,7 +471,7 @@
      corners — the drawer's chrome — ride into the ghost as opaque squares. A
      no-op transform forces the tile into its own paint layer and the ghost
      keeps its transparency (react-dnd#788; same rule on the drawer's plugin
-     tiles and BrowseTone3000Tile). */
+     tiles). */
   .patch-tile {
     transform: translate(0, 0);
     box-shadow: var(--shadow-tile);
@@ -602,8 +530,8 @@
      the panel colour (a panel-tinted scrim shows as a lighter band across a
      dark photograph, while black vanishes into it and still darkens a white
      one), with light text in both themes. The ink tokens are re-pointed
-     rather than each element restyled, so the TONE3000 badge and the rename
-     field inside follow without knowing they are on a picture. */
+     rather than each element restyled, so the rename field inside follows
+     without knowing it is on a picture. */
   .on-picture .tile-caption {
     position: relative;
     margin-top: auto;
@@ -612,9 +540,6 @@
     --color-ink: #ffffff;
     --color-muted: rgb(255 255 255 / 0.72);
     --color-field: rgb(0 0 0 / 0.6);
-    /* The missing-capture chip: the dark theme's red, which is the one that
-       reads on black. */
-    --color-warn: oklch(70.4% 0.191 22.216);
   }
 
   /* The panels' anchors: the tile's own box, unseen. :global for the tag
@@ -675,9 +600,9 @@
   }
   /* Light: an uncoloured tile sits white-on-white against the drawer's
      near-white chrome, leaving its border doing all the work — so it takes a
-     panel a step below the chrome instead (same value as the plugin tiles'
-     and BrowseTone3000Tile's light blocks). Only the unstyled ones: a tile
-     the user has coloured mixes its tint over the normal white panel. */
+     panel a step below the chrome instead (same value as the plugin tiles').
+     Only the unstyled ones: a tile the user has coloured mixes its tint over
+     the normal white panel. */
   :global(:root[data-theme='light']) .patch-tile:not(.tile-tinted) {
     --color-panel: color-mix(in srgb, var(--color-tile) 94%, transparent);
     --color-panel-solid: var(--color-tile);

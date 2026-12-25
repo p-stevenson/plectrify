@@ -128,24 +128,6 @@ describe('packageIdForPatch', () => {
 });
 
 describe('patchHeading', () => {
-  const tone = {
-    toneId: 1,
-    modelId: 2,
-    title: 't',
-    format: 'nam',
-    file: 'f',
-    creator: { username: 'u' },
-  };
-
-  it('puts a TONE3000 download under its gear', () => {
-    expect(patchHeading(patch({ id: 'a', tone3000: { ...tone, gear: 'amp-cab' } }), [])).toEqual({
-      key: 'tone3000:Amp + Cab',
-      kind: 'tone3000',
-      label: 'TONE3000 · Amp + Cab',
-      detail: 'Amp + Cab',
-    });
-  });
-
   it('puts a pack patch under its package, exact id before prefix', () => {
     const packages = [
       pkg({ id: 'amalgam', name: 'Amalgam' }),
@@ -168,30 +150,18 @@ describe('patchHeading', () => {
 });
 
 describe('patchGroups', () => {
-  it('orders mine, TONE3000, packs, each run A–Z, and sorts within by name', () => {
-    const tone = {
-      toneId: 1,
-      modelId: 2,
-      title: 't',
-      format: 'nam',
-      file: 'f',
-      creator: { username: 'u' },
-    };
+  it('orders mine, then packs, each run A–Z, and sorts within by name', () => {
     const groups = patchGroups(
       [
         patch({ id: 'z', readOnly: true }),
         patch({ id: 'y', readOnly: true }),
-        patch({ id: 'p', tone3000: { ...tone, gear: 'pedal' } }),
         patch({ id: 'b' }),
         patch({ id: 'a' }),
-        patch({ id: 'c', tone3000: { ...tone, gear: 'amp' } }),
       ],
       [pkg({ id: 'z', name: 'Alpha' }), pkg({ id: 'y', name: 'Beta' })],
     );
     expect(groups.map((g) => [g.label, g.patches.map((p) => p.id)])).toEqual([
       ['My patches', ['a', 'b']],
-      ['TONE3000 · Amp', ['c']],
-      ['TONE3000 · Pedal', ['p']],
       ['Pack · Alpha', ['z']],
       ['Pack · Beta', ['y']],
     ]);

@@ -84,9 +84,8 @@ public:
                                           : "Reset: could not remove " + reset.leftBehind.joinIntoString (", "));
 
         // What it could not remove is the page's to show, not just the log's:
-        // the TONE3000 profile is the likeliest leftover, and an app that
-        // looks fresh while their site still knows the account is a reset that
-        // lied. The window hands it to the shell, which reports it when the
+        // an app that looks fresh while old data is still on disk is a reset
+        // that lied. The window hands it to the shell, which reports it when the
         // page asks for its backup state.
         mainWindow = std::make_unique<MainWindow> (getApplicationName(), reset.leftBehind);
     }
