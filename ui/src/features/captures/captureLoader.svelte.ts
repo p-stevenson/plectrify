@@ -23,8 +23,12 @@ export class CaptureLoader {
   /** The key of the file being loaded. */
   loading = $state<string>();
   error = $state<string>();
+  /** The card touched or loaded into last, whichever plugin it hosts: the one
+      the rack highlights. */
+  lastTouchedId = $state<string>();
 
-  /** The module a double-click loads into while it can still play captures. */
+  /** The card touched last of those that play captures: where a double-click
+      loads. */
   #lastModuleId: string | undefined;
   /** A module added for a capture that the rack does not show yet. */
   #arrivingId: string | undefined;
@@ -50,6 +54,7 @@ export class CaptureLoader {
   }
 
   touch(module: RackModule): void {
+    this.lastTouchedId = module.id;
     if (playsCaptures(module)) this.#lastModuleId = module.id;
   }
 
@@ -77,6 +82,7 @@ export class CaptureLoader {
 
   async loadInto(moduleId: string, file: CaptureFile): Promise<void> {
     const key = captureKey(file);
+    this.lastTouchedId = moduleId;
     this.#lastModuleId = moduleId;
     this.loading = key;
     this.error = undefined;

@@ -1712,7 +1712,10 @@
               <div
                 class={[
                   'module-slot relative flex flex-none',
-                  { 'module-slot-replacing': over && !swapping && !loadsCapture },
+                  {
+                    'module-slot-replacing': over && !swapping && !loadsCapture,
+                    'module-slot-touched': captureLoader.lastTouchedId === m.id,
+                  },
                 ]}
                 onpointerdowncapture={() => captureLoader.touch(m)}
               >
@@ -2806,6 +2809,11 @@
   /* The card recedes under the veil: this is the module on its way out. */
   .module-slot-replacing :global(.module-panel) {
     filter: grayscale(0.6) brightness(0.75);
+  }
+  /* On the slot, because a tinted card repoints the accent to its own colour. */
+  .module-slot-touched {
+    border-radius: var(--radius-2xl);
+    outline: 2px solid var(--color-accent);
   }
   .module-slot :global(.module-panel) {
     transition: filter 0.15s ease;

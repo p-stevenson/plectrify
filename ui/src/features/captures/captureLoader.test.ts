@@ -35,6 +35,17 @@ describe('CaptureLoader', () => {
     expect(engine.insertModule).not.toHaveBeenCalled();
   });
 
+  it('highlights the card touched last, and the card a capture loads into', () => {
+    modules = [module('tonex', 'TONEX'), module('a'), module('b')];
+    loader.touch(modules[2]);
+    expect(loader.lastTouchedId).toBe('b');
+    loader.touch(modules[0]);
+    expect(loader.lastTouchedId).toBe('tonex');
+    loader.open(FILE);
+    expect(engine.loadCapture).toHaveBeenLastCalledWith('b', FILE);
+    expect(loader.lastTouchedId).toBe('b');
+  });
+
   it('adds one card at the end when there is none, however fast the clicks', () => {
     modules = [module('tonex', 'TONEX'), module('laned', 'TONEX', 'lane')];
     loader.open(FILE);
