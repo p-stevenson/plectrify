@@ -8,3 +8,6 @@ export const isLinux = /linux/i.test(navigator.platform);
 
 /** What the OS calls the app that shows a folder. Linux has no one answer. */
 export const fileManagerName = isMac ? 'Finder' : isLinux ? 'your file manager' : 'Explorer';
+
+/** Where the OS puts a file the user can still get back. */
+export const trashName = isMac || isLinux ? 'Trash' : 'Recycle Bin';

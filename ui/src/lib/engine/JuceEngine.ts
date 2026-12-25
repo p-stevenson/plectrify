@@ -51,6 +51,7 @@ import type {
   ModulePicture,
   ModuleStyleVariant,
   ModuleTexture,
+  UnusedCardPictures,
 } from './moduleAppearance';
 import {
   applyLookChange,
@@ -867,6 +868,7 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('rigApplied', (data) => this.resolvePending(data));
     b?.addEventListener('moduleStateCaptured', (data) => this.resolvePending(data));
     b?.addEventListener('cardPictureCaptured', (data) => this.resolvePending(data));
+    b?.addEventListener('unusedCardPictures', (data) => this.resolvePending(data));
     b?.addEventListener('levelCaptureRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileReadChunk', (data) => this.resolveFileReadChunk(data));
@@ -1195,6 +1197,30 @@ export class JuceEngine implements EngineBridge {
     this.afterMetaChange(moduleId, false);
   }
 
+  async unusedCardPictures(clear = false): Promise<UnusedCardPictures | null> {
+    try {
+      const { count, bytes } = await this.request('unusedCardPictures', {
+        clear,
+        inUse: this.cardPicturesInMemory(),
+      });
+      return typeof count === 'number' && typeof bytes === 'number' ? { count, bytes } : null;
+    } catch (error: unknown) {
+      console.error('Failed to look for unused card pictures', error);
+      return null;
+    }
+  }
+
+  /** The pictures the engine cannot find on disk yet: the rack's autosave and a
+      patch's write may both still be on their way, and a try-on hides a card's own. */
+  private cardPicturesInMemory(): string[] {
+    const shown = [
+      ...this.rack,
+      ...this.patches,
+      ...(this.patchPreview ? [this.patchPreview.meta] : []),
+    ];
+    return shown.flatMap(({ cardPicture }) => (cardPicture ? [cardPicture.id] : []));
+  }
+
   cardPictureUrl(id: string): string | undefined {
     const root = cardPictureRoot();
     return root && `${root}${id}.jpg`;
@@ -1414,7 +1440,7 @@ export class JuceEngine implements EngineBridge {
     const path = patchPath(patchId);
     if (!path || !this.findPatch(patchId)) return;
     this.patches = this.patches.filter((a) => a.id !== patchId);
-    backend()?.emitEvent('deleteFile', { path });
+    this.deleteDocument(path);
     this.emitPatches();
   }
 
@@ -1689,8 +1715,13 @@ export class JuceEngine implements EngineBridge {
   deleteRig(rigId: string): void {
     const entry = this.rigEntries.find((e) => e.id === rigId);
     if (!entry) return;
-    backend()?.emitEvent('deleteFile', { path: entry.file });
+    this.deleteDocument(entry.file);
     this.mutateRigIndex((onDisk) => onDisk.filter((e) => e.id !== rigId));
+  }
+
+  /** Delete a rig or patch file along with the card pictures only it used. */
+  private deleteDocument(path: string): void {
+    backend()?.emitEvent('deleteDocument', { path, inUse: this.cardPicturesInMemory() });
   }
 
   moveRig(rigId: string, toIndex: number): void {

@@ -101,6 +101,12 @@ Under **This card**, which matters when several modules host the same plugin for
 The picture is saved with the rig and with any patch you save from the module. Loading a patch
 that has none puts the card back on the shared picture.
 
+Deleting a rig or patch also moves its card pictures to the Recycle Bin (Trash on macOS and
+Linux), unless another rig, another patch or the current rack uses them. Retaking a picture leaves
+the old file behind. **Settings → Appearance → Clear unused pictures** moves those files too.
+Plectrify can't see inside DAW projects: if one used a picture you cleared, its card goes back to
+the plugin's shared picture.
+
 Under **Every … card**, for the plugin's shared picture:
 
 - **Capture from editor** opens the plugin's editor and takes a picture of it. Standalone only.

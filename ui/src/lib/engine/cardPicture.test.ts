@@ -93,11 +93,37 @@ describe('a card picture', () => {
     const swapped = engine.replaceModule(rack[1].id, 'Mock Amp', drive!);
     expect(rack.find((m) => m.id === swapped)?.cardPicture).toEqual(taken);
   });
+
+  it('is deleted with the last rig or patch using it, and not before', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const { id } = rack[0].cardPicture!;
+    const patch = await engine.savePatch(rack[0].id, 'Drive');
+    const rig = await engine.saveRig('Lead');
+
+    engine.deletePatch(patch!);
+    engine.clearCardPicture(rack[0].id);
+    expect(engine.cardPictureUrl(id)).toBeDefined();
+    engine.deleteRig(rig!);
+    expect(engine.cardPictureUrl(id)).toBeUndefined();
+  });
+
+  it('counts as unused once retaken, and can then be cleared', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const old = rack[0].cardPicture!.id;
+    expect((await engine.unusedCardPictures())?.count).toBe(0);
+    await engine.captureCardPicture(rack[0].id);
+    expect((await engine.unusedCardPictures())?.count).toBe(1);
+
+    expect((await engine.unusedCardPictures(true))?.count).toBe(0);
+    expect(engine.cardPictureUrl(old)).toBeUndefined();
+    expect(engine.cardPictureUrl(rack[0].cardPicture!.id)).toBeDefined();
+  });
 });
 
 describe('a card picture in the real engine', () => {
   it('comes back with its rig, and with a patch dropped in as a new module', async () => {
     const files: Record<string, string> = {};
+    const sent: [string, Record<string, unknown>][] = [];
     const handlers = new Map<string, ((data: unknown) => void)[]>();
     const emit = (id: string, data: unknown) => handlers.get(id)?.forEach((fn) => fn(data));
     const node = (id: string) => ({ id, name: 'TONEX', bypassed: false, availableParams: [] });
@@ -141,6 +167,7 @@ describe('a card picture in the real engine', () => {
           live = String(payload.clientId);
           pushRack();
         }
+        sent.push([id, payload]);
         const answer = answers[id]?.(payload);
         if (answer)
           queueMicrotask(() => emit(answer[0], { ...answer[1], requestId: payload.requestId }));
@@ -178,5 +205,11 @@ describe('a card picture in the real engine', () => {
     const added = engine.insertModule('TONEX', { serialPosition: 0 }, patchId!);
     expect(rack[0].id).toBe(added);
     expect(rack[0].cardPicture).toEqual(picture);
+
+    engine.clearCardPicture(added!);
+    engine.deleteRig(rigId!);
+    expect(sent.at(-1)).toMatchObject(['deleteDocument', { path: rigFile, inUse: [ID] }]);
+    engine.deletePatch(patchId!);
+    expect(sent.at(-1)).toMatchObject(['deleteDocument', { inUse: [] }]);
   });
 });

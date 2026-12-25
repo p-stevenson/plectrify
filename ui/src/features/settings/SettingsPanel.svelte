@@ -31,6 +31,7 @@
     PlusIcon,
     PuzzlePieceIcon,
     SlidersHorizontalIcon,
+    TrashIcon,
     XIcon,
   } from 'phosphor-svelte';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -62,6 +63,7 @@
     type PluginThumbnailState,
   } from '../../lib/engine/pluginThumbnails';
   import type { HiddenPlugin } from '../../lib/engine/types';
+  import type { UnusedCardPictures } from '../../lib/engine/moduleAppearance';
   import {
     MAX_RACK_ZOOM,
     MAX_UI_SCALE,
@@ -89,7 +91,7 @@
   import { createReveal } from '../../lib/components/reveal.svelte';
   import Card from '../../lib/components/Card.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
-  import { fileManagerName } from '../../lib/platform';
+  import { fileManagerName, trashName } from '../../lib/platform';
   import DropOverlay from '../../lib/components/DropOverlay.svelte';
   import CardRow from '../../lib/components/CardRow.svelte';
   import InlineConfirmRow from '../../lib/components/InlineConfirmRow.svelte';
@@ -387,6 +389,33 @@
     );
   });
   let confirmRetakeAll = $state(false);
+
+  // Pictures taken for one card that nothing uses any more, counted each time
+  // Appearance opens and again after a clear. Undefined until counted, null
+  // when the count failed.
+  let unusedPictures = $state.raw<UnusedCardPictures | null>();
+  let clearingPictures = $state(false);
+  async function checkUnusedPictures(clear = false) {
+    clearingPictures = clear;
+    unusedPictures = await engine.unusedCardPictures(clear);
+    clearingPictures = false;
+  }
+  function toggleAppearance() {
+    toggleSection('appearance');
+    if (openSection === 'appearance' && capabilities.thumbnailBatch) void checkUnusedPictures();
+  }
+  onMount(() => {
+    if (openSection === 'appearance' && capabilities.thumbnailBatch) void checkUnusedPictures();
+  });
+  const unusedPicturesLabel = $derived.by(() => {
+    if (clearingPictures) return 'Clearing…';
+    if (unusedPictures === undefined) return 'Checking…';
+    if (unusedPictures === null) return 'Check for unused pictures';
+    const { count, bytes } = unusedPictures;
+    if (count === 0) return 'No unused pictures';
+    const size = bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+    return `Clear unused pictures (${count}, ${size})`;
+  });
   onMount(() =>
     engine.subscribeBackup((state) => {
       backup = state;
@@ -853,7 +882,7 @@
         icon={PaintBrushIcon}
         summary={themeLabel}
         open={openSection === 'appearance'}
-        onToggle={() => toggleSection('appearance')}
+        onToggle={toggleAppearance}
       >
         <AppearanceTheme {appSettings} {onSetAppSettings} />
         {@render scaleRow(
@@ -900,6 +929,23 @@
         <p class={['pt-[.3rem]', hintClass]}>
           Per module lets each module's menu decide. Show all and Hide all override it.
         </p>
+        {#if capabilities.thumbnailBatch}
+          <RowButton
+            class="gap-2 rounded-none text-[.8rem]"
+            disabled={clearingPictures ||
+              unusedPictures === undefined ||
+              unusedPictures?.count === 0}
+            onclick={() => checkUnusedPictures(unusedPictures !== null)}
+          >
+            <TrashIcon size={15} aria-hidden="true" />
+            {unusedPicturesLabel}
+          </RowButton>
+          <p class={hintClass}>
+            Moves pictures that no saved rig, saved patch or the current rack uses to the {trashName}.
+            Plectrify can't see inside DAW projects, so a card there may go back to its plugin's
+            picture.
+          </p>
+        {/if}
       </SettingsSection>
       <!-- What sits behind the rack (issue #92): beside Appearance, since both
            are about how the rack looks, but a group of its own — its pictures,

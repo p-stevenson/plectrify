@@ -47,6 +47,7 @@ import {
   asModuleTexture,
   asStyleVariant,
   type CardPicture,
+  type UnusedCardPictures,
 } from './moduleAppearance';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
@@ -2157,6 +2158,38 @@ export class MockEngine implements EngineBridge {
     return this.cardPictures[id];
   }
 
+  async unusedCardPictures(clear = false): Promise<UnusedCardPictures | null> {
+    const unused = this.unusedPictureIds();
+    if (clear) {
+      this.dropCardPictures(unused);
+      return { count: 0, bytes: 0 };
+    }
+    const bytes = unused.reduce((sum, id) => sum + this.cardPictures[id].length, 0);
+    return { count: unused.length, bytes };
+  }
+
+  private unusedPictureIds(): string[] {
+    const shown = [
+      ...this.rack,
+      ...(this.patchPreview ? [this.patchPreview.module] : []),
+      ...this.rigs.flatMap((rig) => rig.modules),
+      ...Object.values(this.storedPatches),
+    ];
+    const inUse = new Set(shown.map((m) => m.cardPicture?.id));
+    return Object.keys(this.cardPictures).filter((id) => !inUse.has(id));
+  }
+
+  private dropCardPictures(ids: string[]): void {
+    for (const id of ids) delete this.cardPictures[id];
+    this.persist(CARD_PICTURES_KEY, this.cardPictures);
+  }
+
+  /** The deleted document's own pictures, unless something else shows them. */
+  private dropPicturesOf(owners: { cardPicture?: CardPicture }[]): void {
+    const owned = new Set(owners.map((m) => m.cardPicture?.id));
+    this.dropCardPictures(this.unusedPictureIds().filter((id) => owned.has(id)));
+  }
+
   private setCardPicture(moduleId: string, cardPicture: CardPicture | undefined): void {
     this.settlePreview(moduleId);
     this.rack = this.rack.map((m) => (m.id === moduleId ? { ...m, cardPicture } : m));
@@ -2294,9 +2327,10 @@ export class MockEngine implements EngineBridge {
 
   deletePatch(patchId: string): void {
     if (!this.storedPatches[patchId]) return;
-    const { [patchId]: _dropped, ...rest } = this.storedPatches;
+    const { [patchId]: dropped, ...rest } = this.storedPatches;
     this.storedPatches = rest;
     this.persistPatches();
+    this.dropPicturesOf([dropped]);
   }
 
   private findPatch(patchId: string): StoredPatch | undefined {
@@ -2427,8 +2461,10 @@ export class MockEngine implements EngineBridge {
   }
 
   deleteRig(rigId: string): void {
+    const dropped = this.rigs.find((r) => r.id === rigId);
     this.rigs = this.rigs.filter((r) => r.id !== rigId);
     this.persistRigs();
+    this.dropPicturesOf(dropped?.modules ?? []);
   }
 
   moveRig(rigId: string, toIndex: number): void {

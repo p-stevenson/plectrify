@@ -10,6 +10,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Added
 
+- **Clearing unused card pictures.** Deleting a rig or patch moves the card pictures only it used
+  to the Recycle Bin, and a button in Settings → Appearance clears the rest.
+  ([#10](https://github.com/p-stevenson/plectrify/pull/10))
 - **Colour themes.** Nine dark themes, an accent colour, custom themes, and rounded or square
   cards, in Settings → Appearance. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
 - **Switch text.** A mapped switch can show your own words for each position, such as Jazz and

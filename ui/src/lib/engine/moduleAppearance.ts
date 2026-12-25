@@ -77,6 +77,12 @@ export interface CardPicture {
   height: number;
 }
 
+/** The card pictures no rig, patch or open rack uses. */
+export interface UnusedCardPictures {
+  count: number;
+  bytes: number;
+}
+
 /** The id becomes part of a file address, so its shape is checked exactly. */
 export function asCardPicture(v: unknown): CardPicture | undefined {
   const { id, width, height } = (v ?? {}) as Partial<CardPicture>;
