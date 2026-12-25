@@ -3,12 +3,11 @@
  *
  * The engine does all of it — the file dialog, the archive, the replacement —
  * and reports on one `backupState` stream. This module is the page's half:
- * the shape of that stream, the reducer over it, and the wording, which lives
- * here rather than in C++ for the same reason `describeInstallError` does.
+ * the shape of that stream, the reducer over it, and the wording.
  *
  * Deliberately not a request/response pair. A user can sit in a save dialog
- * for minutes, far past the bridge's 15 s deadline, so this copies the shape
- * `installPackages` uses: fire the intent, then read a stream of state.
+ * for minutes, far past the bridge's 15 s deadline, so the page
+ * fires the intent, then reads a stream of state.
  */
 
 /** Where an operation has got to.

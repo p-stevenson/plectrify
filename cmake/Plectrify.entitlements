@@ -9,8 +9,7 @@
     macOS silently delivers silence.
   - disable-library-validation: the app loads third-party VST3 code in-process,
     signed by other teams or not at all. Library validation would refuse every
-    one of them. The catalogue's signed manifest and SHA-256 pins remain the
-    trust root for what gets loaded, exactly as on Windows.
+    one of them.
 
   Xcode-generator builds get the same set via HARDENED_RUNTIME_OPTIONS in
   CMakeLists.txt; this file is the explicit-codesign (Ninja) counterpart. Keep

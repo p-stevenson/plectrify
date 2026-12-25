@@ -42,53 +42,18 @@ public:
         before the first scan. */
     void setScanWorkerExecutable (const juce::File& executable);
 
-    /** Where Plectrify installs plugins on the user's behalf (the plugin
-        catalogue — see CatalogueInstaller): %PROGRAMDATA%\Plectrify\plugins on
-        Windows, ~/Library/Audio/Plug-Ins/VST3 on macOS.
-
-        On Windows, under ProgramData rather than a profile folder because
-        these are ordinary VST3s the user can point any other host at — a
-        shared, conventional machine-wide location every account can reach,
-        with no roaming of a few hundred megabytes of native binaries. Users
-        may create files and folders there by default, so installing needs no
-        elevation; what a given account creates it owns, so a second account on
-        the same machine can add packages but not overwrite the first
-        account's. On macOS the machine-wide /Library is admin-owned, so the
-        per-user VST3 convention keeps installs elevation-free while other
-        hosts still find the plugins. Linux follows macOS for the same reason:
-        /usr/lib/vst3 is root's, so it is the per-user ~/.vst3 every Linux host
-        searches. All are deliberately outside the web view's file sandbox
-        (%APPDATA%/Plectrify resp. ~/Library/Application Support/Plectrify
-        resp. ~/.config/Plectrify), which the page can read and delete within.
-
-        Created on demand: the scanner needs the directory to exist before it
-        will search it. */
-    static juce::File getManagedPluginDirectory();
-
-    /** Whether that directory is Plectrify's alone. It is on Windows, where it
-        is a folder under Plectrify's own ProgramData root that nothing else
-        writes to; it is not on macOS or Linux, where it is the user's
-        ~/Library/Audio/Plug-Ins/VST3 resp. ~/.vst3, shared with every other
-        VST3 installer.
-
-        The distinction decides what an unaccounted-for bundle in there means —
-        our own debris, or somebody else's plugin — which is the whole of
-        mayReplaceManagedPlugin()'s `directoryIsExclusive`. */
-    static constexpr bool managedPluginDirectoryIsExclusive =
-       #if JUCE_MAC || JUCE_LINUX
-        false;
-       #else
-        true;
-       #endif
+    /** Where versions that had a Packages panel installed plugins on Windows
+        (%PROGRAMDATA%\Plectrify\plugins). Nothing is installed there any more,
+        but it is still searched so those plugins keep loading. On macOS and
+        Linux they went into the user's own VST3 folder, which every scan
+        covers anyway, so this is a null File there. */
+    static juce::File getOldPackagesDirectory();
 
     /** The plugins Plectrify **ships**, beside the executable (Windows) or inside
         the app bundle (macOS).
 
-        Not the same thing as the managed directory above, and deliberately so.
-        That one holds plugins the user chose to install, in a folder they own,
-        which other hosts can see and which survives uninstalling Plectrify. This
-        one is part of the application: read-only, never listed by the Packages
-        panel, and gone when the app is.
+        Part of the application: read-only, and gone when the app is. This fork
+        ships none (packaging/bundled-plugins.json).
 
         Empty in a plain Debug build unless PLECTRIFY_BUNDLED_PLUGIN_DIR points
         somewhere (see CMakeLists.txt); the dev loop otherwise finds whatever is
@@ -96,7 +61,7 @@ public:
     static juce::File getBundledPluginDirectory();
 
     /** Default search paths for the registered formats (e.g. the system VST3
-        folders), plus getManagedPluginDirectory(), getBundledPluginDirectory()
+        folders), plus getOldPackagesDirectory(), getBundledPluginDirectory()
         and every folder the user added (getUserFolders()). */
     juce::FileSearchPath getDefaultSearchPaths() const;
 
@@ -218,7 +183,7 @@ private:
     void recordUnloadablePlugins (const std::vector<juce::StringArray>& scannedFiles);
 
     /** Where `format` belongs: its own default locations, every user folder,
-        and — for VST3, the only format either can hold — the managed and
+        and — for VST3, the only format either can hold — the old packages and
         bundled directories. Message thread (reads userFolders). */
     juce::FileSearchPath ownLocations (juce::AudioPluginFormat& format) const;
 

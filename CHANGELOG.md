@@ -32,13 +32,20 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Removed
 
+- **TONE3000.** The browser window, account, downloads, drawer tab, tone photos and "starting
+  knobs" are gone. Rigs and patches that already use a downloaded tone still load it from where it
+  was saved. Load captures and impulse responses in the plugin's own editor instead.
+  ([#9](https://github.com/p-stevenson/plectrify/pull/9))
+- **The Packages panel**, with its one-click plugin installs, patch packs and starter bundle.
+  Install plugins yourself, then scan for them. Plugins it installed earlier are still found, but
+  patches from its packs are no longer listed. The drawer's Patches tab is now one A–Z list.
+  ([#9](https://github.com/p-stevenson/plectrify/pull/9))
 - **Installing updates from inside the app.** The app still says when the original Plectrify has a
   new release, and links to its release notes.
   ([#8](https://github.com/p-stevenson/plectrify/pull/8))
 - **The light theme.** Anyone who had it on moves to Plectrify Dark. A custom theme can still have
   a light background. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
-- **The bundled Neural Amp Modeler plugin**, a prebuilt download on Windows and macOS. TONE3000
-  amp captures need it, so install it yourself to use them.
+- **The bundled Neural Amp Modeler plugin**, a prebuilt download on Windows and macOS. Install it
+  yourself if you want it.
   ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))
-- **The automatic starter bundle download** on first launch. The Packages panel can still install
-  it. ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))
+- **The automatic starter bundle download** on first launch. ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))

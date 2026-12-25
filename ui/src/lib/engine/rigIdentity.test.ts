@@ -20,6 +20,20 @@ globals.location = { search: '' };
 
 const { MockEngine } = await import('./MockEngine');
 
+/** An engine whose user already has a patch that carries knobs and no title. */
+function withMappingOnlyPatch(): InstanceType<typeof MockEngine> {
+  const jtm45 = {
+    name: 'JTM45',
+    pluginName: 'NeuralAmpModeler',
+    knobs: [
+      { paramIndex: 1, label: 'Input', pos: 0 },
+      { paramIndex: 3, label: 'Bass', pos: 1 },
+    ],
+  };
+  store.set('plectrify.patches', JSON.stringify({ jtm45 }));
+  return new MockEngine();
+}
+
 /** The rigs as they sit in storage, including the module lists the public
     `Rig` list deliberately omits. */
 function storedRigs(): { id: string; name: string; modules: { name: string }[] }[] {
@@ -104,11 +118,8 @@ describe('patch identity', () => {
 
     let patches: Patch[] = [];
     engine.subscribePatches((next) => (patches = next))();
-    // The list also carries the mock's stand-in patch pack, which is not the
-    // user's and is never written back — the update must land in their own.
-    const own = patches.filter((p) => !p.readOnly);
-    expect(own).toHaveLength(1);
-    expect(own[0]).toMatchObject({ id: patchId, name: 'Crunch' });
+    expect(patches).toHaveLength(1);
+    expect(patches[0]).toMatchObject({ id: patchId, name: 'Crunch' });
   });
 
   it('adding a module with a patch lands its look, not just its mapping', async () => {
@@ -131,13 +142,13 @@ describe('patch identity', () => {
   });
 
   it('a patch with no title override still names the new card after its own name', async () => {
+    engine = withMappingOnlyPatch();
     let rack: RackModule[] = [];
     const stop = engine.subscribeRack((next) => (rack = next));
 
-    // The mock's shipped pack patch is mapping-only — no displayName — but
-    // the drawer tile shows the patch's name, so the drop must produce the
+    // This patch is mapping-only, with no displayName, but the drawer tile shows the patch's name, so the drop must produce the
     // module the tile promised.
-    engine.insertModule('Neural Amp Modeler', { serialPosition: 0 }, 'amalgam-jtm45');
+    engine.insertModule('Neural Amp Modeler', { serialPosition: 0 }, 'jtm45');
     stop();
 
     expect(rack[0].displayName).toBe('JTM45');
@@ -149,7 +160,7 @@ describe('patch identity', () => {
     const stop = engine.subscribeRack((next) => (rack = next));
 
     // The card wears the previous patch's title — the shape of the reported
-    // bug: load the pack's "Dark Repeats", tweak, save as "Repeats", and the
+    // bug: load "Dark Repeats", tweak, save as "Repeats", and the
     // card and drawer tile kept saying "Dark Repeats".
     engine.renameModule(rack[0].id, 'Dark Repeats');
     const patchId = await engine.savePatch(rack[0].id, 'Repeats');
@@ -181,21 +192,22 @@ describe('patch identity', () => {
   });
 
   it('updating a patch never captures a preview’s mapping', async () => {
+    engine = withMappingOnlyPatch();
     engine.insertModule('Neural Amp Modeler', { serialPosition: 0 });
     let rack: RackModule[] = [];
     const stop = engine.subscribeRack((next) => (rack = next));
     const moduleId = rack[0].id;
 
     // A mapped module, saved, then rearranged: the module's own layout now
-    // differs from both the saved patch and the pack patch.
-    engine.loadPatch(moduleId, 'amalgam-jtm45');
+    // differs from both the saved patch and the other one.
+    engine.loadPatch(moduleId, 'jtm45');
     const patchId = await engine.savePatch(moduleId, 'Mine');
     const movedId = rack[0].params[0].knobId;
     engine.moveKnob(moduleId, movedId, 9);
 
-    // The pointer rests on the pack's row on the way to "Update" — the try-on
+    // The pointer rests on the other patch's row on the way to "Update" — the try-on
     // replaces the module's knobs — and the update lands while it is applied.
-    engine.previewPatch(moduleId, 'amalgam-jtm45');
+    engine.previewPatch(moduleId, 'jtm45');
     await engine.updatePatch(patchId!, moduleId);
     stop();
 
@@ -207,15 +219,16 @@ describe('patch identity', () => {
   });
 
   it('saving as a new patch never captures a preview’s mapping either', async () => {
+    engine = withMappingOnlyPatch();
     engine.insertModule('Neural Amp Modeler', { serialPosition: 0 });
     let rack: RackModule[] = [];
     const stop = engine.subscribeRack((next) => (rack = next));
     const moduleId = rack[0].id;
 
-    engine.loadPatch(moduleId, 'amalgam-jtm45');
+    engine.loadPatch(moduleId, 'jtm45');
     engine.moveKnob(moduleId, rack[0].params[0].knobId, 9);
 
-    engine.previewPatch(moduleId, 'amalgam-jtm45');
+    engine.previewPatch(moduleId, 'jtm45');
     const patchId = await engine.savePatch(moduleId, 'Mine');
     stop();
 

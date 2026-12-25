@@ -64,10 +64,8 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\Plectrify.vst3"
 [Files]
 Source: "{#StageDir}\Plectrify.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\ui\*"; DestDir: "{app}\ui"; Flags: ignoreversion recursesubdirs createallsubdirs
-; The plugins Plectrify ships, as opposed to the ones it offers. These are part
-; of the application: inside {app}, on the app's own scan path, never listed by
-; the Packages panel, and removed with it. Neural Amp Modeler is here because
-; every TONE3000 tone is a capture that loads into it.
+; The plugins Plectrify ships (packaging/bundled-plugins.json; none in this
+; fork): inside {app}, on the app's own scan path, and removed with it.
 Source: "{#StageDir}\plugins\*"; DestDir: "{app}\plugins"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Plectrify itself as a VST3, for DAWs. Self-contained: the bundle carries its
 ; own ui/ and plugins/ under Contents/Resources (see moduleResourceDir() in
@@ -113,10 +111,8 @@ Filename: "{app}\Plectrify.exe"; Flags: nowait runasoriginaluser; Check: Launche
 
 [UninstallDelete]
 ; User data intentionally lives outside {app} and is preserved on uninstall.
-; That now includes catalogue plugins in {commonappdata}\Plectrify\plugins:
-; they are the user's own plugins, installed at their request and usable by
-; other hosts, so uninstalling Plectrify must not take them away. Deleting the
-; folder by hand removes them.
+; That includes plugins and tones an older version downloaded into
+; {commonappdata}\Plectrify. Deleting the folder by hand removes them.
 Type: filesandordirs; Name: "{app}\ui"
 ; Ours, unlike {commonappdata}\Plectrify\plugins above: shipped with the app,
 ; never the user's own install, so it goes when the app goes.

@@ -101,7 +101,7 @@ juce::String latestAssetUrl (const juce::String& assetName)
     // server holding a hand-written manifest beside an installer
     // built from the working tree — which is the only way to exercise the
     // whole run, handshake included, against a build that has not shipped.
-    // Compile-time gated like PLECTRIFY_CATALOGUE_FILE: a shipped binary has
+    // Compile-time gated: a shipped binary has
     // no such override, so nothing can redirect its downloads.
     const auto override = juce::SystemStats::getEnvironmentVariable ("PLECTRIFY_UPDATE_BASE_URL", {});
 

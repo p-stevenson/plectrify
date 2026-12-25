@@ -77,48 +77,13 @@ does not permit us to pass on to you. AGPLv3 and GPLv3 are explicitly compatible
 (see the FSF's GPL FAQ, "AGPLGPL"), so the headers and the rest of Plectrify
 combine cleanly.
 
-## Neural Amp Modeler (bundled)
+## Neural Amp Modeler
 
-Plectrify's installer contains one **third-party** VST3 plugin: **Neural Amp
-Modeler**, by Steven Atkinson, under the MIT licence. (The Plectrify VST3
-plug-in the Windows installer also offers is Plectrify itself — two builds of
-the same AGPLv3 source, covered by `LICENSE`, not a third-party plugin.)
-Neural Amp Modeler is installed inside the application folder (macOS: inside
-the app bundle), is loaded only by Plectrify, and is removed when Plectrify is
-uninstalled.
-
-It is bundled rather than offered because Plectrify's TONE3000 integration is
-built on it: every tone downloaded from TONE3000 is a capture or impulse
-response that this plugin plays, so shipping the browser without the player
-would be shipping half a feature.
-
-Upstream publishes no binary for the version shipped here — releases after
-v0.7.13 are source-only, and the author's own Windows builds moved to a
-separately-copyrighted fork with no published licence, which Plectrify therefore
-cannot redistribute. Its source, and that of every one of its dependencies
-(NAM Core and AudioDSPTools MIT, that project's own vendored VST3 SDK copy
-MIT, iPlug2 zlib-style, Eigen MPL-2.0 — distinct from the JUCE-bundled SDK
-Plectrify itself uses under GPLv3, above), is permissively licensed, so
-Plectrify compiles that source itself and
-ships the result. What is distributed is a binary Plectrify built under a licence
-that permits it, not a copy of anyone else's build.
-
-- Project: https://github.com/sdatkinson/NeuralAmpModelerPlugin
-- Source for the exact version shipped, and its licence: linked from
-  `packaging/bundled-plugins.json`, which records the version, the tag and the
-  SHA-256 of the archive staged into the installer.
-- The upstream commit, every submodule and SDK commit, and the toolchain used
-  are recorded in a `PROVENANCE-<platform>.txt` published beside that archive.
-- The plugin's own third-party notices ship inside the plugin bundle.
-
-**On Linux** the plugin is a different build of the same DSP. Upstream's plugin
-is built on iPlug2, which has no Linux target, so Plectrify wraps Neural Amp
-Modeler's own processing in a JUCE VST3 of its own (`Source/namplugin/`, part of
-Plectrify's source under `LICENSE`) and compiles it with the rest of the
-application. It reports the same name and parameters as upstream so that
-patches and TONE3000 tones load into it unchanged; its manufacturer is
-Plectrify. Third-party code compiled into it, each at the exact commit
-Neural Amp Modeler v0.7.15 pins (see `CMakeLists.txt`):
+This fork ships no third-party plugin and downloads none. On Linux the source
+tree can still build its own JUCE VST3 of Neural Amp Modeler's processing
+(`Source/namplugin/`, part of Plectrify's source under `LICENSE`). Third-party
+code compiled into it, each at the exact commit Neural Amp Modeler v0.7.15 pins
+(see `CMakeLists.txt`):
 
 - NeuralAmpModelerCore, MIT, Copyright (c) 2023 Steven Atkinson —
   https://github.com/sdatkinson/NeuralAmpModelerCore
@@ -130,27 +95,6 @@ Neural Amp Modeler v0.7.15 pins (see `CMakeLists.txt`):
 - nlohmann/json, MIT, Copyright (c) 2013-2022 Niels Lohmann
 - Eigen, MPL-2.0 — https://gitlab.com/libeigen/eigen (source for the exact
   commit is linked from `CMakeLists.txt`; Eigen is header-only and unmodified)
-
-## Other VST3 plugins
-
-Beyond the one above, Plectrify redistributes no third-party plugin. (The
-Plectrify VST3 plug-in is not one: it is Plectrify.)
-
-On explicit user action — the **Packages** panel — Plectrify can download a small
-set of open-source plugins. Each is fetched over HTTPS from that project's own
-release page, checked against a pinned SHA-256, and installed into the machine's
-shared plugin folder (`%PROGRAMDATA%\Plectrify\plugins`; macOS:
-`~/Library/Audio/Plug-Ins/VST3`). Because the transfer is from the project to
-the user, each project remains the distributor of its own binaries and its own
-corresponding source. Those plugins belong to the user: they are usable by any
-other host and are left in place when Plectrify is uninstalled.
-
-Every plugin remains under its own licence. The per-plugin list — what each one
-is, its licence, and links to that licence and its source — is shown in the app,
-in the **Packages** panel, and travels with the plugin catalogue rather than
-being listed here. That is deliberate: the offered set can change without a new
-Plectrify release, and a list baked into this file would go stale against the
-plugins actually on offer.
 
 ## Fonts
 

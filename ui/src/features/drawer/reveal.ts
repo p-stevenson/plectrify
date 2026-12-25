@@ -1,12 +1,10 @@
 /**
  * "Show me this in the drawer" — the one signal into the module drawer, asked
- * by the Packages panel about a package it has just installed, by a save
- * about the patch it has just written, and by a module card's menu about the
- * plugin behind it.
+ * by a save about the patch it has just written, and by a module card's menu
+ * about the plugin behind it.
  *
- * The asker and the drawer are not related by the component tree (the panel
- * lives in the tools sidebar, the
- * drawer sits at the foot of the rack) and, more to the point, the drawer is
+ * The asker and the drawer are not related by the component tree (the drawer sits at the foot of
+ * the rack) and, more to the point, the drawer is
  * only mounted in edit mode: a request turns edit mode on and *then* has
  * something to talk to. So it is held until a drawer subscribes, rather than
  * emitted into a listener that does not exist yet.
@@ -19,13 +17,10 @@
 import type { PluginFormat } from '../../lib/engine/legacyPlugins';
 import type { PluginInfo } from '../../lib/engine/types';
 
-/** What was asked for. A package is resolved to whatever it put in the drawer
-    (its plugins, or the patches a pack installed); a patch is already the
-    thing itself. A plugin is named by its identity
+/** What was asked for. A plugin is named by its identity
     (name + format), which is all a module knows of it: `PluginInfo.id`
     hashes the file's path, and a module never sees it. */
 export type RevealRequest =
-  | { kind: 'package'; id: string }
   | { kind: 'patch'; id: string }
   | { kind: 'plugin'; name: string; format: PluginFormat | undefined };
 
@@ -36,14 +31,9 @@ const PENDING_TTL_MS = 5000;
 let pending: { request: RevealRequest; at: number } | null = null;
 let listener: ((request: RevealRequest) => void) | null = null;
 
-/** Ask the module drawer to scroll to what this package installed and flag it.
-    Safe to call with the drawer closed — see above. Only ever one request in
-    flight: a second click supersedes the first. */
-export function revealPackageInDrawer(packageId: string): void {
-  send({ kind: 'package', id: packageId });
-}
-
-/** The same, for one patch — one that has just been saved. */
+/** Ask the module drawer to scroll to a patch that has just been saved and
+    flag it. Safe to call with the drawer closed — see above. Only ever one
+    request in flight: a second supersedes the first. */
 export function revealPatchInDrawer(patchId: string): void {
   send({ kind: 'patch', id: patchId });
 }

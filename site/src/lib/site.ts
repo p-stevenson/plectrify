@@ -23,8 +23,7 @@ export const TAGLINE = 'Your pedalboard, without the DAW.';
  * The headline sells the result and this says what the thing is, in that order.
  * One sentence, deliberately: an earlier hero followed it with a second
  * paragraph of the same information in softer words, and the pair read as
- * padding. The TONE3000 sentence that completes the paragraph lives in
- * +page.svelte because it ends in their wordmark, which is markup.
+ * padding.
  */
 export const IDENTITY = 'Chain your plugins and play.';
 
@@ -36,8 +35,8 @@ export const IDENTITY = 'Chain your plugins and play.';
  */
 export const DESCRIPTION =
   'A free guitar rig for Windows, macOS and Linux. Plug in and play through your own amp sim and ' +
-  'pedal plugins, VST3 and older, chained like a real pedalboard, or load thousands of real amp ' +
-  'captures from TONE3000. Tuner, metronome, looper and setlists for practice and for playing live.';
+  'pedal plugins, VST3 and older, chained like a real pedalboard. ' +
+  'Tuner, metronome, looper and setlists for practice and for playing live.';
 
 export const REPO = 'https://github.com/60cycle/plectrify';
 

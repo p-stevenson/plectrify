@@ -116,8 +116,7 @@ public:
     // relaunches the new version. Standalone-only like backup, and Windows
     // and macOS only on top (HostCapabilities::selfUpdate). Reported on the updateInstallState
     // stream. Refused while a Plectrify plugin in some DAW holds the data root
-    // — the installer would find the bundle it replaces in use — and while a
-    // Packages-panel install runs, which the quit would cut short.
+    // — the installer would find the bundle it replaces in use.
     void handleInstallUpdate (const juce::var& payload) override;
     void handleCancelUpdateInstall() override;
     void handleRequestUpdateInstallState() override;

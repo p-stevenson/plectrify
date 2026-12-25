@@ -40,9 +40,7 @@
     hidePluginDragData,
     visiblePlugins,
   } from '../../lib/engine/hiddenPlugins';
-  import type { CatalogueState } from '../../lib/engine/catalogue';
   import type { Attachment } from 'svelte/attachments';
-  import { packageDrawerItems, packageIdForPatch } from '../../lib/engine/drawerGroups';
   import {
     addTag,
     canonicalTag,
@@ -93,8 +91,7 @@
    * look and tone) and Plugins — under one search. Under the lid, one row says
    * how the open tab is narrowed: Favourites and the tags as chips, and on the
    * right how many of its items are showing, with the way back to all of them.
-   * Headings in the list are automatic: the user's own patches, each pack by
-   * name, and plugins by maker (drawerGroups.ts). What the user adds is tags
+   * Plugins sit under automatic headings, by maker (drawerGroups.ts). What the user adds is tags
    * and favourites (drawerTags.ts); a search or a chip flattens the list into
    * one A–Z grid (drawerTree.ts).
    *
@@ -109,7 +106,6 @@
   interface Props {
     patches: Patch[];
     plugins: PluginInfo[];
-    catalogue: CatalogueState;
     pluginScan: PluginScanState;
     blacklisted: BlacklistedPlugin[];
     /** Pictures of plugins (pluginThumbnails.ts): a tile with one shows it
@@ -194,11 +190,6 @@
     onDeletePatch: (patchId: string) => void;
     onScan: () => void;
     onManageBlacklist: () => void;
-    /** Show a package in the Packages panel — what a pack patch's **Pack**
-        badge does. The drawer resolves which package; the caller owns opening
-        the sidebar, since the panel is only mounted while it is the active
-        tool. */
-    onShowPackage?: (packageId: string) => void;
     /** What a plugin in the legacy format is called on this platform — its
         file extension (`.dll`, `.vst`, `.so`), which is the badge a legacy
         plugin's tile carries. The format itself is never named; see
@@ -209,7 +200,6 @@
   let {
     patches,
     plugins,
-    catalogue,
     pluginScan,
     blacklisted,
     thumbnails = EMPTY_THUMBNAILS,
@@ -245,7 +235,6 @@
     onDeletePatch,
     onScan,
     onManageBlacklist,
-    onShowPackage,
     legacyExtension,
   }: Props = $props();
 
@@ -273,15 +262,6 @@
   let formatChoice = $state<DrawerFormatFilter>('all');
   const showFormatToggle = $derived(legacyExtension !== undefined && hasBothFormats(shownPlugins));
   const format = $derived(showFormatToggle ? formatChoice : 'all');
-
-  /** The package a pack patch's **Pack** badge points at, or undefined — for a
-      patch the user saved, or for a pack whose package this build's catalogue
-      does not list (an entry withdrawn since it was installed). The badge then
-      stays the plain label it has always been rather than offering a jump to a
-      row that is not there. */
-  function packageIdOf(patch: Patch): string | undefined {
-    return packageIdForPatch(patch, catalogue.items);
-  }
 
   /** Named once: it is the button's own words and its aria-label, and the
       narrow header shows only the latter. */
@@ -324,7 +304,6 @@
     buildDrawerTree({
       patches,
       plugins: shownPlugins,
-      packages: catalogue.items,
       tagState,
       filter: { query, format, tags: chosenTags },
       legacyExtension,
@@ -525,8 +504,7 @@
   const pluginSubject = (plugin: PluginInfo): TagSubject => ({ kind: 'plugin', plugin });
 
   // --- Reveal ---------------------------------------------------------------
-  // "Show me this in the drawer", asked by the Packages panel about a package
-  // it has just installed, by a save about the patch it has just written and by
+  // "Show me this in the drawer", asked by a save about the patch it has just written and by
   // a module card about its plugin (see reveal.ts). Everything between that
   // request and the tile being visible is this drawer's problem: a filter may
   // be hiding it, its bar may be closed, the drawer itself may be collapsed,
@@ -546,32 +524,23 @@
       A reveal is asked for the moment the engine says the work is done, and
       the list it must be found in arrives on a push of its own — a new
       patch typically lands a beat later. Bounded, so a request naming
-      something that never arrives (a content package the drawer cannot show)
-      still ends as it did before: silently. */
+      something that never arrives still ends, silently. */
   const RESOLVE_TIMEOUT_MS = 2000;
   const RESOLVE_POLL_MS = 60;
 
-  /** The one thing that budget cannot cover: a package's plugin is not in this
-      list until the scan that follows the install has put it there, and a scan
+  /** The one thing that budget cannot cover: a plugin a scan is still finding, and a scan
       is measured in seconds. So while one is running the wait does not count —
       the request is for something that is on its way, and the reveal lands on
       the list that finally has it. Bounded all the same, so a scan that never
       ends does not leave this polling for the life of the drawer. */
   const RESOLVE_SCAN_MAX_MS = 2 * 60 * 1000;
 
-  /** The drawer tiles a request names. A package is looked up through what it
-      installed; a patch is the tile itself. */
+  /** The drawer tiles a request names. */
   function revealIds(request: RevealRequest): string[] {
     if (request.kind === 'patch')
       return patches.some((p) => p.id === request.id) ? [request.id] : [];
-    if (request.kind === 'plugin') {
-      const key = pluginIdentityKey(request.name, request.format);
-      return shownPlugins
-        .filter((p) => pluginIdentityKey(p.name, p.format) === key)
-        .map((p) => p.id);
-    }
-    const { patchIds, pluginIds } = packageDrawerItems(request.id, patches, shownPlugins);
-    return [...patchIds, ...pluginIds];
+    const key = pluginIdentityKey(request.name, request.format);
+    return shownPlugins.filter((p) => pluginIdentityKey(p.name, p.format) === key).map((p) => p.id);
   }
 
   async function resolveReveal(request: RevealRequest): Promise<string[]> {
@@ -774,8 +743,7 @@
   });
 
   /** The first of them in the list's own order, centred. First rather than
-      each: a package can install a dozen plugins, and the pulse marks all of
-      them — the scroll only has to land the eye in the right place. */
+      each: two copies of one plugin are both marked by the pulse — the scroll only has to land the eye in the right place. */
   function scrollToFirst(ids: readonly string[]) {
     const selector = ids.map((id) => `[data-reveal-id="${CSS.escape(id)}"]`).join(',');
     const el = listEl?.querySelector(selector);
@@ -1081,7 +1049,6 @@
     {/snippet}
 
     {#snippet patchEntry(patch: Patch)}
-      {@const packageId = packageIdOf(patch)}
       {@const subject = patchSubject(patch)}
       <PatchTile
         {patch}
@@ -1100,7 +1067,6 @@
         onToggleFavorite={() => toggleFavorite(subject)}
         onSetLook={(look) => onSetPatchLook(patch.id, look)}
         onDelete={() => onDeletePatch(patch.id)}
-        onShowPackage={packageId && onShowPackage ? () => onShowPackage(packageId) : undefined}
       >
         {#snippet tagMenu(cls)}
           {@render cardTagMenu(subject, patchTitle(patch), cls)}
@@ -1213,7 +1179,7 @@
             {:else}
               {@render emptyBar(
                 tree.patches,
-                'No patches yet. Save one from a module’s patch menu, or install a pack from the Packages panel.',
+                'No patches yet. Save one from a module’s patch menu.',
               )}
             {/each}
           {:else}
@@ -1244,8 +1210,8 @@
                 <!-- The one state where scanning is the drawer's first step, so
                      it is a button here rather than an item in the view menu. -->
                 <div class="flex items-center gap-3 pt-1 pb-3 text-xs text-muted">
-                  No plugins found yet. Scan for them, or install a starter set from the Packages
-                  panel.
+                  No plugins found yet. Scan for them, or add the folder yours are in under Settings
+                  → Plugin folders.
                   <button
                     type="button"
                     class="flex flex-none cursor-pointer items-center gap-1.5 rounded-md border border-[color:var(--chrome-control-border)] px-2.5 py-1 font-semibold text-ink hover:border-accent/60 disabled:cursor-default disabled:opacity-60"

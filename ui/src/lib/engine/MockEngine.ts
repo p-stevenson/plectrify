@@ -53,14 +53,12 @@ import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routi
 import { moveModuleInRack, resolveInsert, swapModulesInRack } from './rackMove';
 import {
   byName,
-  mergePatches,
   storedFromModule,
   storedLookChange,
   patchLookOf,
   toPatch,
   type StoredPatch,
 } from './patches';
-import { resolveInstallIds } from './catalogue';
 import { IDLE_BACKUP, type BackupState, type SafetyCopy, type SafetyCopyKind } from './backup';
 import type { PluginFormat } from './legacyPlugins';
 import {
@@ -73,15 +71,6 @@ import {
   type PluginThumbnailState,
 } from './pluginThumbnails';
 import { IDLE_UPDATE_INSTALL, type UpdateInstallState } from './updateInstall';
-import { decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
-import type {
-  InstallFinished,
-  CataloguePackage,
-  CataloguePicture,
-  CatalogueBundle,
-  InstallProgress,
-  CatalogueState,
-} from './catalogue';
 import { nextRigName } from './rigNames';
 import { captureScene, isSceneArray, reconcileScenes, remapSceneIds } from './scenes';
 import { uid } from './ids';
@@ -156,27 +145,6 @@ async function mockCopies(
   return { width: img.naturalWidth, height: img.naturalHeight, copies };
 }
 
-/** Stands in for a patch pack installed under the shared package root, which
-    the browser has no equivalent of. Fixed rather than stored: a pack is not
-    the user's to change, so `pnpm dev` exercises the read-only path â€” the badge
-    and the disabled rename/delete â€” without a real install. The id is the
-    package id, exactly as the installed folder is named for it â€” which is
-    also what files the patch under its package's drawer heading. */
-const SHIPPED_PATCHES: Record<string, StoredPatch> = {
-  'amalgam-jtm45': {
-    name: 'JTM45',
-    pluginName: 'NeuralAmpModeler',
-    knobs: [
-      { paramIndex: 1, label: 'Input', pos: 0 },
-      { paramIndex: 3, label: 'Bass', pos: 1 },
-      { paramIndex: 4, label: 'Middle', pos: 2 },
-      { paramIndex: 5, label: 'Treble', pos: 3 },
-      { paramIndex: 6, label: 'Output', pos: 4 },
-    ],
-  },
-};
-
-const SHIPPED_LIST: Patch[] = patchList(SHIPPED_PATCHES, true);
 const RIGS_KEY = 'plectrify.rigs';
 const WORKING_KEY = 'plectrify.workingRack';
 /** Written by older builds that kept an undo timeline; read once for
@@ -415,9 +383,9 @@ function loadStoredPatches(): Record<string, StoredPatch> {
 
 /** The list the UI sees, built from the stored patches the same way the real
     engine builds it from the directory. */
-function patchList(stored: Record<string, StoredPatch>, readOnly = false): Patch[] {
+function patchList(stored: Record<string, StoredPatch>): Patch[] {
   return Object.entries(stored)
-    .map(([id, doc]) => toPatch(id, doc, readOnly))
+    .map(([id, doc]) => toPatch(id, doc))
     .sort(byName);
 }
 
@@ -535,248 +503,17 @@ const cloneModules = (mods: RackModule[]): RackModule[] => structuredClone(mods)
 // A tiny pool of stand-in plugin "types". Names repeat across instances (like
 // real VSTs), so a mapping saved on one can be loaded onto another. In the mock
 // the plugin `id` is just its name.
-/** Mirrors packaging/catalogue.json, with the disk-state fields varied so
-    the panel's every row state is reachable in the browser: one installed and
-    current, one installed but behind, the rest not installed. The patch and
-    the plugin it depends on are both here so the dependency line, and an
-    install that fetches two packages from one click, are reachable too.
-
-    Effects is deliberately mixed: two packages filed under it directly and one
-    in an "Effects > Reverb" subsection, so a card with both its own rows and a
-    nested heading â€” the shape a flat category list could not produce â€” is
-    visible without a native build. */
-/** A stand-in for a catalogue picture in browser development, where there is
-    no engine to serve one: a plain panel in the plugin's colour with its name,
-    at the size the drawer's captures are kept. Two rows have one, so the panel
-    shows both a picture and the empty well beside it. */
-function mockPicture(plugin: string, hue: number): CataloguePicture {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">` +
-    `<rect width="600" height="400" fill="hsl(${hue} 35% 22%)"/>` +
-    `<circle cx="150" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
-    `<circle cx="300" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
-    `<circle cx="450" cy="230" r="70" fill="hsl(${hue} 30% 40%)"/>` +
-    `<text x="40" y="80" font-family="sans-serif" font-size="44" fill="white">${plugin}</text>` +
-    `</svg>`;
-  return {
-    plugin,
-    image: `data:image/svg+xml,${encodeURIComponent(svg)}`,
-    width: 600,
-    height: 400,
-  };
-}
-
-const MOCK_CATALOGUE: CataloguePackage[] = [
-  {
-    id: 'neural-amp-modeler',
-    kind: 'plugin',
-    category: ['Amps'],
-    tags: ['Amps', 'Captures'],
-    name: 'Neural Amp Modeler',
-    purpose: 'Amp sim - plays .nam capture files',
-    version: '0.7.15',
-    licenseId: 'MIT',
-    licenseUrl: 'https://example.invalid/LICENSE',
-    projectUrl: 'https://github.com/sdatkinson/NeuralAmpModelerPlugin',
-    downloadBytes: 2263175,
-    selfHosted: true,
-    installed: false,
-    installedVersion: '',
-    updateAvailable: false,
-    available: true,
-    unlisted: false,
-    dir: '',
-    dependsOn: '',
-    pictures: [],
-  },
-  {
-    // The dependency case: a patch is a knob mapping plus one plugin's own
-    // saved state, so it names that plugin and installing it installs both.
-    id: 'amalgam-jtm45',
-    kind: 'content',
-    category: ['Amps'],
-    tags: ['Amps'],
-    name: 'JTM45',
-    purpose: '1966 JTM45 into a Bluesbreaker cab - knobs, tone and capture',
-    version: '3',
-    licenseId: 'CC0-1.0',
-    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
-    projectUrl: 'https://github.com/60cycle/plectrify',
-    downloadBytes: 133225,
-    selfHosted: true,
-    installed: false,
-    installedVersion: '',
-    updateAvailable: false,
-    available: true,
-    unlisted: false,
-    dir: 'C:\\ProgramData\\Plectrify\\patches',
-    dependsOn: 'neural-amp-modeler',
-    pictures: [],
-  },
-  {
-    id: 'zam-plugins',
-    kind: 'plugin',
-    category: ['Effects'],
-    tags: ['Multi-effect', 'Dynamics', 'EQ', 'Delay'],
-    name: 'ZamPlugins',
-    purpose: 'Gate, compressor, EQ, delay and more',
-    version: '4.5',
-    licenseId: 'GPL-2.0-or-later',
-    licenseUrl: 'https://raw.githubusercontent.com/zamaudio/zam-plugins/4.5/COPYING',
-    projectUrl: 'https://github.com/zamaudio/zam-plugins',
-    downloadBytes: 128302481,
-    selfHosted: false,
-    installed: false,
-    installedVersion: '',
-    updateAvailable: false,
-    available: true,
-    unlisted: false,
-    dir: '',
-    dependsOn: '',
-    pictures: [mockPicture('ZamComp', 20)],
-  },
-  {
-    id: 'reev-r',
-    kind: 'plugin',
-    category: ['Cabs & IRs'],
-    tags: ['Cabs & IRs', 'Reverb'],
-    name: 'REEV-R',
-    purpose: 'Cabinet IR loader (convolution)',
-    version: '1.4.0',
-    licenseId: 'GPL-3.0-only',
-    licenseUrl: 'https://raw.githubusercontent.com/tiagolr/reevr/master/LICENSE',
-    projectUrl: 'https://github.com/tiagolr/reevr',
-    downloadBytes: 7730204,
-    selfHosted: false,
-    installed: true,
-    installedVersion: '1.4.0',
-    updateAvailable: false,
-    available: true,
-    unlisted: false,
-    dir: '',
-    dependsOn: '',
-    pictures: [],
-  },
-  {
-    // Content in the same list as the plugins, which is the whole point of the
-    // unified model: it sits under the same heading as the loader that plays it.
-    id: 'cab-irs',
-    kind: 'content',
-    category: ['Cabs & IRs'],
-    tags: ['Cabs & IRs'],
-    name: 'Cabinet IRs',
-    purpose: '20 guitar cabinet impulse responses for REEV-R',
-    version: '1',
-    licenseId: 'CC0-1.0',
-    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
-    projectUrl: 'https://www.jester-dyne-productions.com/',
-    downloadBytes: 2521555,
-    selfHosted: true,
-    installed: false,
-    installedVersion: '',
-    updateAvailable: false,
-    available: true,
-    unlisted: false,
-    dir: 'C:\\ProgramData\\Plectrify\\irs',
-    dependsOn: '',
-    pictures: [],
-  },
-  {
-    id: 'dragonfly-reverb',
-    kind: 'plugin',
-    category: ['Effects', 'Reverb'],
-    tags: ['Reverb'],
-    name: 'Dragonfly Reverb',
-    purpose: 'Hall, room, plate and early-reflection reverbs',
-    version: '3.2.10',
-    licenseId: 'GPL-3.0-only',
-    licenseUrl: 'https://raw.githubusercontent.com/michaelwillis/dragonfly-reverb/master/LICENSE',
-    projectUrl: 'https://github.com/michaelwillis/dragonfly-reverb',
-    downloadBytes: 22447365,
-    selfHosted: false,
-    installed: true,
-    installedVersion: '3.2.9',
-    updateAvailable: true,
-    available: true,
-    unlisted: false,
-    dir: '',
-    dependsOn: '',
-    pictures: [mockPicture('Dragonfly Hall Reverb', 200)],
-  },
-  {
-    // A package with no payload for the platform this build runs on (the
-    // engine decides; on real builds this happens when a catalogue entry has
-    // no asset for the current OS). Here so the greyed row with its disabled
-    // install is reachable in the browser.
-    id: 'stompbox',
-    kind: 'plugin',
-    category: ['Effects'],
-    // Untagged on purpose: an entry that answers to no chip has to be visible
-    // in browser development too, since it is what an authored-without-tags
-    // catalogue row looks like.
-    tags: [],
-    name: 'Stompbox',
-    purpose: 'Multi-effect pedalboard',
-    version: '1.2.0',
-    licenseId: 'MIT',
-    licenseUrl: 'https://example.invalid/LICENSE',
-    projectUrl: 'https://github.com/mikeoliphant/StompboxUi',
-    downloadBytes: 9000000,
-    selfHosted: false,
-    installed: false,
-    installedVersion: '',
-    updateAvailable: false,
-    available: false,
-    unlisted: false,
-    dir: '',
-    dependsOn: '',
-    pictures: [],
-  },
-];
-
-/** The one bundle, mirroring packaging/catalogue.json. Deliberately shown
-    with a plugin already installed and another needing an update, so the
-    partially-installed bundle state is reachable in the browser. */
-const MOCK_BUNDLE: CatalogueBundle = {
-  id: 'starter',
-  name: 'Starter bundle',
-  description: 'The usual pedals in one go: drive, chorus, delay, and reverb.',
-  version: '1',
-  packageIds: [
-    'neural-amp-modeler',
-    'amalgam-jtm45',
-    'reev-r',
-    'cab-irs',
-    'zam-plugins',
-    'dragonfly-reverb',
-  ],
-  missingPackageIds: ['neural-amp-modeler', 'amalgam-jtm45', 'cab-irs', 'zam-plugins'],
-  outdatedPackageIds: ['dragonfly-reverb'],
-  installedVersion: '',
-  installed: false,
-  updateAvailable: false,
-};
-
-/** Always fails to install in the mock, so the failure copy and the per-row
-    Retry are exercised on every browser run rather than only in the wild. */
-const MOCK_CATALOGUE_FAILING_ID = 'zam-plugins';
-
 const MOCK_PLUGINS: PluginInfo[] = [
-  // `packageId` on the first two joins them to MOCK_CATALOGUE, so a patch
-  // saved on either files under that package's drawer heading in `pnpm dev`;
-  // the last two have none, exercising the "Uncategorised" fallback.
   {
     id: 'Mock Amp',
     name: 'Mock Amp',
     manufacturer: 'Plectrify Labs',
-    packageId: 'neural-amp-modeler',
   },
   { id: 'Mock Drive', name: 'Mock Drive', manufacturer: 'Plectrify Labs' },
   {
     id: 'Mock Reverb',
     name: 'Mock Reverb',
     manufacturer: 'Mockingbird Audio',
-    packageId: 'dragonfly-reverb',
   },
   // Left blank on purpose: real scans turn up plugins with no vendor string,
   // and the drawer has to group those somewhere.
@@ -1011,72 +748,6 @@ export class MockEngine implements EngineBridge {
   private pluginThumbnails: PluginThumbnailState = MockEngine.loadThumbnails();
   private pluginThumbnailListeners = new Set<(state: PluginThumbnailState) => void>();
 
-  private catalogue: CatalogueState = {
-    items: MOCK_CATALOGUE.map((item) => ({ ...item })),
-    bundles: [MOCK_BUNDLE],
-    // Two top-level categories, a subsection under one of them, and one
-    // uncategorised link â€” so the panel's nesting and its trailing fallback
-    // heading are both visible in browser development. The real catalogue
-    // publishes three flat link categories, which would exercise neither.
-    links: [
-      {
-        category: ['Amp captures and IRs'],
-        tags: ['Amps', 'Captures'],
-        label: 'Get amp captures',
-        url: 'https://www.tone3000.com/',
-        note: 'Free .nam captures for Neural Amp Modeler',
-      },
-      {
-        category: ['Amp captures and IRs', 'Cabinet IRs'],
-        tags: ['Cabs & IRs'],
-        label: 'Get cabinet IRs',
-        url: 'https://freesound.org/people/jesterdyne/packs/6385/',
-        note: 'Free CC0 cabinet impulse responses for REEV-R',
-      },
-      {
-        category: ['More plugins'],
-        tags: ['Multi-effect'],
-        label: 'Browse free plugins',
-        url: 'https://kvraudio.com/',
-        note: 'Plugins Plectrify does not install for you',
-      },
-      {
-        category: [],
-        tags: [],
-        label: 'A link with no category',
-        url: 'https://example.com/uncategorised',
-        note: 'Falls into the trailing group',
-      },
-    ],
-    notices: {
-      summary:
-        "These are third-party plugins, each under its own open-source licence. Plectrify's installer contains none of them, and nothing is downloaded until you ask for it.",
-      fetched:
-        "Downloads come straight from each project's own release page over HTTPS and are checked against a pinned checksum before anything is written.",
-      hosted: '',
-      models: 'No amp capture models are included.',
-      uninstall:
-        'Plugins install into your own user profile and are left in place if you uninstall Plectrify.',
-    },
-    busy: false,
-    dir: 'C:\\ProgramData\\Plectrify\\plugins',
-    source: 'remote',
-    error: '',
-  };
-  private installCancelled = false;
-  private runBundleId = '';
-  private runRescanAll = false;
-  // The first-run starter install, exactly as the real engine does it. The
-  // fixture above has packages installed, so it settles to "nothing owed"
-  // unless a developer clears localStorage *and* the fixture's installed flags
-  // â€” which is how the empty rack's installing state is exercised in the
-  // browser.
-  private starterChecked = false;
-  private starterInstalling = false;
-  private starterInstallListeners = new Set<(running: boolean) => void>();
-  private catalogueListeners = new Set<(state: CatalogueState) => void>();
-  private installProgressListeners = new Set<(event: InstallProgress) => void>();
-  private installFinishedListeners = new Set<(result: InstallFinished) => void>();
   private status: StatusState = {
     ...DEFAULT_STATUS_STATE,
     cpuLoad: 0.18,
@@ -2627,11 +2298,8 @@ export class MockEngine implements EngineBridge {
     this.persistPatches();
   }
 
-  /** Both directories, the way the real engine reads them: the user's own
-      first, then any pack's. The mutating paths deliberately see only
-      `storedPatches`, so a shipped patch can never be written to. */
   private findPatch(patchId: string): StoredPatch | undefined {
-    return this.storedPatches[patchId] ?? SHIPPED_PATCHES[patchId];
+    return this.storedPatches[patchId];
   }
 
   private writePatch(patchId: string, doc: StoredPatch): void {
@@ -2641,7 +2309,7 @@ export class MockEngine implements EngineBridge {
 
   subscribePatches(listener: (a: Patch[]) => void): () => void {
     this.patchListeners.add(listener);
-    listener(mergePatches(patchList(this.storedPatches), SHIPPED_LIST));
+    listener(patchList(this.storedPatches));
     return () => this.patchListeners.delete(listener);
   }
 
@@ -2670,10 +2338,8 @@ export class MockEngine implements EngineBridge {
   }
 
   private persistPatches(): void {
-    // Only the user's own are persisted â€” SHIPPED_PATCHES stands in for a pack
-    // on disk, which the app never writes.
     this.persist(PATCHES_KEY, this.storedPatches);
-    const all = mergePatches(patchList(this.storedPatches), SHIPPED_LIST);
+    const all = patchList(this.storedPatches);
     for (const l of this.patchListeners) l(all);
   }
 
@@ -3181,250 +2847,6 @@ export class MockEngine implements EngineBridge {
     if (!this.mockBatch) return;
     this.mockBatchStop = true;
     this.pushMockBatch(true);
-  }
-
-  // --- Plugin catalogue -----------------------------------------------------
-  // A believable fake so the Packages panel is fully developable in the browser:
-  // real-looking sizes, a package already installed, one with an update
-  // pending, and one that always fails â€” the states the panel must handle are
-  // otherwise only reachable by breaking a real download on purpose.
-
-  subscribeCatalogue(listener: (state: CatalogueState) => void): () => void {
-    this.catalogueListeners.add(listener);
-    listener(this.catalogue);
-    this.maybeAutoInstallStarter();
-    return () => this.catalogueListeners.delete(listener);
-  }
-
-  subscribeStarterInstall(listener: (running: boolean) => void): () => void {
-    this.starterInstallListeners.add(listener);
-    listener(this.starterInstalling);
-    return () => this.starterInstallListeners.delete(listener);
-  }
-
-  private setStarterInstalling(running: boolean): void {
-    if (this.starterInstalling === running) return;
-    this.starterInstalling = running;
-    for (const listener of this.starterInstallListeners) listener(running);
-  }
-
-  /** See JuceEngine's copy: same rule, same one-shot flag. Settings are read
-      synchronously here, so there is nothing to wait for. */
-  private maybeAutoInstallStarter(): void {
-    if (this.starterChecked) return;
-
-    const decision = decideStarterAutoInstall(this.catalogue, this.appSettings);
-    if (!decision.markAttempted) return;
-
-    this.starterChecked = true;
-    this.setAppSettings({ starterInstallAttempted: true });
-    if (decision.install.length === 0) return;
-
-    this.setStarterInstalling(true);
-    this.installPackages(decision.install, STARTER_BUNDLE_ID, true);
-  }
-
-  refreshCatalogue(): void {
-    // The mock's catalogue is held right here, so there is nothing to re-fetch
-    // â€” but it still has to push, because a fresh `catalogueState` is the
-    // only signal the panel gets that a refresh finished. Returning silently
-    // left the browser exercising nothing but the panel's dropped-push timeout.
-    // The delay stands in for the round trip a real fetch takes.
-    window.setTimeout(() => this.emitCatalogue(), 600);
-  }
-
-  subscribeInstallProgress(listener: (event: InstallProgress) => void): () => void {
-    this.installProgressListeners.add(listener);
-    return () => this.installProgressListeners.delete(listener);
-  }
-
-  subscribeInstallFinished(listener: (result: InstallFinished) => void): () => void {
-    this.installFinishedListeners.add(listener);
-    return () => this.installFinishedListeners.delete(listener);
-  }
-
-  installPackages(requested: string[], bundleId?: string, rescanAll?: boolean): void {
-    if (requested.length === 0 || this.catalogue.busy) return;
-    this.runBundleId = bundleId ?? '';
-    this.runRescanAll = rescanAll === true;
-
-    // Dependencies first, as the native installer does: the caller asks for a
-    // patch, and what runs is the plugin it names and then the patch.
-    const ids = resolveInstallIds(requested, this.catalogue.items);
-
-    this.catalogue = { ...this.catalogue, busy: true };
-    this.emitCatalogue();
-
-    const result: InstallFinished = {
-      ok: true,
-      installed: [],
-      skipped: [],
-      removed: [],
-      failed: [],
-      cancelled: false,
-    };
-
-    let delay = 0;
-    const step = (event: Omit<InstallProgress, 'index' | 'count'>, index: number) => {
-      delay += 260;
-      window.setTimeout(() => {
-        if (this.installCancelled) return;
-        for (const listener of this.installProgressListeners)
-          listener({ ...event, index: index + 1, count: ids.length });
-      }, delay);
-    };
-
-    this.installCancelled = false;
-
-    ids.forEach((id, index) => {
-      const item = this.catalogue.items.find((i) => i.id === id);
-      if (!item) return;
-
-      const name = item.name;
-      const total = item.downloadBytes;
-      // MOCK_CATALOGUE_FAILING_ID exercises the failure path on every run,
-      // so the retry affordance is never dead code in the browser.
-      const fails = id === MOCK_CATALOGUE_FAILING_ID;
-
-      for (const fraction of [0.25, 0.6, 1]) {
-        step(
-          { id, name, stage: 'downloading', received: Math.round(total * fraction), total },
-          index,
-        );
-      }
-      step({ id, name, stage: 'verifying', received: total, total }, index);
-
-      if (fails) {
-        step({ id, name, stage: 'failed', received: total, total, error: 'checksum' }, index);
-        result.failed.push({ id, error: 'checksum' });
-        result.ok = false;
-      } else {
-        step({ id, name, stage: 'extracting', received: total, total }, index);
-        step({ id, name, stage: 'installed', received: total, total }, index);
-        result.installed.push(id);
-      }
-    });
-
-    window.setTimeout(() => {
-      if (this.installCancelled) return;
-
-      const installed = new Set(result.installed);
-      const items = this.catalogue.items.map((item) =>
-        installed.has(item.id)
-          ? { ...item, installed: true, installedVersion: item.version, updateAvailable: false }
-          : item,
-      );
-
-      // Bundles are derived from the plugin rows, never stored twice â€” the same
-      // rule the native side follows. The bundle's own installedVersion is
-      // recorded only when the whole run succeeded, so a partial install never
-      // claims the user has that edition.
-      const runBundleId = this.runBundleId;
-      const fullyInstalled = result.failed.length === 0 && !result.cancelled;
-
-      this.catalogue = {
-        ...this.catalogue,
-        busy: false,
-        items,
-        bundles: this.catalogue.bundles.map((p) =>
-          this.deriveBundle(p, items, runBundleId, fullyInstalled),
-        ),
-      };
-      this.runBundleId = '';
-
-      this.setStarterInstalling(false);
-      for (const listener of this.installFinishedListeners) listener(result);
-      this.emitCatalogue();
-
-      // A real install rescans, which is what makes the plugins appear â€” the
-      // managed folder alone, except on the first run, which walks the whole
-      // search path and so is worth doing even if nothing landed.
-      const rescanAll = this.runRescanAll;
-      this.runRescanAll = false;
-      if (rescanAll || result.installed.length > 0) this.scanPlugins();
-    }, delay + 260);
-  }
-
-  uninstallPackages(ids: string[]): void {
-    if (ids.length === 0 || this.catalogue.busy) return;
-
-    const removing = new Set(ids);
-    this.catalogue = {
-      ...this.catalogue,
-      items: this.catalogue.items
-        // An unlisted package only exists because it is installed, so removing
-        // it takes the row with it â€” matching the native side, where the row
-        // came from the install marker that was just deleted.
-        .filter((item) => !(item.unlisted && removing.has(item.id)))
-        .map((item) =>
-          removing.has(item.id)
-            ? { ...item, installed: false, installedVersion: '', updateAvailable: false }
-            : item,
-        ),
-    };
-
-    this.catalogue = {
-      ...this.catalogue,
-      bundles: this.catalogue.bundles.map((p) =>
-        this.deriveBundle(p, this.catalogue.items, '', false),
-      ),
-    };
-
-    for (const listener of this.installFinishedListeners)
-      listener({
-        ok: true,
-        installed: [],
-        skipped: [],
-        removed: [...ids],
-        failed: [],
-        cancelled: false,
-      });
-
-    this.emitCatalogue();
-    this.scanPlugins();
-  }
-
-  cancelInstall(): void {
-    this.installCancelled = true;
-    this.catalogue = { ...this.catalogue, busy: false };
-    for (const listener of this.installFinishedListeners)
-      listener({ ok: false, installed: [], skipped: [], removed: [], failed: [], cancelled: true });
-    this.emitCatalogue();
-  }
-
-  /** Recomputes a bundle's install state from the package rows, mirroring what the
-      native side derives. `justInstalledId` records the bundle's own edition only
-      when the run that finished was for that bundle and fully succeeded. */
-  private deriveBundle(
-    bundle: CatalogueBundle,
-    items: CataloguePackage[],
-    justInstalledId: string,
-    succeeded: boolean,
-  ): CatalogueBundle {
-    const byId = new Map(items.map((item) => [item.id, item]));
-
-    const missingPackageIds = bundle.packageIds.filter((id) => !byId.get(id)?.installed);
-    const outdatedPackageIds = bundle.packageIds.filter(
-      (id) => byId.get(id)?.updateAvailable === true,
-    );
-
-    const installedVersion =
-      justInstalledId === bundle.id && succeeded ? bundle.version : bundle.installedVersion;
-
-    return {
-      ...bundle,
-      missingPackageIds,
-      outdatedPackageIds,
-      installedVersion,
-      installed: missingPackageIds.length === 0,
-      updateAvailable:
-        installedVersion !== '' &&
-        (installedVersion !== bundle.version || missingPackageIds.length > 0),
-    };
-  }
-
-  private emitCatalogue(): void {
-    for (const listener of this.catalogueListeners) listener(this.catalogue);
   }
 
   // --- Audio device -------------------------------------------------------

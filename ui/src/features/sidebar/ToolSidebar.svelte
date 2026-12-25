@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowClockwiseIcon, CaretRightIcon, CornersOutIcon, XIcon } from 'phosphor-svelte';
+  import { CaretRightIcon, CornersOutIcon, XIcon } from 'phosphor-svelte';
   import { fromAction } from 'svelte/attachments';
   import { cubicOut } from 'svelte/easing';
   import { prefersReducedMotion } from 'svelte/motion';
@@ -22,8 +22,6 @@
   import JamTracksTool from '../jamtracks/JamTracksTool.svelte';
   import LooperTool from '../looper/LooperTool.svelte';
   import MetronomeTool from '../metronome/MetronomeTool.svelte';
-  import PluginsPanel from '../plugins/PluginsPanel.svelte';
-  import { refreshPhase, requestRefresh } from '../plugins/refreshState.svelte';
   import SetlistTool from '../setlist/SetlistTool.svelte';
   import SettingsPanel from '../settings/SettingsPanel.svelte';
   import { TOOLS, UTILITY_TOOLS, type ToolDef } from './tools';
@@ -427,34 +425,6 @@
                 onSelect={(mode) => onSetAppSettings({ songEditMode: mode })}
               />
             {/if}
-            <!-- The Packages panel's one catalogue-wide action. In the title bar
-                 rather than in the panel body because that is what it acts on —
-                 the whole list, not a section of it — and the header is where
-                 the panel's other whole-panel controls already are. Sized to
-                 the collapse and maximize buttons so the row keeps one
-                 geometry across every tool. -->
-            {#if shownTool === 'plugins'}
-              {@const checking = refreshPhase() === 'checking'}
-              <IconButton
-                size="md"
-                class="h-9 w-9"
-                label="Check for new plugin versions"
-                tip="Check for new versions"
-                tipPlacement="bottom"
-                disabled={checking}
-                onclick={() => requestRefresh(engine)}
-              >
-                <!-- The icon spins while the check is in flight; the panel says
-                     what came of it. Without both, pressing this on an
-                     already-current catalogue changes nothing on screen and
-                     reads as a dead button. -->
-                <ArrowClockwiseIcon
-                  size={18}
-                  class={checking ? 'animate-spin' : undefined}
-                  aria-hidden="true"
-                />
-              </IconButton>
-            {/if}
             <div class="flex items-center gap-[.15rem]">
               {#if shownDef?.canMaximize}
                 <!-- In the tool's learn mode this button is a learn target like
@@ -568,8 +538,6 @@
                 setlistMidiLearning}
               bind:midiLearning={settingsMidiLearning}
             />
-          {:else if shownTool === 'plugins'}
-            <PluginsPanel {engine} />
           {:else if shownTool === 'info'}
             <InfoPanel
               info={appInfo}

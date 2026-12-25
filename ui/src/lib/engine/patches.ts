@@ -29,13 +29,10 @@ import { normalizePositions } from './knobLayout';
  * half done.
  *
  * **The file name is the identity.** `id` is never stored inside the document;
- * it is the base name, which is what every path is built from and what keeps an
- * installed pack's patches from colliding with the user's own.
+ * it is the base name, which is what every path is built from.
  */
 
-/** Directory under the app-data dir holding the user's patches. Installed
-    packs live in the shared root, which *is* its own patches directory — see
-    `patchPath`. */
+/** Directory under the app-data dir holding the user's patches. */
 export const PATCH_DIR = 'patches';
 
 const PATCH_EXT = '.patch';
@@ -46,7 +43,7 @@ const PATCH_EXT = '.patch';
 const STORED_NONE = 'none';
 
 /** Ids that may be turned into a file name. Ids come off disk — a file the
-    user can rename, or a pack that was built elsewhere — so one must not be
+    user can rename — so one must not be
     able to steer a read, a write or, worst, a delete. `resolveAppFile`
     sandboxes as well; this is the second, visible gate. */
 const SAFE_ID = /^[A-Za-z0-9_-]+$/;
@@ -56,8 +53,8 @@ const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
     `state` is the plugin's own serialised state, base64'd for JSON transport —
     opaque to TypeScript, which only ever moves it between the disk and the
-    engine. It is optional: a capture can fail, and a pack may ship a mapping
-    with no tone at all, which loads as just a layout. */
+    engine. It is optional: a capture can fail, and the patch then loads
+    as just a layout. */
 export interface StoredPatch {
   name: string;
   pluginName: string;
@@ -74,7 +71,7 @@ export interface StoredPatch {
       a patch that looks unsaved (see `storedFromModule`). The look fields are
       absent when the module was left at its defaults, and absent means "leave
       the card alone" on load: patches written before any of these fields carry
-      none of them, and a pack may ship a mapping with no look of its own.
+      none of them.
 
       A look field can also hold the default *by name* — `"none"` for colour,
       icon and texture, `"subtle"` and `"show"` for the two that have a named
@@ -94,35 +91,17 @@ export interface StoredPatch {
   knobs: Patch['knobs'];
   /** A heading from before tags, read as a tag. See `Patch.category`. */
   category?: string;
-  /** Where this patch sorts within its drawer heading. See `Patch.order` —
-      a pack authoring field, absent from anything the app writes. */
-  order?: number;
   /** The plugin's version at capture time. Advisory — a plugin owns its own
       state versioning — but worth logging when a restore looks wrong. */
   pluginVersion?: string;
   state?: string;
 }
 
-/** An installed patch is a folder, not a file: `<id>/patch.json` beside an
-    `assets/` folder holding whatever the plugin loads — a capture, an impulse
-    response, a sample. Plectrify never opens those; it only guarantees they land
-    at the same absolute path on every machine, which is the only way a patch
-    can be self-contained given that the path is baked into the plugin's own
-    opaque state.
-
-    A patch the user saves has no assets and stays a single file. Bundling one
-    would mean copying it somewhere machine-independent and re-pointing the
-    plugin at the copy, which is authoring work, not saving work — so it is the
-    packaging tooling's job. */
-const SHARED_PATCH_FILE = 'patch.json';
-
 /** Where a patch's document lives, or null for an id that may not become a
-    path. The shared package root is itself `%PROGRAMDATA%/Plectrify/patches`, so
-    an installed pack's folders sit at its top level with no `patches/` prefix —
-    that would resolve one folder too deep. */
-export function patchPath(id: string, root?: 'shared'): string | null {
+    path. */
+export function patchPath(id: string): string | null {
   if (!SAFE_ID.test(id)) return null;
-  return root === 'shared' ? `${id}/${SHARED_PATCH_FILE}` : `${PATCH_DIR}/${id}${PATCH_EXT}`;
+  return `${PATCH_DIR}/${id}${PATCH_EXT}`;
 }
 
 /** What a patch was called, and where it lived, before it was called a patch:
@@ -163,13 +142,6 @@ export function patchIdsFrom(names: string[]): string[] {
 /** The same, for the pre-rename directory. */
 export function legacyPatchIdsFrom(names: string[]): string[] {
   return idsWithExtension(names, LEGACY_EXT);
-}
-
-/** The patch ids among the shared root's folder names. One folder is one
-    installed patch; the name is its id, exactly as a file name is for the
-    user's own. */
-export function sharedPatchIdsFrom(dirs: string[]): string[] {
-  return dirs.filter((name) => SAFE_ID.test(name));
 }
 
 /** Capture a module's current knob layout, ready to be written as a patch. An
@@ -258,7 +230,6 @@ export function isStoredPatch(value: unknown): value is StoredPatch {
     Array.isArray(doc?.knobs) &&
     doc.knobs.every((k) => typeof k?.paramIndex === 'number' && typeof k?.label === 'string') &&
     (doc.category === undefined || typeof doc.category === 'string') &&
-    (doc.order === undefined || typeof doc.order === 'number') &&
     (doc.pluginVersion === undefined || typeof doc.pluginVersion === 'string') &&
     (doc.state === undefined || (typeof doc.state === 'string' && doc.state.length > 0))
   );
@@ -269,8 +240,8 @@ export function isStoredPatch(value: unknown): value is StoredPatch {
     has no business sitting in memory all session. The card's look does come
     along, since loading a patch applies it in the same pass as the mapping —
     it is a couple of short strings, not a blob. */
-export function toPatch(id: string, doc: StoredPatch, readOnly = false, devSource = false): Patch {
-  const patch: Patch = {
+export function toPatch(id: string, doc: StoredPatch): Patch {
+  return {
     id,
     name: doc.name,
     pluginName: doc.pluginName,
@@ -280,12 +251,7 @@ export function toPatch(id: string, doc: StoredPatch, readOnly = false, devSourc
     cardPicture: asCardPicture(doc.cardPicture),
     knobs: doc.knobs,
     category: doc.category,
-    order: typeof doc.order === 'number' && Number.isFinite(doc.order) ? doc.order : undefined,
   };
-  if (!readOnly) return patch;
-  // Only ever together: a patch the repo has sources for is still a pack
-  // patch, and everything that reads `readOnly` must keep seeing one.
-  return devSource ? { ...patch, readOnly: true, devSource: true } : { ...patch, readOnly: true };
 }
 
 /** A stored patch's look in `Patch` form: absent stays absent ("leave the card
@@ -316,23 +282,7 @@ export function storedLookChange(change: LookChange): Partial<StoredPatch> {
 
 /** Display order. A directory listing's order is the file system's business,
     so the list is sorted rather than inherited; the id breaks ties, since two
-    patches may share a name.
-
-    An authored `order` comes first, which is how a pack ships its patches in
-    the order they were designed to read. Nothing the app writes carries one,
-    so an unnumbered patch sorts by name exactly as it always did — and since
-    the user's patches and the installed ones are sorted as separate lists and
-    only then concatenated (`mergePatches`), a numbered pack patch can never
-    jump ahead of a patch the user saved. */
+    patches may share a name. */
 export function byName(a: Patch, b: Patch): number {
-  const rank = (p: Patch) => p.order ?? Number.MAX_SAFE_INTEGER;
-  return rank(a) - rank(b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-}
-
-/** What the UI sees: the user's own patches first, then anything installed.
-    The two lists are kept apart everywhere else — a shipped patch must never
-    be written into the user's directory, or it would outlive uninstalling its
-    pack. */
-export function mergePatches(user: Patch[], shipped: Patch[]): Patch[] {
-  return [...user, ...shipped];
+  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }

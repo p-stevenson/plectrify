@@ -10,7 +10,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import {
-  accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
@@ -49,10 +49,6 @@ export function inTreePluginBundle(config: string, bundle: string): string {
 export function pluginBundle(config: string): string {
   return join(buildDir(config), 'PlectrifyPlugin_artefacts', config, 'VST3', 'Plectrify.vst3');
 }
-
-/** The machine-wide content root (CatalogueInstaller::contentRootDirectory).
-    The installer creates it; a dev machine has to, once, by hand. */
-export const CONTENT_ROOT = '/var/lib/Plectrify';
 
 /** Configure, and refuse early with the one apt line that fixes it when a
     system library JUCE needs on Linux is missing — CMake's own pkg-config error
@@ -118,26 +114,6 @@ export function assertBuildDependencies(): void {
     fail(
       'missing build dependencies. Install them with:\n\n' +
         `  sudo apt install ${[...missing].sort().join(' ')} ninja-build\n`,
-    );
-  }
-}
-
-/** Warn — never fail — when the shared content root is not there to install
-    into. Everything but content packages and TONE3000 downloads works without
-    it, and the dev loop should not demand sudo before it will build. */
-export function checkContentRoot(): void {
-  let ok = false;
-  try {
-    ok = statSync(CONTENT_ROOT).isDirectory();
-    accessSync(CONTENT_ROOT, constants.W_OK);
-  } catch {
-    ok = false;
-  }
-  if (!ok) {
-    console.warn(
-      `\nwarning: ${CONTENT_ROOT} is missing or not writable, so content packages and TONE3000\n` +
-        '         downloads cannot install. The installer creates it; on a dev machine, once:\n\n' +
-        `           sudo install -d -m 1777 ${CONTENT_ROOT}\n`,
     );
   }
 }

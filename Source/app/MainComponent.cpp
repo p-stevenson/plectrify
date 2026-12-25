@@ -699,10 +699,6 @@ void MainComponent::handleInstallUpdate (const juce::var&)
     if (plectrify::dataRootInUseElsewhere (plectrify::appDataDir()))
         return refuse ("pluginInUse");
 
-    // The run ends by quitting, which would cut a package download short.
-    if (engine->catalogueInstallRunning())
-        return refuse ("busy");
-
     updater->start (JUCE_APPLICATION_VERSION_STRING);
 }
 

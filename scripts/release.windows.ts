@@ -49,11 +49,6 @@ const { values } = parseArgs({
     'vcredist-installer': { type: 'string' },
     'inno-compiler': { type: 'string' },
     'inno-setup-installer': { type: 'string' },
-    // Download every catalogue asset and check it against its pinned SHA-256.
-    // Off by default because it fetches a few hundred megabytes; run it before
-    // publishing, where a rotted upstream URL or a re-cut release must fail
-    // the build rather than reach users' Plugins panels.
-    'verify-catalogue': { type: 'boolean', default: false },
     // Not "build\release": on a case-insensitive filesystem that is the same
     // directory as MSBuild's build\Release output inside the dev build tree,
     // and configuring CMake into it entangles the two.
@@ -306,13 +301,9 @@ function getDependency(overridePath: string | undefined, propertyName: string): 
     installer's `plugins` folder, which lands beside the executable and is on
     the app's scan path.
 
-    Downloaded rather than rebuilt, and pinned by hash: these are the very
-    archives the catalogue used to hand out, produced by
-    `pnpm --dir packaging build-plugin` and carrying a PROVENANCE record of the
-    tag, submodules, SDK and toolchain they were built from. Re-compiling here
-    would put a 20-minute build and a toolchain dependency in the release path
-    for a binary that already exists and is already accounted for. The hash
-    check is what makes downloading it equivalent to having built it. */
+    Downloaded rather than rebuilt, and pinned by hash: re-compiling here would
+    put a toolchain dependency in the release path for a binary that already
+    exists. */
 function stageBundledPlugins(destination: string): void {
   const plugins = bundledPluginsFor('windows-x64');
   if (plugins.length === 0) return;
@@ -347,7 +338,7 @@ function stageBundledPlugins(destination: string): void {
   }
 }
 
-// --- Licence + catalogue gates --------------------------------------------------
+// --- Licence gate ---------------------------------------------------------------
 // Byte-exact canonical AGPLv3: refuse to package a stub or accidentally
 // replaced licence. Same pin as release.macos.ts.
 const licenseBytes = readFileSync(join(ROOT, 'LICENSE'));
@@ -357,18 +348,6 @@ if (
 ) {
   fail('LICENSE is not the complete canonical 34,523-byte GNU AGPLv3 document.');
 }
-
-// Delegates to packaging/scripts/validate.ts rather than re-implementing the
-// rules: the catalogue decides which binaries users are offered and which hash
-// authorises each to be loaded into the Plectrify process, so two copies of
-// those rules drifting apart is exactly the failure worth designing out.
-if (!existsSync(join(ROOT, 'packaging', 'node_modules'))) {
-  pnpm('Installing packaging tooling', ['--dir', join(ROOT, 'packaging'), 'install', '--frozen-lockfile']);
-}
-pnpm('Validating the plugin catalogue', [
-  '--dir', join(ROOT, 'packaging'), 'validate',
-  ...(values['verify-catalogue'] ? ['--', '--verify-assets'] : []),
-]);
 
 // --- Paths -----------------------------------------------------------------------
 let buildPath = join(ROOT, values['build-directory']!);
@@ -411,9 +390,7 @@ pnpm('Building Svelte UI', ['build'], { cwd: uiDir });
 // MSBuild's dependency scan can miss a header change (its .tlog record survives
 // interrupted builds, and header edits are exactly what it gets wrong), and a
 // stale object then links cleanly into an exe with two layouts of one class —
-// this shipped once: CatalogueInstaller.obj predating CataloguePackage::tags
-// walked the packages vector with the old element stride and crashed every
-// installed launch. The CMake cache and the fetched JUCE tree stay; only the
+// this shipped once, and crashed every installed launch. The CMake cache and the fetched JUCE tree stay; only the
 // object directories go, so every translation unit recompiles against the
 // headers as they are now. Costs a full compile, which a release owes anyway.
 if (existsSync(buildPath)) {
@@ -582,29 +559,8 @@ SDK as bundled with JUCE, which Plectrify uses under the SDK's GPLv3 option,
 and against FST — Free Studio Technology, IEM Graz, GPLv3-or-later — the
 header-only interface through which older single-file plugins are hosted; its
 source is in the archive above under fst/. See
-THIRD_PARTY_NOTICES.md.) Plectrify's installer also contains one
-third-party VST3 plugin, Neural Amp Modeler, under the MIT licence; its
-source, the exact version, and where that binary came from are recorded in
-THIRD_PARTY_NOTICES.md. At your request Plectrify can also download further
-open-source plugins directly from each project's own release page; those
-transfers are from the project to you, so each project supplies its own
-binaries and its own corresponding source, at the repository the Packages
-panel links to for that plugin.
-
-Where Plectrify does host a plugin binary -- because the project publishes
-nothing that system can install directly -- it does so only where that
-plugin's licence permits it, and its notice travels with it. For any such
-plugin under a copyleft licence, Plectrify is the one conveying that binary to
-you, and the complete corresponding source for it is published and kept
-available: it is the source archive on the same release of the project that
-the Plugins panel links to for that plugin, and if that ever stops being
-available it will be published beside the plugin download itself.
-
-Per-plugin licences and links are shown in the app (Plugins panel) rather than
-listed here, because the set of offered plugins can change without a new
-Plectrify release -- a list baked into this file would go stale against it. That
-is why the paragraph above names no plugin: which ones Plectrify hosts, and
-under what licence, is a property of the catalogue and not of this installer.
+THIRD_PARTY_NOTICES.md.) This installer contains
+no third-party plugins and Plectrify downloads none.
 `,
 );
 

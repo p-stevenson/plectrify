@@ -102,11 +102,9 @@ import {
   isStoredPatch,
   legacyPatchIdsFrom,
   legacyPatchPath,
-  mergePatches,
   patchFitsModule,
   patchIdsFrom,
   patchPath,
-  sharedPatchIdsFrom,
   storedFromModule,
   storedLookChange,
   toPatch,
@@ -115,16 +113,6 @@ import {
 import { nextRigName } from './rigNames';
 import { isStaleEcho, notePendingParamWrite, type PendingEchoes } from './paramEcho';
 import { notePendingStatus, reconcileStatusPush, type PendingStatusWrites } from './statusEcho';
-import {
-  EMPTY_CATALOGUE_STATE,
-  normalizeInstallFinished,
-  normalizeInstallProgress,
-  normalizeCatalogueState,
-  type InstallFinished,
-  type InstallProgress,
-  type CatalogueState,
-} from './catalogue';
-import { AUTO_INSTALL_STARTER, decideStarterAutoInstall, STARTER_BUNDLE_ID } from './starterBundle';
 import {
   SCENE_VALUE_EPSILON,
   captureScene,
@@ -597,11 +585,6 @@ export class JuceEngine implements EngineBridge {
   // is read when it is loaded, since a rack's worth of captures has no
   // business sitting in memory all session.
   private patches: Patch[] = [];
-  // Kept apart from `patches` rather than merged into it: the mutating paths
-  // all work off that list, so a merged pack could be renamed, updated or
-  // deleted — writing into the shared root, or copying a pack's patch into
-  // the user's own folder where it would outlive uninstalling the pack.
-  private shippedPatches: Patch[] = [];
   private patchListeners = new Set<(a: Patch[]) => void>();
 
   // Plugins the host can instantiate (from C++, refreshed after a scan).
@@ -617,17 +600,6 @@ export class JuceEngine implements EngineBridge {
   private pluginThumbnails: PluginThumbnailState = EMPTY_THUMBNAILS;
   private pluginThumbnailListeners = new Set<(state: PluginThumbnailState) => void>();
 
-  private catalogue: CatalogueState = EMPTY_CATALOGUE_STATE;
-  private catalogueListeners = new Set<(state: CatalogueState) => void>();
-  /** The first-run starter-bundle question, asked at most once per session:
-      set as soon as it has an answer, so a second catalogue push (a refresh,
-      or the one that ends the run) cannot start a second run before
-      settings.json has come back saying the first one happened. */
-  private starterChecked = false;
-  private starterInstalling = false;
-  private starterInstallListeners = new Set<(running: boolean) => void>();
-  private installProgressListeners = new Set<(event: InstallProgress) => void>();
-  private installFinishedListeners = new Set<(result: InstallFinished) => void>();
   // Patches to apply to a module once its clientId appears in the rack,
   // keyed by clientId — set when adding a module with a mapping pre-selected.
   private pendingPatch = new Map<string, string>();
@@ -751,32 +723,6 @@ export class JuceEngine implements EngineBridge {
           )
         : [];
       this.emitBlacklistedPlugins();
-    });
-    b?.addEventListener('catalogueState', (data) => {
-      this.catalogue = normalizeCatalogueState(data);
-      this.emitCatalogue();
-      // Disk truth, and the reason the running flag does not depend on the
-      // installFinished stream having arrived (it rides
-      // emitEventIfBrowserIsVisible, and a first-run download is long enough
-      // for the window to be occluded across the whole of it).
-      if (!this.catalogue.busy) this.setStarterInstalling(false);
-      // A fresh installation fetches the starter bundle by itself, and this
-      // push is the first moment there is a catalogue to fetch it from.
-      void this.maybeAutoInstallStarter();
-      // Installing or removing a pack changes what is on the shared root, and
-      // this push is the disk truth the panel already reconciles against — so
-      // it is also the right moment to re-read the packs, rather than trusting
-      // the installFinished stream to have arrived.
-      void this.refreshShippedPatches();
-    });
-    b?.addEventListener('installProgress', (data) => {
-      const event = normalizeInstallProgress(data);
-      if (event) for (const listener of this.installProgressListeners) listener(event);
-    });
-    b?.addEventListener('installFinished', (data) => {
-      const result = normalizeInstallFinished(data);
-      this.setStarterInstalling(false);
-      for (const listener of this.installFinishedListeners) listener(result);
     });
     // Static host facts. Answered once, from the boot request below. The
     // `host` field also decides where the working session lives (see
@@ -972,7 +918,6 @@ export class JuceEngine implements EngineBridge {
       void this.refreshLooperSessions();
       return this.refreshAppSettings();
     };
-    void this.refreshShippedPatches();
     if (bridgeGarbledText()) {
       // Everything that reads or rewrites a stored document waits for the
       // repair: text read before it would be held damaged in memory and laid
@@ -1289,39 +1234,27 @@ export class JuceEngine implements EngineBridge {
     // still applied would overwrite this patch with another patch's mapping.
     this.settlePreview(moduleId);
     const mod = this.rack.find((m) => m.id === moduleId);
-    // A pack patch lives in the shared root, not the user's list, and is
-    // writable only where this machine carries the sources it was built from
-    // — a Debug build run out of the repo, which is what authoring one is.
-    // Everywhere else `devSource` is unset and this refuses, rather than
-    // quietly saving the pack's document somewhere else.
-    const shipped = this.shippedPatches.find((p) => p.id === patchId);
-    if (shipped && !shipped.devSource) return;
-    const root = shipped ? ('shared' as const) : undefined;
-    const existing = shipped ?? this.patches.find((p) => p.id === patchId);
-    const path = patchPath(patchId, root);
+    const existing = this.patches.find((p) => p.id === patchId);
+    const path = patchPath(patchId);
     if (!mod || !existing || !path) return;
     const tone = await this.captureModuleState(moduleId);
     // A failed capture keeps the tone already on disk rather than blanking it:
     // the mapping half is still an honest update, and silently dropping the
     // sound would be a worse answer than keeping the previous one. That is the
     // one path that has to read the file back — the tone is not held in memory.
-    const previous = tone ? null : await this.readPatch(patchId, root);
+    const previous = tone ? null : await this.readPatch(patchId);
     // Recapture the live mapping but keep the patch's identity: same id (so
     // whoever has it loaded stays pointed at it), same name, and the drawer
     // heading the user filed it under — storedFromModule knows nothing of the
     // category, so rebuilding the doc would silently drop it.
     const doc: StoredPatch = {
       ...storedFromModule(mod, existing.name),
-      // The picture's file is on this machine only, so a pack must not name it.
-      ...(shipped ? { cardPicture: undefined } : {}),
       category: existing.category,
       ...(tone ?? { pluginVersion: previous?.pluginVersion, state: previous?.state }),
     };
-    const next = toPatch(patchId, doc, !!shipped, !!shipped);
-    if (shipped)
-      this.shippedPatches = this.shippedPatches.map((p) => (p.id === patchId ? next : p));
-    else this.patches = this.patches.map((p) => (p.id === patchId ? next : p));
-    this.writePatch(path, doc, root);
+    const next = toPatch(patchId, doc);
+    this.patches = this.patches.map((p) => (p.id === patchId ? next : p));
+    this.writePatch(path, doc);
     this.retitleModule(moduleId, doc.name);
   }
 
@@ -1358,7 +1291,7 @@ export class JuceEngine implements EngineBridge {
     const m = this.metaFor(moduleId);
     // The card's look travels with the mapping, so a patch restores the module
     // it was saved from. Only what the patch carries is applied: a patch
-    // written before this, or a pack's mapping-only one, leaves the card as it
+    // written before this leaves the card as it
     // is rather than blanking a name and colour the user chose — while a field
     // the patch sets to the default outright (`null`, picked on its drawer
     // tile) clears the card's.
@@ -1433,14 +1366,10 @@ export class JuceEngine implements EngineBridge {
     this.afterMetaChange(run.moduleId, true);
   }
 
-  // The mutating paths all work off `this.patches`, so a shipped patch can
-  // never be renamed, updated or deleted — its id simply is not in there. The
-  // early return makes that explicit and, for delete, keeps a pointless write
-  // and a deleteFile for a path in the wrong root off the wire.
   renamePatch(patchId: string, name: string): void {
     const clean = name.trim();
     const path = patchPath(patchId);
-    if (!clean || !path || !this.isUserPatch(patchId)) return;
+    if (!clean || !path || !this.findPatch(patchId)) return;
     // The card title follows the name, as it does on save: a renamed patch
     // whose stored displayName kept the old name would keep showing it on the
     // drawer tile and stamping it onto every card it is loaded on.
@@ -1449,7 +1378,7 @@ export class JuceEngine implements EngineBridge {
 
   setPatchLook(patchId: string, look: ModuleStyleUpdate): void {
     const path = patchPath(patchId);
-    if (!path || !this.isUserPatch(patchId)) return;
+    if (!path || !this.findPatch(patchId)) return;
     // One more caller of the read-modify-write below, and deliberately not of
     // updatePatch: no capture, so recolouring a patch can never change how it
     // sounds, and a patch whose plugin is not installed can be restyled too.
@@ -1483,23 +1412,14 @@ export class JuceEngine implements EngineBridge {
 
   deletePatch(patchId: string): void {
     const path = patchPath(patchId);
-    if (!path || !this.isUserPatch(patchId)) return;
+    if (!path || !this.findPatch(patchId)) return;
     this.patches = this.patches.filter((a) => a.id !== patchId);
     backend()?.emitEvent('deleteFile', { path });
     this.emitPatches();
   }
 
-  private isUserPatch(patchId: string): boolean {
-    return this.patches.some((p) => p.id === patchId);
-  }
-
-  /** Patches are looked up across both lists everywhere except the mutating
-      paths, which deliberately see only the user's own. */
   private findPatch(patchId: string): Patch | undefined {
-    return (
-      this.patches.find((p) => p.id === patchId) ??
-      this.shippedPatches.find((p) => p.id === patchId)
-    );
+    return this.patches.find((p) => p.id === patchId);
   }
 
   /** The plugin's own serialised tone for one module, or null when it cannot
@@ -1526,16 +1446,16 @@ export class JuceEngine implements EngineBridge {
 
   /** Fire-and-forget: the bridge is ordered, so a later read of this path is
       served after the write has landed. */
-  private writePatch(path: string, doc: StoredPatch, root?: 'shared'): void {
-    void this.writeFile(path, JSON.stringify(doc, null, 2), root);
+  private writePatch(path: string, doc: StoredPatch): void {
+    void this.writeFile(path, JSON.stringify(doc, null, 2));
     this.emitPatches();
   }
 
   /** One stored patch, or null if it is missing or will not parse. */
-  private async readPatch(id: string, root?: 'shared'): Promise<StoredPatch | null> {
-    const path = patchPath(id, root);
+  private async readPatch(id: string): Promise<StoredPatch | null> {
+    const path = patchPath(id);
     if (!path) return null;
-    const { ok, text } = await this.readFile(path, root);
+    const { ok, text } = await this.readFile(path);
     if (!ok) return null;
     const doc = safeParse<unknown>(text);
     if (!isStoredPatch(doc)) {
@@ -1548,10 +1468,9 @@ export class JuceEngine implements EngineBridge {
   }
 
   /** Restore the plugin tone a patch was saved with. Everything here degrades
-      to a mapping-only load: a patch whose capture failed, or one a pack
-      shipped as a layout alone, simply has no `state` — which is silent. */
+      to a mapping-only load: a patch whose capture failed simply has no `state` — which is silent. */
   private async applyPatchTone(moduleId: string, patch: Patch): Promise<void> {
-    const doc = await this.readPatch(patch.id, patch.readOnly && 'shared');
+    const doc = await this.readPatch(patch.id);
     if (!doc?.state) return;
 
     const mod = this.rack.find((m) => m.id === moduleId);
@@ -1586,7 +1505,7 @@ export class JuceEngine implements EngineBridge {
 
   subscribePatches(listener: (a: Patch[]) => void): () => void {
     this.patchListeners.add(listener);
-    listener(mergePatches(this.patches, this.shippedPatches));
+    listener(this.patches);
     return () => {
       this.patchListeners.delete(listener);
     };
@@ -2362,105 +2281,6 @@ export class JuceEngine implements EngineBridge {
     for (const listener of this.blacklistListeners) listener(this.blacklistedPlugins);
   }
 
-  subscribeCatalogue(listener: (state: CatalogueState) => void): () => void {
-    this.catalogueListeners.add(listener);
-    listener(this.catalogue);
-    return () => this.catalogueListeners.delete(listener);
-  }
-
-  refreshCatalogue(): void {
-    backend()?.emitEvent('requestCatalogue', { refresh: true });
-  }
-
-  subscribeInstallProgress(listener: (event: InstallProgress) => void): () => void {
-    this.installProgressListeners.add(listener);
-    return () => this.installProgressListeners.delete(listener);
-  }
-
-  subscribeInstallFinished(listener: (result: InstallFinished) => void): () => void {
-    this.installFinishedListeners.add(listener);
-    return () => this.installFinishedListeners.delete(listener);
-  }
-
-  installPackages(ids: string[], bundleId?: string, rescanAll?: boolean): void {
-    if (ids.length === 0) return;
-    // Not a request(): its timeout is measured in seconds and a download runs
-    // for minutes. Progress and completion arrive as their own events, and the
-    // authoritative state is re-pushed when the run ends.
-    backend()?.emitEvent('installPackages', {
-      requestId: uid('sp'),
-      ids,
-      bundleId: bundleId ?? '',
-      rescanAll: rescanAll === true,
-    });
-  }
-
-  subscribeStarterInstall(listener: (running: boolean) => void): () => void {
-    this.starterInstallListeners.add(listener);
-    listener(this.starterInstalling);
-    return () => this.starterInstallListeners.delete(listener);
-  }
-
-  private setStarterInstalling(running: boolean): void {
-    if (this.starterInstalling === running) return;
-    this.starterInstalling = running;
-    for (const listener of this.starterInstallListeners) listener(running);
-  }
-
-  /** Install the starter bundle on a first run, without being asked.
-      An app whose rack can hold anything and whose drawer holds nothing is not
-      a product, so a fresh installation fetches the usual pedals once — and
-      only once, whether or not the run succeeds (`starterInstallAttempted` is
-      written before the run, not after).
-
-      Waits for the stored settings: they are what say this has been done
-      before, and the defaults claim it has not. The catalogue arrives over the
-      network or from the verified cache and the settings from one local file
-      read, so this await is ordinarily already resolved — it is here to make
-      that ordering a fact rather than a race. */
-  private async maybeAutoInstallStarter(): Promise<void> {
-    if (!AUTO_INSTALL_STARTER) return;
-    if (this.starterChecked) return;
-    await this.appSettingsLoaded;
-    if (this.starterChecked) return;
-
-    // Re-read rather than trust the boot-time copy: this decision turns on one
-    // stored flag, the file is shared with every other Plectrify on the machine,
-    // and a second instance started minutes later would otherwise still be
-    // holding the settings from before the first one wrote the flag.
-    const stored = await this.readFile(SETTINGS_FILE);
-    const settings = stored.ok
-      ? normalizeAppSettings(safeParse<unknown>(stored.text))
-      : this.appSettings;
-    if (this.starterChecked) return;
-
-    const decision = decideStarterAutoInstall(this.catalogue, settings);
-    if (!decision.markAttempted) return;
-
-    this.starterChecked = true;
-    this.setAppSettings({ starterInstallAttempted: true });
-    if (decision.install.length === 0) return;
-
-    this.setStarterInstalling(true);
-    // …and the run ends with a scan of every VST3 folder, not just the one it
-    // wrote to: this machine has never been scanned, so it is also the moment
-    // the user's own plugins are found.
-    this.installPackages(decision.install, STARTER_BUNDLE_ID, true);
-  }
-
-  cancelInstall(): void {
-    backend()?.emitEvent('cancelInstall', {});
-  }
-
-  uninstallPackages(ids: string[]): void {
-    if (ids.length === 0) return;
-    backend()?.emitEvent('uninstallPackages', { requestId: uid('sp'), ids });
-  }
-
-  private emitCatalogue(): void {
-    for (const listener of this.catalogueListeners) listener(this.catalogue);
-  }
-
   subscribeAudioDevices(listener: (state: AudioDevicesState) => void): () => void {
     this.audioDeviceListeners.add(listener);
     listener(this.audioDevices);
@@ -2749,9 +2569,8 @@ export class JuceEngine implements EngineBridge {
 
       The file is shared with every other Plectrify on this machine (see
       mutateRigIndex) and this page's copy has been in memory since boot, so
-      writing it whole would revert a preference another instance changed since
-      — `starterInstallAttempted` included, which is how two fresh pages both
-      decide to install the starter bundle. Only the file is reconciled: what
+      writing it whole would revert a preference another instance changed since.
+      Only the file is reconciled: what
       this page *shows* stays the optimistic value set above, since nothing here
       has ever re-read another instance's settings. */
   private persistAppSettings(changed: Partial<AppSettings>): void {
@@ -2774,9 +2593,8 @@ export class JuceEngine implements EngineBridge {
   }
 
   settingsReady(): Promise<void> {
-    // The same promise the first-run starter install waits on, for the same
-    // reason: until settings.json has answered, the defaults are claiming that
-    // nothing has ever happened on this machine.
+    // Until settings.json has answered, the defaults are claiming that nothing
+    // has ever happened on this machine.
     return this.appSettingsLoaded;
   }
 
@@ -3202,8 +3020,7 @@ export class JuceEngine implements EngineBridge {
   }
 
   private emitPatches(): void {
-    const all = mergePatches(this.patches, this.shippedPatches);
-    for (const l of this.patchListeners) l(all);
+    for (const l of this.patchListeners) l(this.patches);
   }
 
   private emitPlugins(): void {
@@ -3219,8 +3036,6 @@ export class JuceEngine implements EngineBridge {
     for (const [clientId, patchId] of [...this.pendingPatch]) {
       if (!live.has(clientId)) continue;
       this.pendingPatch.delete(clientId);
-      // Across both lists, like every other read: adding a module with a pack's
-      // patch is as ordinary as adding one with your own.
       const patch = this.findPatch(patchId);
       if (!patch) continue;
       toneToApply.push([clientId, patch]);
@@ -3254,45 +3069,19 @@ export class JuceEngine implements EngineBridge {
     for (const [clientId, patch] of toneToApply) void this.applyPatchTone(clientId, patch);
   }
 
-  /** Patches from every pack installed under the shared root. Read at startup
-      and again after an install, alongside `refreshPatches`.
-
-      Failures here are silent by design: no pack installed is the normal case,
-      and it must look exactly like a pack that could not be read — neither is
-      a reason to bother someone who is playing. */
-  private async refreshShippedPatches(): Promise<void> {
-    this.shippedPatches = await this.readPatchDir('shared');
-    this.emitPatches();
-  }
-
   private async refreshPatches(): Promise<void> {
     await this.migrateLegacyPatches();
     this.patches = await this.readPatchDir();
     this.emitPatches();
   }
 
-  /** Every patch in a root, read from the directory itself — there is no index
-      to consult, and nothing to keep in step with one. A patch that will not
-      parse is skipped and logged: one bad one must not cost the user the rest.
-
-      The user's own are files in `patches/`; an installed pack's are folders at
-      the top of the shared root, each holding its document and its assets. */
-  private async readPatchDir(root?: 'shared'): Promise<Patch[]> {
-    // Which of them the engine will accept a write for. Empty in a shipped
-    // build (nothing there has sources), so this is the whole gate: the page
-    // never asks what configuration it is running in.
-    const listing =
-      root === 'shared'
-        ? await this.listing('', 'dirs', root, 'writable')
-        : { names: patchIdsFrom(await this.listFiles(PATCH_DIR)), writable: [] };
-    const ids = root === 'shared' ? sharedPatchIdsFrom(listing.names) : listing.names;
-    const writable = new Set(listing.writable);
-    const docs = await Promise.all(ids.map((id) => this.readPatch(id, root)));
-    return docs
-      .flatMap((doc, i) =>
-        doc ? [toPatch(ids[i]!, doc, root === 'shared', writable.has(ids[i]!))] : [],
-      )
-      .sort(byName);
+  /** Every patch, read from the directory itself — there is no index to
+      consult, and nothing to keep in step with one. A patch that will not
+      parse is skipped and logged: one bad one must not cost the user the rest. */
+  private async readPatchDir(): Promise<Patch[]> {
+    const ids = patchIdsFrom(await this.listFiles(PATCH_DIR));
+    const docs = await Promise.all(ids.map((id) => this.readPatch(id)));
+    return docs.flatMap((doc, i) => (doc ? [toPatch(ids[i]!, doc)] : [])).sort(byName);
   }
 
   /** Bring the user's own patches forward from when they were called presets.
@@ -3660,12 +3449,8 @@ export class JuceEngine implements EngineBridge {
     this.reconcileLiveScenes(true);
   }
 
-  /** `root` picks which sandbox the path is resolved against: the user's app
-      data by default, or the read-only shared package root for an installed
-      patch pack. There is no writable counterpart — `writeFile` and
-      `deleteFile` reach the app-data root and nothing else. */
-  private readFile(path: string, root?: 'shared'): Promise<{ ok: boolean; text: string }> {
-    return this.request('readFile', { path, root }).then(
+  private readFile(path: string): Promise<{ ok: boolean; text: string }> {
+    return this.request('readFile', { path }).then(
       (d) => ({ ok: Boolean(d.ok), text: (d.text as string) ?? '' }),
       (error: unknown) => {
         console.error(`Failed to read ${path}`, error);
@@ -3674,40 +3459,15 @@ export class JuceEngine implements EngineBridge {
     );
   }
 
-  private listFiles(dir: string, root?: 'shared'): Promise<string[]> {
-    return this.listing(dir, 'names', root);
-  }
-
-  /** The subdirectories of `dir`. Reported separately by the engine, so a
-      caller never has to guess whether a name is a file. */
-  private listDirs(dir: string, root?: 'shared'): Promise<string[]> {
-    return this.listing(dir, 'dirs', root);
-  }
-
-  private listing(dir: string, field: 'names' | 'dirs', root?: 'shared'): Promise<string[]>;
-  private listing(
-    dir: string,
-    field: 'names' | 'dirs',
-    root: 'shared' | undefined,
-    also: 'writable',
-  ): Promise<{ names: string[]; writable: string[] }>;
-  private listing(
-    dir: string,
-    field: 'names' | 'dirs',
-    root?: 'shared',
-    also?: 'writable',
-  ): Promise<string[] | { names: string[]; writable: string[] }> {
-    const strings = (value: unknown): string[] =>
-      Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
-
-    return this.request('listFiles', { dir, root }).then(
+  private listFiles(dir: string): Promise<string[]> {
+    return this.request('listFiles', { dir }).then(
       (data) =>
-        also
-          ? { names: strings(data[field]), writable: strings(data[also]) }
-          : strings(data[field]),
+        Array.isArray(data.names)
+          ? data.names.filter((name): name is string => typeof name === 'string')
+          : [],
       (error: unknown) => {
-        console.error(`Failed to list ${field} in '${dir}'`, error);
-        return also ? { names: [], writable: [] } : [];
+        console.error(`Failed to list the files in '${dir}'`, error);
+        return [];
       },
     );
   }
@@ -3716,10 +3476,10 @@ export class JuceEngine implements EngineBridge {
       acknowledged a durable write; a negative acknowledgement, a dropped reply
       and a timeout all resolve false and raise the persistence notice. Anything
       that reports state as "saved" must await this. */
-  private async writeFile(path: string, text: string, root?: 'shared'): Promise<boolean> {
+  private async writeFile(path: string, text: string): Promise<boolean> {
     // No backend (browser dev) is not a failure: there is nothing to write to,
     // so `request` resolves {} and the absent `ok` reads as success.
-    const ok = await this.request('writeFile', { path, text, root }).then(
+    const ok = await this.request('writeFile', { path, text }).then(
       (d) => {
         if (d.ok === false) console.error(`Engine failed to write ${path}`);
         return d.ok !== false;

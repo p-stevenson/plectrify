@@ -62,10 +62,9 @@ your favourite amp sim, re-usable across a dozen different sounds.
 
 ## Finding patches in the drawer
 
-The module drawer has tabs for **TONE3000**, **Patches** and **Plugins**, and a **Favourites** tab
-as soon as you have starred anything, beside its search. Their headings sort themselves: TONE3000
-tones by the kind of gear, your own patches, each installed pack by name, and plugins by maker. The
-first card on the TONE3000 tab opens TONE3000. A search looks in the open tab, and the other tabs show how many
+The module drawer has tabs for **Patches** and **Plugins**, and a **Favourites** tab
+as soon as you have starred anything, beside its search. Patches are listed by name, and plugins
+under their maker. A search looks in the open tab, and the other tabs show how many
 matches they have. **Rescan** and the list of skipped plugins sit beside the Plugins tab. The view
 menu at the right end of the drawer's top row holds the rest: card size (S, M, L, XL; S is one
 line per card), the order of Favourites, which plugin types to show, **Show tag filters** and
@@ -84,29 +83,12 @@ order you want.
 Turn on **Show tag filters** and a row under the tabs shows the open tab's tags as chips with a
 count each, and clicking a card opens its tag menu directly. Click a chip to show only what
 carries it, and Ctrl-click (⌘-click on a Mac) more to show what carries any of them. Patches and
-plugins keep separate tags (TONE3000 tones are patches, so they share the patch tags), and each tab remembers its own chosen chips. While a chip or a search
+plugins keep separate tags, and each tab remembers its own chosen chips. While a chip or a search
 is active, the tab is one alphabetical grid without headings, and the right end of the row says
 how many of its cards are showing, with **Clear filters** to see them all again. **Edit tags…**
 renames or deletes a tag on every card at once.
 
 A category you gave a patch before tags existed is its first tag, so nothing you filed is lost.
-
-## Installed patch packs
-
-Some patches arrive with the app rather than from you. They install through the
-[Packages panel](/docs/packages), and they may carry their own assets, a capture or an impulse
-response, that the plugin loads.
-
-Shipped patches are **read only**. They show a **Pack** badge, and they cannot be renamed,
-edited or deleted. Making an editable version is the ordinary path and takes one step: load the
-patch, then save the module under a new name. What you get is a fresh capture of the live module,
-which is what you want: it includes anything you changed after loading.
-
-## Tones downloaded from TONE3000
-
-A capture taken from [TONE3000](/docs/tone3000) is saved as an ordinary patch too: same list, same
-menu, recalled by a rig the same way. It arrives with its knobs already mapped and with its
-creator's name and licence attached. See [Tones from TONE3000](/docs/tone3000).
 
 ## Why a patch is not a preset
 

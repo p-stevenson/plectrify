@@ -55,7 +55,6 @@ Run the checks for the areas actually touched:
 - `site/`: `pnpm --dir site check` (and `pnpm --dir site build` if the change
   is structural).
 - Native C++: `pnpm app --dist --no-run` (builds and runs CTest).
-- `packaging/`: `pnpm --dir packaging check` and `pnpm --dir packaging validate`.
 
 If something fails, fix it before continuing. Report honestly if a check could
 not be run.

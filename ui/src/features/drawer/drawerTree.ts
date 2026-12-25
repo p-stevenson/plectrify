@@ -1,10 +1,4 @@
-import {
-  groupPluginsByMaker,
-  makerTagNames,
-  patchGroups,
-  patchHeadingTag,
-  type PatchHeadingKind,
-} from '../../lib/engine/drawerGroups';
+import { groupPluginsByMaker, makerTagNames } from '../../lib/engine/drawerGroups';
 import {
   favoriteKey,
   isFavoritePatch,
@@ -15,7 +9,6 @@ import {
   tagNames,
   type DrawerTagState,
 } from '../../lib/engine/drawerTags';
-import type { CataloguePackage } from '../../lib/engine/catalogue';
 import type {
   DrawerBarKey,
   DrawerTabKey,
@@ -23,11 +16,13 @@ import type {
   Patch,
   PluginInfo,
 } from '../../lib/engine/types';
+import { byName } from '../../lib/engine/patches';
 import { pluginFormatOf } from '../../lib/engine/legacyPlugins';
 
 /**
- * The shape the module drawer draws: two bars, Patches and Plugins, each with
- * its automatic headings and the tag chips that filter it, and Favourites, the
+ * The shape the module drawer draws: two bars, Patches (one A–Z grid) and
+ * Plugins (under their makers), each with the tag chips that filter it, and
+ * Favourites, the
  * starred patches and plugins mixed in one grid.
  *
  * Pure over the lists the drawer already holds — the same doctrine
@@ -59,26 +54,21 @@ export const NO_FILTER: DrawerFilter = {
   tags: { patches: [], plugins: [] },
 };
 
-/** What an automatic tag stands for: a plugin's maker on the Plugins tab, a
-    patch's group (My patches or its pack) on the Patches tab. */
-export type AutoTagKind = 'maker' | 'group';
-
 /** One filter chip in a bar. `count` is how many of the bar's items carry its
     tag within the search and format. `auto` marks a chip nobody added and
-    nobody can rename or delete — a plugin's maker or a patch's group (see
-    `buildDrawerTree`) — and says which. */
+    nobody can rename or delete: a plugin's maker. */
 export interface TagChip {
   tag: string;
   count: number;
   selected: boolean;
-  auto?: AutoTagKind;
+  auto?: true;
 }
 
 export interface DrawerHeading<T> {
-  /** Empty for the one heading-less grid a filter flattens a bar into. */
+  /** Empty for a heading-less grid: the patches, or a bar a filter
+      flattened. */
   key: string;
   label: string;
-  kind?: PatchHeadingKind;
   items: T[];
 }
 
@@ -114,7 +104,6 @@ export interface FavoritesBar {
 
 export interface DrawerTree {
   favorites: FavoritesBar;
-  /** The user's own patches, then the packs. */
   patches: DrawerBar<Patch>;
   plugins: DrawerBar<PluginInfo>;
   /** Whether the bars are flattened (see the module comment). */
@@ -188,7 +177,6 @@ function buildBar<T>(
   /** Tags the bar's items carry without anyone adding them, chipped after
       the user's own; one a user tag already names is that chip. */
   autoTags: readonly string[] = [],
-  autoKind: AutoTagKind = 'maker',
 ): DrawerBar<T> {
   const chosenTags = filter.tags[key];
   const base = source.items.filter(source.base);
@@ -216,7 +204,7 @@ function buildBar<T>(
     ...allTags.map(chipFor),
     ...autoTags
       .filter((tag) => !allTags.includes(tag))
-      .map((tag): TagChip => ({ ...chipFor(tag), auto: autoKind })),
+      .map((tag): TagChip => ({ ...chipFor(tag), auto: true })),
   ].filter(offered);
   const headings = flat
     ? shown.length > 0
@@ -245,7 +233,6 @@ interface Matching<T> {
 export function buildDrawerTree(input: {
   patches: readonly Patch[];
   plugins: readonly PluginInfo[];
-  packages: readonly CataloguePackage[];
   tagState: DrawerTagState;
   filter: DrawerFilter;
   /** The older format's extension on this OS, for the search. */
@@ -277,39 +264,19 @@ export function buildDrawerTree(input: {
     (filter.format === 'all' || pluginFormatOf(p.format) === filter.format) &&
     (!q || matchPlugin(p, q, input.legacyExtension, pluginTags(p, tagState)));
 
-  // A patch likewise carries its heading as a tag (`patchHeadingTag`):
-  // "My patches" or its pack's name.
-  // Every heading present is one, in heading order, counted over the whole
-  // list like the makers; never stored.
-  const headingTag = new Map(input.patches.map((p) => [p, patchHeadingTag(p, input.packages)]));
-  const tagsOfPatch = (p: Patch) => {
-    const own = patchTags(p, tagState);
-    const auto = headingTag.get(p);
-    return auto && !own.includes(auto) ? [...own, auto] : own;
-  };
-  const headingTags = (items: readonly Patch[]) => [
-    ...new Set(patchGroups(items, input.packages).map((g) => headingTag.get(g.patches[0]) ?? '')),
-  ];
-
-  const patchTagNames = tagNames(input.patches, [], tagState);
   const patches = buildBar<Patch>(
     'patches',
     {
       items: input.patches,
       base: patchBase,
-      tags: tagsOfPatch,
+      tags: (p) => patchTags(p, tagState),
       title: patchTitle,
       headings: (shown) =>
-        patchGroups(shown, input.packages).map(({ patches: groupItems, ...heading }) => ({
-          ...heading,
-          items: groupItems,
-        })),
+        shown.length > 0 ? [{ key: '', label: '', items: [...shown].sort(byName) }] : [],
     },
     filter,
-    patchTagNames,
+    tagNames(input.patches, [], tagState),
     flat,
-    headingTags(input.patches),
-    'group',
   );
   const plugins = buildBar<PluginInfo>(
     'plugins',

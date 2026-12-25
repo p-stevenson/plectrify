@@ -179,7 +179,7 @@ gh run watch <id> --exit-status                   # run in the background; ~35â€
   `InRelease`. Promotion refuses a release that lacks any of these, so it's
   better to find out now.
 
-## 3. Verify: notes, catalogue, playtest
+## 3. Verify: notes, playtest
 
 **Rewrite the notes.** The runners don't have the `claude` CLI, so the release
 went up with the raw commit subjects as its notes. Write the real notes
@@ -212,10 +212,6 @@ yourself:
    write here is what ships.
 5. Redraft the **pre-release post** from the applied notes (see *Discord
    drafts*), show it, and copy it to the clipboard.
-
-**Check the live catalogue:** `pnpm --dir packaging verify-live`. If it fails,
-promoting is pointless until it passes: the release can be fine while the
-Packages panel is empty on every user's machine.
 
 **Playtest.** Only the user can do this. Ask them to install each platform's
 build from the pre-release and play through it. List what changed in this

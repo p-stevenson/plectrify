@@ -99,8 +99,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   rackBackgroundPulseSensitivity: PULSE_SENSITIVITY.fallback,
   rackBackgroundFilter: 'none',
   hiddenPlugins: [],
-  catalogueHintDismissed: false,
-  starterInstallAttempted: false,
   setupCompleted: false,
   storedTextRepaired: false,
   activeRigId: '',
@@ -145,7 +143,6 @@ const TOOL_ID_SET: Record<ToolId, true> = {
   metronome: true,
   setlist: true,
   jamtracks: true,
-  plugins: true,
   info: true,
   settings: true,
 };
@@ -258,7 +255,7 @@ function midiBindingsMap(value: unknown): Record<string, MidiTrigger> {
 }
 
 /** Did this come from a stored settings document at all? Only
-    `starterInstallAttempted` asks, and only to tell a machine that has saved
+    `setupCompleted` asks, and only to tell a machine that has saved
     settings before from one that never has. */
 function isSettingsObject(value: unknown): boolean {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -332,23 +329,12 @@ export function normalizeAppSettings(value: unknown): AppSettings {
     ),
     rackBackgroundFilter: normalizeBackgroundFilter(candidate?.rackBackgroundFilter),
     hiddenPlugins: normalizeHiddenPlugins(candidate?.hiddenPlugins),
-    catalogueHintDismissed: bool(
-      candidate?.catalogueHintDismissed,
-      DEFAULT_APP_SETTINGS.catalogueHintDismissed,
-    ),
-    // A settings object that predates this field is not a first run: something
-    // has been saved on this machine, so the starter bundle is not owed and
-    // must not arrive under an existing user who simply never installed a
-    // catalogue package. Only the absence of settings.json altogether means a
-    // fresh installation — and there normalize is never reached at all, so the
-    // default (false) stands and the install runs.
-    starterInstallAttempted: bool(candidate?.starterInstallAttempted, isSettingsObject(value)),
-    // Same reading, for the same reason: a settings file that predates this
+    // A settings file that predates this
     // field belongs to a machine somebody has already played on, and walking an
     // existing user through "plug your guitar in" is not a welcome, it is an
     // interruption. Only a machine with no settings.json is new.
     setupCompleted: bool(candidate?.setupCompleted, isSettingsObject(value)),
-    // The opposite reading from the two above: a settings object without the
+    // The opposite reading from the one above: a settings object without the
     // field is exactly the one that predates the repair, so it is still owed.
     storedTextRepaired: candidate?.storedTextRepaired === true,
     activeRigId: typeof candidate?.activeRigId === 'string' ? candidate.activeRigId : '',

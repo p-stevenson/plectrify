@@ -153,37 +153,6 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
     // the installation, and nothing about it is the user's to opt into.
     scanBundledPluginsIfNeeded();
 
-    // --- One-shot: retire the catalogue's copy of a now-bundled plugin ----
-    // Neural Amp Modeler ships inside Plectrify and is scanned from there. A copy
-    // installed from the Packages panel by an older version would show up in
-    // the plugin list a second time, same name and a different path, with no
-    // way for the user to tell which one a patch means. Removed through the
-    // ordinary uninstall path, so a bundle they replaced with a build of their
-    // own is disowned rather than deleted — and it is a no-op on every machine
-    // that never installed it, which is every machine from this release on.
-    //
-    // Guarded on the shipped copy actually being there, which is the whole
-    // justification: with no bundled plugin this would not be removing a
-    // duplicate, it would be removing the user's only Neural Amp Modeler — and
-    // that is exactly the case in a Debug tree with nothing staged.
-    if (PluginManager::getBundledPluginDirectory()
-            .getChildFile ("NeuralAmpModeler.vst3")
-            .exists())
-    {
-        juce::WeakReference<PlectrifyEngine> safe (this);
-        catalogue.retirePackageAsync ("neural-amp-modeler",
-                                      [safe] (CatalogueInstaller::Result)
-                                      {
-                                          // Back on the message thread by the
-                                          // uninstaller's own contract; a rescan
-                                          // is what makes the duplicate go — and
-                                          // the retired copy was in the managed
-                                          // directory, so that is all it reads.
-                                          if (safe != nullptr)
-                                              safe->scanManagedPlugins();
-                                      });
-    }
-
     standby.setCallbacks ({
         [this] { enterLightStandby(); },
         [this] { exitLightStandby(); },
@@ -388,13 +357,6 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         // mid-scan (PluginManager::unblacklistPlugins).
         .withEventListener ("requestPluginBlacklist", [this] (juce::var) { emitPluginBlacklist(); })
         .withEventListener ("retryBlacklistedPlugins", onActivity ([this] (juce::var v) { handleRetryBlacklistedPlugins (v); }))
-        // Plugin catalogue. Installing is user intent, but a download runs for
-        // minutes with no further interaction, so onActivity alone would not
-        // keep the app awake — standbyIsBlocked() covers the run itself.
-        .withEventListener ("requestCatalogue", [this] (juce::var v) { handleRequestCatalogue (v); })
-        .withEventListener ("installPackages", onActivity ([this] (juce::var v) { handleInstallPackages (v); }))
-        .withEventListener ("cancelInstall",  onActivity ([this] (juce::var v) { handleCancelInstall (v); }))
-        .withEventListener ("uninstallPackages", onActivity ([this] (juce::var v) { handleUninstallPackages (v); }))
         .withEventListener ("openAudioSettings",onActivity ([this] (juce::var)   { host.handleOpenAudioSettings(); }))
         // Backing up and restoring the data root. An activity event because a
         // file dialog is the user standing at the machine, and gated on the
@@ -408,7 +370,7 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         // Installing an update from inside the app. User intent, and gated
         // like the backup trio: the plugin declines the capability and drops
         // the work. The download itself is covered by the host's
-        // blocksAutoStandby(), as a catalogue install is by standbyIsBlocked().
+        // blocksAutoStandby().
         .withEventListener ("installUpdate",       onActivity ([this] (juce::var v) { if (host.capabilities().selfUpdate) host.handleInstallUpdate (v); }))
         .withEventListener ("cancelUpdateInstall", onActivity ([this] (juce::var)   { if (host.capabilities().selfUpdate) host.handleCancelUpdateInstall(); }))
         .withEventListener ("requestUpdateInstallState", [this] (juce::var) { host.handleRequestUpdateInstallState(); })
@@ -689,12 +651,9 @@ void PlectrifyEngine::emitStatusChanged()
 
 juce::var PlectrifyEngine::buildPluginsState()
 {
-    // {id, name, manufacturer, packageId?} per known plugin — the choices the
+    // {id, name, manufacturer, format} per known plugin — the choices the
     // UI's module drawer offers, grouped by manufacturer. `id` is the stable
     // identifier string handed back to `addModule` to instantiate.
-    const auto managedDir = PluginManager::getManagedPluginDirectory();
-    const auto owners = CatalogueInstaller::installedPluginFileOwners();
-
     juce::Array<juce::var> plugins;
     for (const auto& desc : pluginManager.getKnownPluginList().getTypes())
     {
@@ -703,23 +662,6 @@ juce::var PlectrifyEngine::buildPluginsState()
         p->setProperty ("name", desc.name);
         p->setProperty ("manufacturer", desc.manufacturerName);
         p->setProperty ("format", pluginFormatTag (desc));
-
-        // Which catalogue package installed this plugin, so the UI can file
-        // its patches under that package's heading. Joined here rather than in
-        // TS because only this side may see paths: the plugin must sit inside
-        // the managed directory AND its top-level entry there must be one an
-        // install marker recorded — never a bare file-name match, so the
-        // user's own copy of the same plugin elsewhere cannot claim a package.
-        const juce::File pluginFile (desc.fileOrIdentifier);
-        if (pluginFile.isAChildOf (managedDir))
-        {
-            const auto top = pluginFile.getRelativePathFrom (managedDir)
-                                 .upToFirstOccurrenceOf (juce::File::getSeparatorString(), false, false);
-            const auto owner = owners.find (top);
-            if (owner != owners.end())
-                p->setProperty ("packageId", owner->second);
-        }
-
         plugins.add (juce::var (p));
     }
     return plugins;
@@ -728,9 +670,6 @@ juce::var PlectrifyEngine::buildPluginsState()
 void PlectrifyEngine::emitPluginsChanged()
 {
     emit ("pluginsChanged", buildPluginsState());
-    // A plugin that just arrived — most often one the Packages panel installed
-    // — may have a picture in the catalogue.
-    seedCataloguePictures();
 }
 
 juce::var PlectrifyEngine::buildCapabilitiesState() const
@@ -929,446 +868,6 @@ void PlectrifyEngine::handleRetryBlacklistedPlugins (const juce::var& payload)
 
     emitAppInfo();      // the blacklisted count moved
     scanForPlugins();   // retried plugins only reappear once they are scanned
-}
-
-// --- Plugin catalogue ------------------------------------------------------
-
-juce::var PlectrifyEngine::buildCatalogueState()
-{
-    // One list, plugins and content alike, in the catalogue's order. `category`
-    // is the heading path the panel groups by and `tags` the chips it filters
-    // by — both the catalogue's own words; `kind` travels for completeness
-    // but the UI has no business branching on it — where a payload lands was
-    // settled by the installer long before this state is built.
-    juce::Array<juce::var> items;
-
-    for (const auto& item : catalogue.getItems())
-    {
-        const auto& package = item.package;
-
-        auto* entry = new juce::DynamicObject();
-        entry->setProperty ("id", package.id);
-        entry->setProperty ("kind", package.isContent() ? "content" : "plugin");
-        entry->setProperty ("category", plectrify::toVarArray (package.category));
-        entry->setProperty ("tags", plectrify::toVarArray (package.tags));
-        entry->setProperty ("name", package.name);
-        entry->setProperty ("purpose", package.purpose);
-        entry->setProperty ("version", package.version);
-        entry->setProperty ("licenseId", package.licenseId);
-        entry->setProperty ("licenseUrl", package.licenseUrl);
-        // Content entries often name their source rather than a project page;
-        // either way the panel shows one "Project" link, so fall back.
-        entry->setProperty ("projectUrl", package.projectUrl.isNotEmpty() ? package.projectUrl
-                                                                          : package.sourceUrl);
-        // Whether Install can do anything here, and how big the payload is. The
-        // engine answers rather than shipping platform slugs to the page: the UI
-        // only needs that verdict, never which OS it is serving. The verdict
-        // covers the dependency chain as well as this package's own asset (see
-        // Item::available), so the row's own asset is read here only for what it
-        // says about itself.
-        const auto asset = package.assetFor (catalogueRuntimePlatform);
-        entry->setProperty ("available", item.available);
-        // Zero for a package this platform is not offered: there is no size to
-        // quote for a download that cannot happen, and the panel already omits
-        // the figure when it is zero.
-        entry->setProperty ("downloadBytes", asset ? asset->downloadBytes : juce::int64 { 0 });
-        // Who serves the payload THIS machine would get. A package can be a
-        // mirror of the project's own build on one platform and a copy Plectrify
-        // hosts on the other, so the answer is the asset's, not the package's.
-        // False where there is no asset at all: nobody is serving anything.
-        entry->setProperty ("selfHosted", asset && asset->selfHosted);
-        // What installing this row will bring with it. The installer resolves
-        // this itself, so the panel needs it only to say so beforehand —
-        // clicking Install on a patch and silently fetching a plugin as well
-        // would be the panel keeping something from the user.
-        entry->setProperty ("dependsOn", package.dependsOn);
-        entry->setProperty ("installed", item.installed);
-        entry->setProperty ("installedVersion", item.installedVersion);
-        entry->setProperty ("updateAvailable", item.updateAvailable);
-        entry->setProperty ("unlisted", item.unlisted);
-        // Pictures of what this row installs, the row's own first — only the
-        // ones on disk, as addresses the web view serves. Named by hash, so an
-        // address never needs a cache-busting query: a new picture is a new
-        // name. A picture still downloading is simply not listed yet; the push
-        // after the sync adds it.
-        juce::Array<juce::var> pictures;
-        for (const auto& picture : package.pictures)
-        {
-            if (! cataloguePictures.has (picture.sha256))
-                continue;
-
-            auto* p = new juce::DynamicObject();
-            p->setProperty ("plugin", picture.plugin);
-            p->setProperty ("image", juce::WebBrowserComponent::getResourceProviderRoot()
-                                         + CataloguePictureCache::servedPrefix + picture.sha256 + ".jpg");
-            p->setProperty ("width", picture.width);
-            p->setProperty ("height", picture.height);
-            pictures.add (juce::var (p));
-        }
-        entry->setProperty ("pictures", pictures);
-        // Only content has a folder of its own worth naming; a plugin's is the
-        // managed VST3 directory the panel already reports once.
-        entry->setProperty ("dir",
-                            package.isContent()
-                                ? CatalogueInstaller::contentDirectory (package.installDir)
-                                      .getFullPathName()
-                                : juce::String());
-        items.add (juce::var (entry));
-    }
-
-    // Bundles hold only package IDs, so the panel renders them from the rows
-    // above rather than from a second copy of the package data.
-    juce::Array<juce::var> bundles;
-
-    for (const auto& bundle : catalogue.getBundles())
-    {
-        juce::Array<juce::var> packageIds, missing, outdated;
-        for (const auto& id : bundle.bundle.packageIds) packageIds.add (id);
-        for (const auto& id : bundle.missingPackageIds) missing.add (id);
-        for (const auto& id : bundle.outdatedPackageIds) outdated.add (id);
-
-        auto* entry = new juce::DynamicObject();
-        entry->setProperty ("id", bundle.bundle.id);
-        entry->setProperty ("name", bundle.bundle.name);
-        entry->setProperty ("description", bundle.bundle.description);
-        entry->setProperty ("version", bundle.bundle.version);
-        entry->setProperty ("packageIds", packageIds);
-        entry->setProperty ("missingPackageIds", missing);
-        entry->setProperty ("outdatedPackageIds", outdated);
-        entry->setProperty ("installedVersion", bundle.installedVersion);
-        entry->setProperty ("installed", bundle.isFullyInstalled());
-        entry->setProperty ("updateAvailable", bundle.updateAvailable());
-        bundles.add (juce::var (entry));
-    }
-
-    // Licence disclosure rides with the catalogue rather than shipping in the
-    // installer, so changing the offered packages changes their notices in the
-    // same step instead of leaving a stale file on disk.
-    const auto notices = catalogue.getNotices();
-    auto* noticeText = new juce::DynamicObject();
-    noticeText->setProperty ("summary", notices.summary);
-    noticeText->setProperty ("fetched", notices.fetched);
-    noticeText->setProperty ("hosted", notices.hosted);
-    noticeText->setProperty ("models", notices.models);
-    noticeText->setProperty ("uninstall", notices.uninstall);
-
-    // Where to get what Plectrify does not host. It ships no amp captures or IRs,
-    // so once the plugins are installed these links are the rest of the answer.
-    // The category rides along untouched — the panel groups and titles itself
-    // from it, so a new kind of download is a catalogue publish, not a release.
-    juce::Array<juce::var> links;
-    for (const auto& link : catalogue.getLinks())
-    {
-        auto* entry = new juce::DynamicObject();
-        entry->setProperty ("category", plectrify::toVarArray (link.category));
-        entry->setProperty ("tags", plectrify::toVarArray (link.tags));
-        entry->setProperty ("label", link.label);
-        entry->setProperty ("url", link.url);
-        entry->setProperty ("note", link.note);
-        links.add (juce::var (entry));
-    }
-
-    auto* state = new juce::DynamicObject();
-    state->setProperty ("items", items);
-    state->setProperty ("bundles", bundles);
-    state->setProperty ("links", links);
-    state->setProperty ("notices", juce::var (noticeText));
-    state->setProperty ("busy", catalogue.isRunning());
-    state->setProperty ("dir", CatalogueInstaller::installDirectory().getFullPathName());
-    // The panel says out loud when the list is not the published one, so a
-    // cached catalogue is never mistaken for current.
-    state->setProperty ("source", toString (catalogue.getCatalogueSource()));
-    state->setProperty ("error", catalogue.getCatalogueError());
-    return juce::var (state);
-}
-
-void PlectrifyEngine::emitCatalogueState()
-{
-    emit ("catalogueState", buildCatalogueState());
-}
-
-void PlectrifyEngine::handleRequestCatalogue (const juce::var& payload)
-{
-    // Answer immediately with what we already know, so opening the panel is
-    // never a blank wait, then refresh and answer again.
-    emitCatalogueState();
-
-    const bool refresh = payload.getProperty ("refresh", true);
-    if (! refresh)
-        return;
-
-    juce::WeakReference<PlectrifyEngine> safe (this);
-    catalogue.refreshCatalogueAsync ([safe]
-    {
-        if (safe == nullptr)
-            return;
-
-        safe->emitCatalogueState();
-        safe->syncCataloguePictures();
-    });
-}
-
-void PlectrifyEngine::syncCataloguePictures()
-{
-    // Nothing verified to go by: an offline first launch, or a catalogue that
-    // failed its signature. Syncing an empty list would prune the cache of
-    // pictures the next good catalogue will name again.
-    if (catalogue.getCatalogueSource() == CatalogueSource::none)
-        return;
-
-    std::vector<CataloguePicture> wanted;
-    for (const auto& item : catalogue.getItems())
-        wanted.insert (wanted.end(), item.package.pictures.begin(), item.package.pictures.end());
-
-    juce::WeakReference<PlectrifyEngine> safe (this);
-    cataloguePictures.syncAsync (std::move (wanted), [safe] (int added)
-    {
-        if (safe == nullptr)
-            return;
-
-        if (added > 0)
-            safe->emitCatalogueState();
-        safe->seedCataloguePictures();
-    });
-}
-
-void PlectrifyEngine::seedCataloguePictures()
-{
-    // A catalogue installs VST3s only, so that is the one format a catalogue
-    // picture can be of. Matched by name, as the drawer keys pictures: the
-    // same plugin installed some other way is the same face.
-    constexpr const char* format = "vst3";
-
-    std::map<juce::String, const CataloguePicture*> byPlugin;
-    const auto items = catalogue.getItems();
-    for (const auto& item : items)
-        for (const auto& picture : item.package.pictures)
-            byPlugin.emplace (picture.plugin, &picture);
-
-    if (byPlugin.empty())
-        return;
-
-    for (const auto& desc : pluginManager.getKnownPluginList().getTypes())
-    {
-        if (pluginFormatTag (desc) != format)
-            continue;
-
-        const auto found = byPlugin.find (desc.name);
-        if (found == byPlugin.end() || ! cataloguePictures.has (found->second->sha256))
-            continue;
-
-        if (thumbnails.wasSeeded (desc.name, format))
-            continue;
-
-        // A picture of the user's own is never replaced, and counts as this
-        // plugin's turn: removing it later means no picture, not ours.
-        if (thumbnails.has (desc.name, format))
-        {
-            thumbnails.markSeeded (desc.name, format);
-            continue;
-        }
-
-        const auto image = juce::ImageFileFormat::loadFrom (cataloguePictures.fileFor (found->second->sha256));
-        if (! image.isValid())
-            continue;
-
-        if (const auto stored = thumbnails.store (desc.name, format, image))
-        {
-            thumbnails.markSeeded (desc.name, format);
-            emitPluginThumbnail (desc.name, format, *stored);
-        }
-    }
-}
-
-void PlectrifyEngine::handleInstallPackages (const juce::var& payload)
-{
-    juce::StringArray ids;
-    if (auto* list = payload.getProperty ("ids", {}).getArray())
-        for (const auto& id : *list)
-            ids.add (id.toString());
-
-    const auto requestId = payload.getProperty ("requestId", {}).toString();
-    // Set when the run came from a bundle's own button, so the bundle's installed
-    // edition can be recorded once every plugin in it landed. Absent for
-    // individual plugin installs, which say nothing about any bundle.
-    const auto bundleId = payload.getProperty ("bundleId", {}).toString();
-    // Set by the first-run starter install alone: that run happens on a machine
-    // that has never been scanned, so it ends with a walk of the whole search
-    // path rather than of the folder it wrote to — the plugins the user already
-    // had would otherwise stay invisible until they pressed Rescan. Every other
-    // install keeps the narrow scan; see scanManagedPlugins.
-    const bool rescanAll = payload.getProperty ("rescanAll", false);
-
-    if (ids.isEmpty())
-        return;
-
-    juce::WeakReference<PlectrifyEngine> safe (this);
-
-    const auto onProgress = [safe, requestId] (CatalogueInstaller::Progress p)
-    {
-        if (safe == nullptr)
-            return;
-
-        auto* event = new juce::DynamicObject();
-        event->setProperty ("requestId", requestId);
-        event->setProperty ("id", p.id);
-        event->setProperty ("name", p.name);
-        event->setProperty ("index", p.index);
-        event->setProperty ("count", p.count);
-        event->setProperty ("received", p.received);
-        event->setProperty ("total", p.total);
-        event->setProperty ("error", p.error);
-
-        const auto stage = [&]
-        {
-            switch (p.stage)
-            {
-                case CatalogueInstaller::Stage::queued:      return "queued";
-                case CatalogueInstaller::Stage::downloading: return "downloading";
-                case CatalogueInstaller::Stage::verifying:   return "verifying";
-                case CatalogueInstaller::Stage::extracting:  return "extracting";
-                case CatalogueInstaller::Stage::installing:  return "installing";
-                case CatalogueInstaller::Stage::installed:   return "installed";
-                case CatalogueInstaller::Stage::skipped:     return "skipped";
-                case CatalogueInstaller::Stage::failed:      return "failed";
-            }
-            return "failed";
-        }();
-        event->setProperty ("stage", juce::String (stage));
-
-        safe->emit ("installProgress", juce::var (event));
-    };
-
-    const auto onFinished = [safe, requestId, bundleId, rescanAll] (CatalogueInstaller::Result result)
-    {
-        if (safe == nullptr)
-            return;
-
-        // Record the bundle's edition only when the whole run succeeded. A
-        // partial install must not claim the user has that bundle version, or
-        // the next catalogue bump would show no update and quietly leave them
-        // short a plugin.
-        if (bundleId.isNotEmpty() && result.failed.empty() && ! result.cancelled)
-            safe->catalogue.noteBundleInstalled (bundleId);
-
-        juce::Array<juce::var> installed, skipped, failed;
-        for (const auto& id : result.installed) installed.add (id);
-        for (const auto& id : result.skipped)   skipped.add (id);
-
-        for (const auto& [id, error] : result.failed)
-        {
-            auto* entry = new juce::DynamicObject();
-            entry->setProperty ("id", id);
-            entry->setProperty ("error", error);
-            failed.add (juce::var (entry));
-        }
-
-        auto* event = new juce::DynamicObject();
-        event->setProperty ("requestId", requestId);
-        event->setProperty ("ok", result.failed.empty() && ! result.cancelled);
-        event->setProperty ("installed", installed);
-        event->setProperty ("skipped", skipped);
-        event->setProperty ("failed", failed);
-        event->setProperty ("cancelled", result.cancelled);
-        safe->emit ("installFinished", juce::var (event));
-
-        // The finish event rides emitEventIfBrowserIsVisible and can be
-        // dropped if the window is occluded — likely across a long download.
-        // Pushing the state too means the panel reconciles from disk truth
-        // rather than depending on the stream having arrived intact.
-        safe->emitCatalogueState();
-
-        // Newly installed plugins only appear in the picker once scanned, and
-        // the installer writes to one folder, so that folder is all this reads.
-        // The first run is the exception: it scans everywhere, and does so even
-        // when nothing was installed — the machine has never been scanned, so
-        // the walk is worth making whatever the download did.
-        if (rescanAll)
-            safe->requestFullRescan();
-        else if (! result.installed.isEmpty())
-            safe->scanManagedPlugins();
-    };
-
-    if (! catalogue.installAsync (ids, onProgress, onFinished))
-    {
-        auto* event = new juce::DynamicObject();
-        event->setProperty ("requestId", requestId);
-        event->setProperty ("ok", false);
-        event->setProperty ("error", "busy");
-        emit ("installFinished", juce::var (event));
-        return;
-    }
-
-    emitCatalogueState();   // busy = true
-}
-
-void PlectrifyEngine::handleCancelInstall (const juce::var&)
-{
-    catalogue.cancel();
-}
-
-void PlectrifyEngine::handleUninstallPackages (const juce::var& payload)
-{
-    juce::StringArray ids;
-    if (auto* list = payload.getProperty ("ids", {}).getArray())
-        for (const auto& id : *list)
-            ids.add (id.toString());
-
-    if (ids.isEmpty())
-        return;
-
-    const auto requestId = payload.getProperty ("requestId", {}).toString();
-    juce::WeakReference<PlectrifyEngine> safe (this);
-
-    const auto onFinished = [safe, requestId] (CatalogueInstaller::Result result)
-    {
-        if (safe == nullptr)
-            return;
-
-        juce::Array<juce::var> removed, failed;
-        for (const auto& id : result.removed)
-            removed.add (id);
-
-        for (const auto& [id, error] : result.failed)
-        {
-            auto* entry = new juce::DynamicObject();
-            entry->setProperty ("id", id);
-            entry->setProperty ("error", error);
-            failed.add (juce::var (entry));
-        }
-
-        auto* event = new juce::DynamicObject();
-        event->setProperty ("requestId", requestId);
-        event->setProperty ("ok", result.failed.empty());
-        event->setProperty ("installed", juce::Array<juce::var>());
-        event->setProperty ("skipped", juce::Array<juce::var>());
-        event->setProperty ("removed", removed);
-        event->setProperty ("failed", failed);
-        event->setProperty ("cancelled", false);
-
-        safe->emit ("installFinished", juce::var (event));
-
-        safe->emitCatalogueState();
-
-        // The removed plugins are still in the known-plugins list until a scan
-        // prunes the entries whose files are gone, so the picker would keep
-        // offering plugins that can no longer be instantiated. Pruning is not
-        // limited to what a scan walks, so the managed directory is enough.
-        if (! result.removed.isEmpty())
-            safe->scanManagedPlugins();
-    };
-
-    if (! catalogue.uninstallAsync (ids, onFinished))
-    {
-        auto* event = new juce::DynamicObject();
-        event->setProperty ("requestId", requestId);
-        event->setProperty ("ok", false);
-        event->setProperty ("error", "busy");
-        emit ("installFinished", juce::var (event));
-        return;
-    }
-
-    emitCatalogueState();
 }
 
 void PlectrifyEngine::timerCallback()
@@ -2467,12 +1966,6 @@ bool PlectrifyEngine::standbyIsBlocked() const
     if (pluginManager.isScanning())
         return true;
 
-    // A catalogue install runs for minutes with no UI interaction, so the
-    // idle clock would otherwise expire mid-download and park the rig while
-    // the user is watching a progress bar.
-    if (catalogue.isRunning())
-        return true;
-
     // A deep park would destroy the instance under an open editor, and even a
     // light suspend leaves its meters frozen, which reads as a hang.
     if (! editorWindows.empty())
@@ -2921,144 +2414,11 @@ bool PlectrifyEngine::resolveAppFile (const juce::String& rel, juce::File& out) 
     return true;
 }
 
-juce::File PlectrifyEngine::sharedPatchesDir()
-{
-    return CatalogueInstaller::contentDirectory ("patches");
-}
-
-#if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-std::map<juce::String, juce::File> PlectrifyEngine::sharedPatchSources()
-{
-    std::map<juce::String, juce::File> sources;
-    const juce::File root { PLECTRIFY_CONTENT_SOURCE_DIR };
-    const juce::String suffix = juce::String (".") + catalogueRuntimePlatform;
-
-    for (const auto& dir : root.findChildFiles (juce::File::findDirectories, false, "*"))
-    {
-        const auto name = dir.getFileName();
-        // A pack is authored per platform, because the saved tone bakes that
-        // platform's install path into the plugin state — so a folder built
-        // for the other OS is not this build's to read. A folder with no
-        // suffix at all is the OS-neutral shape, which path-free content ships
-        // as and a patch never can; it is taken only if it holds one anyway.
-        const auto packageId = name.endsWith (suffix) ? name.dropLastCharacters (suffix.length())
-                                                      : name;
-        if (packageId == name && name.containsChar ('.'))
-            continue;
-
-        // The two shapes `host` ships, and the same test it applies: a folder
-        // holding a patch.json IS one patch, and installs wrapped in a folder
-        // named for the package; anything else ships flat, so each of its
-        // subfolders installs under its own name. Either way the key here is
-        // the folder the pack occupies in patches/, which is what the page
-        // asks for.
-        if (dir.getChildFile ("patch.json").existsAsFile())
-            sources.emplace (packageId, dir);
-        else
-            for (const auto& sub : dir.findChildFiles (juce::File::findDirectories, false, "*"))
-                if (sub.getChildFile ("patch.json").existsAsFile())
-                    sources.emplace (sub.getFileName(), sub);
-    }
-
-    return sources;
-}
-
-juce::File PlectrifyEngine::sharedPatchSourceDir (const juce::String& patchId)
-{
-    if (patchId.isEmpty() || patchId.containsChar ('.'))
-        return {};
-
-    const auto sources = sharedPatchSources();
-    const auto found = sources.find (patchId);
-    return found != sources.end() ? found->second : juce::File();
-}
-
-bool PlectrifyEngine::resolveSharedSourceFile (const juce::String& rel, juce::File& out)
-{
-    const auto relative = rel.replaceCharacter ('\\', '/');
-    const auto source = sharedPatchSourceDir (relative.upToFirstOccurrenceOf ("/", false, false));
-    const auto rest = relative.fromFirstOccurrenceOf ("/", false, false);
-    if (source == juce::File() || rest.isEmpty())
-        return false;
-
-    // The repo folder is the only writable thing here, and only within itself.
-    const auto f = source.getChildFile (rest);
-    if (! f.isAChildOf (source))
-        return false;
-
-    out = f;
-    return true;
-}
-#endif
-
-bool PlectrifyEngine::resolveSharedFile (const juce::String& rel, juce::File& out) const
-{
-    const auto base = sharedPatchesDir();
-    const auto f = base.getChildFile (rel);
-    if (f != base && ! f.isAChildOf (base))
-        return false; // path escaped the shared root
-
-   #if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-    // Debug-only: the repo's own sources for a pack shadow the installed copy,
-    // per package id and file by file. Only what the repo actually has is
-    // shadowed, so a pack whose assets are installed but whose document is
-    // being edited here reads the edited document beside the installed assets
-    // — which is the case that matters, since a patch's plugin state names its
-    // assets by absolute installed path and no override can rewrite that.
-    const auto relative = f.getRelativePathFrom (base).replaceCharacter ('\\', '/');
-    if (const auto source = sharedPatchSourceDir (relative.upToFirstOccurrenceOf ("/", false, false));
-        source != juce::File())
-    {
-        const auto rest = relative.fromFirstOccurrenceOf ("/", false, false);
-        if (const auto overridden = rest.isEmpty() ? source : source.getChildFile (rest);
-            overridden.exists())
-        {
-            out = overridden;
-            return true;
-        }
-    }
-   #endif
-
-    out = f;
-    return true;
-}
-
-bool PlectrifyEngine::resolveReadableFile (const juce::var& payload, const juce::String& rel,
-                                           juce::File& out) const
-{
-    return payload["root"].toString() == "shared" ? resolveSharedFile (rel, out)
-                                                  : resolveAppFile (rel, out);
-}
-
-bool PlectrifyEngine::resolveWritableFile (const juce::var& payload, const juce::String& rel,
-                                           juce::File& out) const
-{
-    if (payload["root"].toString() != "shared")
-        return resolveAppFile (rel, out);
-
-   #if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-    // Debug-only, and it does not write where the reads come from: the target
-    // is the pack's sources in the repo, never the installed copy under the
-    // shared content root. Authoring a pack is editing those sources, so the
-    // app writing them back is the same act as editing the JSON by hand — a
-    // pack that is only installed, with no folder here, has no writable path
-    // at all and this refuses it.
-    return resolveSharedSourceFile (rel, out);
-   #else
-    // A release build has no writable shared root of any kind, and must not
-    // quietly answer with the app-data one: a page asking for "shared" is
-    // asking for something this build does not have, and silently writing a
-    // pack's document into %APPDATA% would be a worse answer than none.
-    juce::ignoreUnused (rel, out);
-    return false;
-   #endif
-}
-
 void PlectrifyEngine::handleWriteFile (const juce::var& payload)
 {
     bool ok = false;
     juce::File f;
-    if (resolveWritableFile (payload, payload["path"].toString(), f))
+    if (resolveAppFile (payload["path"].toString(), f))
     {
         f.getParentDirectory().createDirectory();
 
@@ -3088,7 +2448,7 @@ void PlectrifyEngine::handleWriteFile (const juce::var& payload)
 void PlectrifyEngine::handleReadFile (const juce::var& payload)
 {
     juce::File f;
-    const bool ok = resolveReadableFile (payload, payload["path"].toString(), f)
+    const bool ok = resolveAppFile (payload["path"].toString(), f)
                     && f.existsAsFile();
 
     if (ok)
@@ -3165,40 +2525,22 @@ void PlectrifyEngine::handleListFiles (const juce::var& payload)
 {
     juce::File dir;
     juce::Array<juce::var> names, dirs;
-    if (resolveReadableFile (payload, payload["dir"].toString(), dir) && dir.isDirectory())
+    if (resolveAppFile (payload["dir"].toString(), dir) && dir.isDirectory())
     {
         for (const auto& f : dir.findChildFiles (juce::File::findFiles, false, "*"))
             names.add (f.getFileName());
 
         // Reported apart rather than mixed in: every existing caller lists a
         // flat directory and would otherwise have to tell a file from a folder
-        // by its name, which is a guess. An installed patch that carries its
-        // own assets is a folder, so the shared root needs both answers.
+        // by its name, which is a guess.
         for (const auto& f : dir.findChildFiles (juce::File::findDirectories, false, "*"))
             dirs.add (f.getFileName());
     }
-
-   #if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-    // Debug-only: which listed packs the repo carries sources for, so the
-    // page can offer to write one back. Only installed packs are listed — the
-    // sources shadow a pack's files (resolveSharedFile), they never add one.
-    juce::Array<juce::var> writable;
-    if (payload["root"].toString() == "shared" && payload["dir"].toString().isEmpty())
-    {
-        const auto sources = sharedPatchSources();
-        for (const auto& id : dirs)
-            if (sources.count (id.toString()) > 0)
-                writable.add (id);
-    }
-   #endif
 
     auto* r = new juce::DynamicObject();
     r->setProperty ("requestId", payload["requestId"]);
     r->setProperty ("names", names);
     r->setProperty ("dirs", dirs);
-   #if defined(PLECTRIFY_CONTENT_SOURCE_DIR)
-    r->setProperty ("writable", writable);
-   #endif
     emit ("filesListed", juce::var (r));
 }
 
@@ -3297,8 +2639,8 @@ void PlectrifyEngine::scanBundledPluginsIfNeeded()
                 safe->emitAppInfo();
 
                 // The first-launch scan starts before the page can ask for
-                // anything, so a folder added or a package installed while
-                // it ran was queued behind it — and only this hands the
+                // anything, so a folder added while it ran was
+                // queued behind it — and only this hands the
                 // queue on.
                 safe->runQueuedScan();
             });
@@ -3308,17 +2650,6 @@ void PlectrifyEngine::scanBundledPluginsIfNeeded()
 void PlectrifyEngine::scanForPlugins()
 {
     startScan (pluginManager.getDefaultSearchPaths());
-}
-
-void PlectrifyEngine::requestFullRescan()
-{
-    // Same queueing as scanManagedPlugins, and for the same reason: a scan
-    // already running started before the install did, so it cannot report what
-    // arrived. The user's own Rescan press stays a plain drop — that scan is
-    // already running and already reporting, and queueing a second full walk of
-    // every VST3 folder buys nothing.
-    if (! startScan (pluginManager.getDefaultSearchPaths()))
-        pendingFullRescan = true;
 }
 
 void PlectrifyEngine::emitPluginFolders()
@@ -3402,34 +2733,9 @@ void PlectrifyEngine::scanPluginFolder (const juce::File& folder)
         pendingFolderScans.addIfNotAlreadyThere (folder.getFullPathName());
 }
 
-void PlectrifyEngine::scanManagedPlugins()
-{
-    juce::FileSearchPath path;
-    path.add (PluginManager::getManagedPluginDirectory());
-
-    // A scan already running is not this scan: it read the directory before the
-    // package run changed it, so its result would describe the folder as it was
-    // and the drawer would keep offering a plugin that is gone. Queue instead of
-    // dropping the request — one re-run when this one lands.
-    if (! startScan (path))
-        pendingManagedRescan = true;
-}
-
 void PlectrifyEngine::runQueuedScan()
 {
-    // A full rescan covers the managed directory and every user folder too, so
-    // it answers all three requests and the narrow ones are dropped.
-    if (std::exchange (pendingFullRescan, false))
-    {
-        pendingManagedRescan = false;
-        pendingFolderScans.clear();   // on the search path already
-        scanForPlugins();
-    }
-    else if (std::exchange (pendingManagedRescan, false))
-    {
-        scanManagedPlugins();
-    }
-    else if (! pendingFolderScans.isEmpty())
+    if (! pendingFolderScans.isEmpty())
     {
         const juce::File folder (pendingFolderScans[0]);
         pendingFolderScans.remove (0);

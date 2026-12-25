@@ -41,25 +41,14 @@ void PluginManager::setScanWorkerExecutable (const juce::File& executable)
         knownPlugins.setCustomScanner (nullptr);
 }
 
-juce::File PluginManager::getManagedPluginDirectory()
+juce::File PluginManager::getOldPackagesDirectory()
 {
-   #if JUCE_MAC
-    // The per-user VST3 convention. macOS has no ProgramData equivalent that
-    // is both machine-wide and writable without admin rights (/Library is
-    // admin-owned), so per-user is what preserves the no-elevation install
-    // model — and other hosts still find the plugins here.
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
-        .getChildFile ("Library/Audio/Plug-Ins/VST3");
-   #elif JUCE_LINUX
-    // The per-user VST3 convention again, for the same reason: the
-    // machine-wide /usr/lib/vst3 needs root, and every Linux host already
-    // searches ~/.vst3.
-    return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
-        .getChildFile (".vst3");
-   #else
+   #if JUCE_WINDOWS
     return juce::File::getSpecialLocation (juce::File::commonApplicationDataDirectory)
         .getChildFile ("Plectrify")
         .getChildFile ("plugins");
+   #else
+    return {};
    #endif
 }
 
@@ -85,18 +74,9 @@ juce::FileSearchPath PluginManager::getDefaultSearchPaths() const
     for (auto* format : formatManager.getFormats())
         paths.addPath (format->getDefaultLocationsToSearch());
 
-    // Catalogue plugins live here. Created up front because
-    // PluginDirectoryScanner silently skips a path that doesn't exist, which
-    // would make a first scan miss everything installed later in the session.
-    const auto managed = getManagedPluginDirectory();
-    managed.createDirectory();
-    paths.addIfNotAlreadyThere (managed);
-
-    // Not created if absent, unlike the managed directory: this one is part of
-    // the installation, so its absence is a fact about the build (a Debug tree
-    // with nothing staged) rather than something to fix by making a folder.
-    if (const auto bundled = getBundledPluginDirectory(); bundled.isDirectory())
-        paths.addIfNotAlreadyThere (bundled);
+    for (const auto& folder : { getOldPackagesDirectory(), getBundledPluginDirectory() })
+        if (folder.isDirectory())
+            paths.addIfNotAlreadyThere (folder);
 
     loadUserFolders(); // another instance may have changed the list
     // The user's own folders. One that has gone (an unplugged drive) is simply
@@ -362,9 +342,9 @@ juce::FileSearchPath PluginManager::ownLocations (juce::AudioPluginFormat& forma
 
     if (format.getName() == "VST3")
     {
-        own.addIfNotAlreadyThere (getManagedPluginDirectory());
-        if (const auto bundled = getBundledPluginDirectory(); bundled.isDirectory())
-            own.addIfNotAlreadyThere (bundled);
+        for (const auto& folder : { getOldPackagesDirectory(), getBundledPluginDirectory() })
+            if (folder.isDirectory())
+                own.addIfNotAlreadyThere (folder);
     }
 
     // The user named these without saying which format lives there — that is

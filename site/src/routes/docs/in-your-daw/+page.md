@@ -51,11 +51,7 @@ The plug-in and the app read and write the same Plectrify folder on your compute
 what you make in one is there in the other:
 
 - **Rigs** you saved, in either.
-- **Patches**, including the ones that came with packages.
-- **Plugins and content installed from [Packages](/docs/packages)**, and the list of plugins
-  the last scan found.
-- Your **[TONE3000](/docs/tone3000)** account and the tones you downloaded. Sign in once, in
-  either.
+- **Patches**, and the list of plugins the last scan found.
 - Songs, setlists, MIDI bindings, tags, favourites, hidden plugins and preferences such as the
   theme and zoom.
 
@@ -147,8 +143,7 @@ The standalone scans plugins in a separate helper program, so a plugin that cras
 being scanned costs a line in the skipped list and nothing more. **Inside a DAW there is no
 such helper: the scan runs in the DAW itself**, and a plugin that crashes while it is loaded
 for the scan can take the DAW and the open project down with it. That applies to everything
-that scans: **Rescan**, adding a folder under **Plugin folders**, and installing from
-**Packages**.
+that scans: **Rescan**, and adding a folder under **Plugin folders**.
 
 Two things keep this from mattering much:
 
@@ -164,7 +159,7 @@ Either way, save the project before scanning from inside it.
 
 Put Plectrify on as many tracks as you like. Each instance has its own rack, its own window and
 its own saved state in the project; a rig loaded on one track does nothing to the others. They
-all draw on the same saved rigs, patches and installed packages. Each one runs its own copy of
+all draw on the same saved rigs and patches. Each one runs its own copy of
 every plugin in its rack, so the cost in processing power and memory is that of the plugins,
 once per track.
 

@@ -26,14 +26,7 @@ artifacts to the workflow run.
 
 **3. Verify.** Install every platform's build from the pre-release and play
 through it. Review and correct the notes on GitHub — promotion never touches
-them — then check the catalogue the installed builds fetch:
-
-```sh
-pnpm --dir packaging verify-live
-```
-
-A release can publish perfectly while the CDN serves 404s; the first symptom is
-an empty Packages panel on someone else's machine.
+them.
 
 **4. Run the Promote workflow** (Actions → Promote, on `main`, same version).
 Marks the release **latest** (refused until the macOS and Linux assets are
@@ -79,8 +72,7 @@ Write the bullets from the corrected release notes, in a player's words:
 
 **Secrets.** Step 4 needs nothing but the built-in `GITHUB_TOKEN`; step 2's
 Linux job also needs `APT_SIGNING_KEY` (below), which only a run from `main`
-can read. The catalogue signing key is unrelated to releases and stays
-offline (`packaging/README.md`).
+can read.
 
 **Linux update channel.** The .deb installs an APT source pointing at
 `/releases/latest/download/`, and the Linux job publishes a signed flat
@@ -105,8 +97,7 @@ rm -rf "$GNUPGHOME"
 ```
 
 The key in use (fingerprint `0AB4F0B83B78B13695FB8BA8BA3F4B1D8C03FF84`) was
-made this way; its backup and revocation certificate are kept offline beside
-the catalogue key, as `~/.plectrify/apt-signing.key` and
+made this way; its backup and revocation certificate are kept offline as `~/.plectrify/apt-signing.key` and
 `apt-signing-revoke.asc`.
 
 Create the environment first (Settings → Environments → `apt-signing`,

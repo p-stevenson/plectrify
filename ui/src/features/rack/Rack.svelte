@@ -62,8 +62,6 @@
   } from '../../lib/engine/types';
   import { MIN_DRAWER_HEIGHT } from '../../lib/engine/appSettings';
   import { normalizePositions } from '../../lib/engine/knobLayout';
-  import type { CatalogueState } from '../../lib/engine/catalogue';
-  import { patchGroups, type PatchGroup } from '../../lib/engine/drawerGroups';
   import { patchFitsPlugin, pluginIdentityKey } from '../../lib/engine/patches';
   import { isPress, matchMidi, stepIndex, triggerOf } from '../../lib/engine/midi';
   import { playOrder, stepSong } from '../../lib/engine/songs';
@@ -84,7 +82,6 @@
   } from '../../lib/engine/rigSignature';
   import ModuleCard from '../module/ModuleCard.svelte';
   import ModuleDrawer from '../drawer/ModuleDrawer.svelte';
-  import { revealPackageInPanel } from '../plugins/reveal';
   import { revealPatchInDrawer, revealPluginInDrawer } from '../drawer/reveal';
   import LaneSwitchButton from './LaneSwitchButton.svelte';
   import BlacklistDialog from './BlacklistDialog.svelte';
@@ -106,14 +103,6 @@
     patches: Patch[];
     rigs: Rig[];
     plugins: PluginInfo[];
-    /** The plugin catalogue (App-owned), for the module drawer and a module's
-        patch menu: patches file under their package's category heading. */
-    catalogue: CatalogueState;
-    /** True while a fresh installation is fetching the starter bundle on its
-        own. The empty rack says so: the plugins are minutes away, and an app
-        that silently offered nothing to drag would read as broken rather than
-        as busy. */
-    starterInstalling: boolean;
     busy: EngineBusyState;
     status: StatusState;
     appSettings: AppSettings;
@@ -186,8 +175,6 @@
     patches,
     rigs,
     plugins,
-    catalogue,
-    starterInstalling,
     busy,
     status,
     appSettings,
@@ -261,11 +248,11 @@
     if (rackDrag?.kind === 'insert') insertDrawerSunk = true;
   }
 
-  /** Each plugin's patches, under the same automatic headings as the drawer
-      draws, for that plugin's modules to switch between. Resolved once
+  /** Each plugin's patches, in the drawer's order, for that plugin's modules
+      to switch between. Resolved once
       per plugin rather than per card: several modules can host the same
       plugin, and they all get the same answer. */
-  const patchSectionsByPlugin = $derived.by(() => {
+  const patchesByPlugin = $derived.by(() => {
     // Keyed by plugin identity (name + format, see pluginIdentityKey): a
     // `.dll` and a `.vst3` of one name are two plugins with two sets of patches.
     const byPlugin = new Map<string, Patch[]>();
@@ -275,9 +262,7 @@
       if (list) list.push(patch);
       else byPlugin.set(key, [patch]);
     }
-    const out = new Map<string, PatchGroup[]>();
-    for (const [key, list] of byPlugin) out.set(key, patchGroups(list, catalogue.items));
-    return out;
+    return byPlugin;
   });
 
   /** Why a module's plugin has no tile in the drawer to show, or undefined
@@ -1780,7 +1765,7 @@
                 levelChange={autoLevel.changes[m.id] ?? null}
                 onSetTrim={(db) => autoLevel.setTrim(m.id, db)}
                 onClearClip={() => autoLevel.clearClip(m.id)}
-                patchSections={patchSectionsByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
+                patches={patchesByPlugin.get(pluginIdentityKey(m.name, m.format)) ?? []}
                 onSavePatch={async (name) => {
                   // Show the freshly saved patch where it landed: the drawer
                   // scrolls to the tile and pulses it.
@@ -1984,8 +1969,7 @@
                   'rack-flow',
                   {
                     'rack-flow-empty': emptyRackShown,
-                    'rack-flow-unplugged':
-                      emptyRackShown && !starterInstalling && plugins.length > 0,
+                    'rack-flow-unplugged': emptyRackShown && plugins.length > 0,
                   },
                 ]}
                 style:--route-thickness="{routeGrid.thickness}px"
@@ -2000,34 +1984,7 @@
                 </div>
 
                 {#if emptyRackShown}
-                  {#if starterInstalling}
-                    <!-- A first run, with the starter bundle downloading. It
-                         takes minutes, nobody asked for it, and the drawer is
-                         near enough empty until it lands — so the empty rack
-                         says what is happening rather than offering a drag
-                         there is nothing to drag. Not dismissible and offering
-                         no action: it ends by itself, and the Packages panel
-                         is where the per-plugin progress already lives.
-                         Deliberately does not name the pedals: the bundle's
-                         contents are the catalogue's to change without a
-                         release. -->
-                    <section
-                      class="relative z-2 mx-auto flex max-w-[27rem] min-w-[22rem] flex-[1_1_24rem] flex-col items-center rounded-lg border border-[color-mix(in_srgb,var(--color-ink)_14%,transparent)] bg-menu px-7 pt-6 pb-[1.4rem] text-center shadow-[0_12px_32px_color-mix(in_srgb,var(--color-void)_55%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-ink)_4%,transparent)]"
-                      aria-labelledby="empty-rack-title"
-                      aria-busy="true"
-                    >
-                      <h2
-                        class="m-0 text-base font-semibold tracking-[-.01em] text-ink"
-                        id="empty-rack-title"
-                      >
-                        Installing starter plugins…
-                      </h2>
-                      <p class="mt-[.35rem] mb-0 max-w-[22rem] text-xs leading-[1.5] text-muted">
-                        A starter set of pedals is downloading. They appear in the drawer as they
-                        land — the Packages panel has the details.
-                      </p>
-                    </section>
-                  {:else if plugins.length > 0}
+                  {#if plugins.length > 0}
                     {@const emptyTarget = { serialPosition: 0 }}
                     {@const emptyKey = targetKey(emptyTarget)}
                     <!-- The empty rack is one drop target, drawn as the trunk
@@ -2141,31 +2098,6 @@
                           class="text-[.65rem] text-[color-mix(in_srgb,var(--color-muted)_78%,transparent)]"
                           >No plugins found</span
                         >
-                        <!-- With no plugins at all, scanning finds nothing and the
-                         rack is a dead end. This is the way out: the Packages
-                         panel can fetch a working starter set.
-
-                         Entirely optional, and dismissible: someone who intends
-                         to use their own plugins should be able to say so once
-                         and not be asked again. Dismissing hides the suggestion
-                         only — the Packages panel stays in the rail. -->
-                        {#if !appSettings.catalogueHintDismissed}
-                          <div class="flex items-center gap-2">
-                            <button
-                              class="cursor-pointer border-0 bg-transparent p-0 text-[.7rem] text-accent underline underline-offset-2 hover:opacity-80"
-                              onclick={() => onSetAppSettings({ activeTool: 'plugins' })}
-                            >
-                              Get starter plugins
-                            </button>
-                            <button
-                              class="cursor-pointer border-0 bg-transparent p-0 text-[.7rem] text-muted hover:opacity-80"
-                              title="Hide this suggestion. The Packages panel stays in the sidebar."
-                              onclick={() => onSetAppSettings({ catalogueHintDismissed: true })}
-                            >
-                              No thanks
-                            </button>
-                          </div>
-                        {/if}
                       </div>
                     </section>
                   {/if}
@@ -2365,7 +2297,6 @@
             <ModuleDrawer
               {patches}
               {plugins}
-              {catalogue}
               {pluginScan}
               blacklisted={blacklistedPlugins}
               thumbnails={pluginThumbnails}
@@ -2402,13 +2333,6 @@
               onDeletePatch={(patchId) => engine.deletePatch(patchId)}
               onScan={scanPlugins}
               onManageBlacklist={() => (blacklistOpen = true)}
-              onShowPackage={(packageId) => {
-                // Both halves, in this order: the panel is only mounted while
-                // Packages is the active tool, so the request is held by
-                // reveal.ts until it subscribes on mount.
-                onSetAppSettings({ activeTool: 'plugins' });
-                revealPackageInPanel(packageId);
-              }}
             />
 
             <!-- The one destructive drop, and the whole drawer is it: while a

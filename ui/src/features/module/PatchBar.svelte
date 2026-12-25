@@ -1,7 +1,6 @@
 <script lang="ts">
   import { CaretDownIcon, PencilSimpleIcon, TrashIcon } from 'phosphor-svelte';
   import type { Patch } from '../../lib/engine/types';
-  import type { PatchGroup } from '../../lib/engine/drawerGroups';
   import { knobSignature } from '../../lib/engine/knobLayout';
   import Popover from '../../lib/components/Popover.svelte';
   import InlineRenameInput from '../../lib/components/InlineRenameInput.svelte';
@@ -13,13 +12,8 @@
     /** Whether the menu is showing. Bindable so the host can keep its own
         hover-revealed chrome visible while the (portalled) menu is open. */
     open?: boolean;
-    /** Saved patches available for this plugin, under the same headings and in
-        the same hand order the drawer files them by — a patch is one thing
-        wherever it is offered, so the list a module switches tones from must
-        not be a second, differently sorted answer to "which patches are
-        there". Sections arrive resolved (see `patchGroups`); this component
-        only prints them. */
-    sections: PatchGroup[];
+    /** Saved patches for this plugin, in the drawer's order. */
+    patches: Patch[];
     /** Signature of the module's current knob layout, for the dirty check. */
     signature: string;
     /** Save the module's current layout and the plugin's tone as a new patch;
@@ -41,7 +35,7 @@
 
   let {
     open = $bindable(false),
-    sections,
+    patches,
     signature,
     onSave,
     onUpdate,
@@ -63,14 +57,6 @@
   // Deleting a patch is unrecoverable, so the row asks first. Only ever one at
   // a time: starting a second confirm (or a rename) drops the pending one.
   let confirmingDeleteId = $state('');
-
-  /** The sections' patches as one list, for everything that is about the set
-      rather than the layout: which patch is active, and the next free name. */
-  const patches = $derived(sections.flatMap((s) => s.patches));
-
-  /** Headings are worth their line only once there is more than one: a single
-      one names the whole list, which the trigger already did. */
-  const showHeadings = $derived(sections.length > 1);
 
   const activePatch = $derived(patches.find((p: Patch) => p.id === activeId));
   const dirty = $derived(!!activePatch && knobSignature(activePatch.knobs) !== signature);
@@ -193,103 +179,73 @@
        next hands the preview straight over, and only leaving the list (or
        closing the panel, which unmounts this and runs the attachment's
        cleanup) means "never mind". -->
-  <!-- No top padding while headings are showing: the first heading is sticky,
-       and a padded strip above it is scrollport the rows slide up into, so a
-       sliver of the row underneath shows above the heading pinned over it. -->
   <ul
-    class="overflow-y-auto pb-1 {showHeadings ? '' : 'pt-1'}"
+    class="overflow-y-auto py-1"
     role="listbox"
     aria-label="Saved patches"
     onpointerleave={endPreview}
     {@attach () => endPreview}
   >
-    {#each sections as section (section.key)}
-      {#if showHeadings}
-        <!-- Sticky, because the list is a fixed-height scroller and a heading
-             scrolled past leaves the rows under it unattributed. The panel's
-             own colour, opaque: rows pass underneath it. -->
-        <li
-          role="presentation"
-          class="sticky top-0 z-10 truncate bg-menu px-3 py-1.5 text-[.6rem] font-semibold tracking-wide text-muted uppercase"
-        >
-          {section.label}
-        </li>
-      {/if}
-      {#each section.patches as p (p.id)}
-        <li
-          role="option"
-          aria-selected={p.id === activeId}
-          class={['group flex items-center', editingId === p.id && 'gap-1 pr-1']}
-        >
-          {#if editingId === p.id}
-            <InlineRenameInput
-              value={p.name}
-              ariaLabel="Rename {p.name}"
-              class="my-0.5 ml-2 w-full rounded border border-accent/60 bg-field px-2 py-1 text-xs text-ink focus:outline-none"
-              onCommit={commitRename}
-              onCancel={() => (editingId = '')}
-            />
-          {:else if confirmingDeleteId === p.id}
-            <!-- The prompt takes over the row, so the name stays in place and the
+    {#each patches as p (p.id)}
+      <li
+        role="option"
+        aria-selected={p.id === activeId}
+        class={['group flex items-center', editingId === p.id && 'gap-1 pr-1']}
+      >
+        {#if editingId === p.id}
+          <InlineRenameInput
+            value={p.name}
+            ariaLabel="Rename {p.name}"
+            class="my-0.5 ml-2 w-full rounded border border-accent/60 bg-field px-2 py-1 text-xs text-ink focus:outline-none"
+            onCommit={commitRename}
+            onCancel={() => (editingId = '')}
+          />
+        {:else if confirmingDeleteId === p.id}
+          <!-- The prompt takes over the row, so the name stays in place and the
                load button can't be hit by mistake mid-confirm. -->
-            <InlineConfirmRow
-              dense
-              message="Delete “{p.name}”?"
-              confirmLabel="Delete"
-              onConfirm={() => commitDelete(p)}
-              onCancel={() => (confirmingDeleteId = '')}
-            />
-          {:else}
-            <button
-              type="button"
-              class={[
-                `flex flex-1 items-center gap-1.5 truncate px-3 py-1.5 text-left text-xs ${p.id === activeId ? 'text-accent' : 'text-ink/80'} hover:bg-ink/10`,
-                { previewing: p.id === previewingId },
-              ]}
-              onclick={() => load(p.id)}
-              onpointerenter={() => preview(p.id)}
-              onfocus={() => preview(p.id)}
-            >
-              <span class="truncate">{p.name}</span>
-            </button>
-            {#if p.readOnly}
-              <!-- Installed with a package, so it is not the user's to rename or
-                 delete — uninstalling its pack is what removes it. Loading it
-                 and saving under a new name is the way to an editable copy. -->
-              <span
-                class="mr-2 shrink-0 rounded bg-ink/10 px-1 py-px text-[.6rem] text-muted"
-                {@attach tooltip(
-                  p.devSource
-                    ? 'Installed with a package — the repo has its sources, so it can be re-saved'
-                    : 'Installed with a package',
-                )}>Pack</span
-              >
-            {:else}
-              <button
-                type="button"
-                class="p-1.5 text-muted opacity-0 group-hover:opacity-100 hover:text-accent"
-                aria-label="Rename {p.name}"
-                {@attach tooltip('Rename')}
-                onclick={() => beginRename(p)}
-              >
-                <PencilSimpleIcon size={13} />
-              </button>
-              <button
-                type="button"
-                class="p-1.5 pr-2 text-muted opacity-0 group-hover:opacity-100 hover:text-warn"
-                aria-label="Delete {p.name}"
-                {@attach tooltip('Delete')}
-                onclick={() => {
-                  endPreview(); // same reasoning as beginRename
-                  confirmingDeleteId = p.id;
-                }}
-              >
-                <TrashIcon size={13} />
-              </button>
-            {/if}
-          {/if}
-        </li>
-      {/each}
+          <InlineConfirmRow
+            dense
+            message="Delete “{p.name}”?"
+            confirmLabel="Delete"
+            onConfirm={() => commitDelete(p)}
+            onCancel={() => (confirmingDeleteId = '')}
+          />
+        {:else}
+          <button
+            type="button"
+            class={[
+              `flex flex-1 items-center gap-1.5 truncate px-3 py-1.5 text-left text-xs ${p.id === activeId ? 'text-accent' : 'text-ink/80'} hover:bg-ink/10`,
+              { previewing: p.id === previewingId },
+            ]}
+            onclick={() => load(p.id)}
+            onpointerenter={() => preview(p.id)}
+            onfocus={() => preview(p.id)}
+          >
+            <span class="truncate">{p.name}</span>
+          </button>
+          <button
+            type="button"
+            class="p-1.5 text-muted opacity-0 group-hover:opacity-100 hover:text-accent"
+            aria-label="Rename {p.name}"
+            {@attach tooltip('Rename')}
+            onclick={() => beginRename(p)}
+          >
+            <PencilSimpleIcon size={13} />
+          </button>
+          <button
+            type="button"
+            class="p-1.5 pr-2 text-muted opacity-0 group-hover:opacity-100 hover:text-warn"
+            aria-label="Delete {p.name}"
+            {@attach tooltip('Delete')}
+            onclick={() => {
+              endPreview(); // same reasoning as beginRename
+              confirmingDeleteId = p.id;
+            }}
+          >
+            <TrashIcon size={13} />
+          </button>
+        {/if}
+      </li>
     {:else}
       <li class="px-3 py-2 text-center text-xs text-muted">No saved patches</li>
     {/each}
@@ -302,21 +258,13 @@
          a tone tweaked in the plugin's own editor with no way to be
          re-captured. The dot means "the mapping drifted"; this button means
          "re-capture everything". -->
-    <!-- A pack patch is the one exception, and only where this machine carries
-         the sources it was built from (`devSource`): the write goes to those
-         sources in the repo, never to the installed copy, so re-saving one is
-         authoring it rather than editing somebody's installation. Says so on
-         the row — the same click means two different things. -->
-    {#if activePatch && (!activePatch.readOnly || activePatch.devSource)}
+    {#if activePatch}
       <button
         type="button"
         class="block w-full rounded px-3 py-1.5 text-left text-xs text-ink/80 hover:bg-ink/10"
         onclick={update}
-        {@attach activePatch.devSource
-          ? tooltip('Writes packaging/content in the repo, not the installed pack')
-          : () => {}}
       >
-        Update {activePatch.devSource ? 'pack source ' : ''}“{activePatch.name}”
+        Update “{activePatch.name}”
       </button>
     {/if}
 

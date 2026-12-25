@@ -49,7 +49,7 @@ the entry before touching a patch, and write one with every patch added.
   encodes every URL handed to `goToURL()` with `URLQueryAllowedCharacterSet`,
   which does not contain `%`, so an escape already in the string is escaped
   again: `%3A` becomes `%253A` and the server decoding it once receives the
-  literal text. The TONE3000 flow puts a URL inside a query parameter
+  literal text. The original's TONE3000 flow (removed here) puts a URL inside a query parameter
   (`redirect_uri`), so it must be escaped and was answered with
   "redirect_uri must be a valid URL" quoting our own escapes back. The
   encoding exists to rescue a string that is *not* a valid URL, so the patch
@@ -87,14 +87,12 @@ the entry before touching a patch, and write one with every patch added.
 - `juce-linux-webkit-persistent-cookies.patch` — JUCE never gives
   WebKitGTK's cookie manager a persistent store, and every
   `WebBrowserComponent` runs in a child process of its own, so cookies die
-  with the window. The TONE3000 window is rebuilt for every fresh
-  authorization (see *TONE3000* in the root `AGENTS.md`), so every tone picked asked for the
-  TONE3000 password again. Options has no Linux storage location, so the
+  with the window. It was written for the original's TONE3000 window, which this
+  fork removed, so nothing uses it now; it is kept to stay in step with
+  upstream's patched JUCE. Options has no Linux storage location, so the
   patch reads the one `WinWebView2::withUserDataFolder` already carries for
   the same job and keeps `<folder>/cookies.sqlite` there; a browser naming no
-  folder (the main UI) keeps JUCE's in-memory jar. The TONE3000 window names
-  `WebKit-Tone3000` under the data root, its Linux twin of
-  `WebView2-Tone3000`.
+  folder (the main UI) keeps JUCE's in-memory jar.
 - `juce-linux-alsa-duplex-prefill.patch` — JUCE's ALSA thread starts a
   linked capture/playback pair with an empty playback buffer and paces the
   loop by capture, so every block is written exactly where the hardware is
@@ -232,9 +230,8 @@ the entry before touching a patch, and write one with every patch added.
   copies fine from a click, so the cause is the embedding, not the scheme.
   The patch turns on `javascript-can-access-clipboard`, WebKit's own bypass
   of that check (JUCE binds the symbol and never calls it), and only for a
-  view with native integrations — the page the app serves itself. The
-  TONE3000 window shows a third-party site and keeps the default, which is
-  also what keeps that site from reading the clipboard. A JUCE bump should
+  view with native integrations — the page the app serves itself. Any
+  other view keeps the default. A JUCE bump should
   check whether clicks into the plug grant activation by now; if they do,
   the patch can go.
 - `juce-linux-alsa-midi1-client.patch` — a Bluetooth foot controller whose

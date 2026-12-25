@@ -324,31 +324,10 @@ export interface Patch {
       the card's away on load: it would show another patch's settings. */
   cardPicture?: CardPicture;
   knobs: KnobDef[];
-  /** A heading the patch was filed under before the drawer had tags, or the
-      one a pack's `patch.json` names. Nothing writes it any more: the drawer
+  /** A heading the patch was filed under before the drawer had tags. Nothing writes it any more: the drawer
       reads it as the patch's one tag until the user edits the patch's tags,
       whose list then lives in `AppSettings.patchTags` (see drawerTags.ts). */
   category?: string;
-  /** The order this patch asks for within its drawer heading, ahead of the
-      name sort. Only ever authored — a pack numbers the patches it ships so
-      they read in the order they were designed to (a chorus before a delay
-      before three reverbs) rather than alphabetically. Absent sorts last, so
-      every patch the user saved, and every pack that numbers nothing, is
-      ordered exactly as before. Initial only: `orderPatchEntries` still lets
-      a hand drag override it. */
-  order?: number;
-  /** Set on patches that came from an installed pack rather than from the user.
-      They live under the shared package root, are never written to the user's
-      patches directory, and cannot be renamed, updated or deleted — only
-      duplicated into the user's own list. Absent on everything the user saved. */
-  readOnly?: true;
-  /** Set on a pack patch whose *sources* this machine carries — a Debug build
-      run out of the repo, where `packaging/content/` holds the folder the pack
-      was built from. Such a patch can be re-saved from the app (the write goes
-      to those sources, never to the installed copy), which is what authoring
-      one looks like. Never set in a shipped build: nothing there has sources
-      to write back to. */
-  devSource?: true;
 }
 
 /** One VST3 plugin the host knows about — the choices the module drawer
@@ -364,11 +343,6 @@ export interface PluginInfo {
       `'vst3'`. The drawer badges a legacy plugin with its extension — never a
       format name, see legacyPlugins.ts. */
   format?: PluginFormat;
-  /** The catalogue package this plugin was installed from, joined natively
-      against the install markers under the managed plugin directory. Absent
-      for plugins the user installed by any other means — which is most of
-      them, so absence carries no meaning beyond "not ours to say". */
-  packageId?: string;
 }
 
 /** A plugin the user hid from the module drawer, by its identity (name + format)
@@ -419,8 +393,7 @@ export type TunerDisplayMode = 'needle' | 'strobe';
     (looper, metronome, the song list and the jam tracks) sit at the rail's top, utility panels
     (info, settings) at its bottom. Lives here rather than in the sidebar
     feature because AppSettings persists the active one. */
-export type ToolId =
-  'looper' | 'metronome' | 'setlist' | 'jamtracks' | 'plugins' | 'info' | 'settings';
+export type ToolId = 'looper' | 'metronome' | 'setlist' | 'jamtracks' | 'info' | 'settings';
 
 /** One backing track on YouTube to play along with: from the list Plectrify
     ships (`jam-tracks.json`) or one the user added. Everything but the id and
@@ -513,8 +486,7 @@ export type ToolViewMode = 'simple' | 'expert';
 /** The drawer's four plugin sizes, smallest first. */
 export type DrawerPluginSize = 'small' | 'medium' | 'large' | 'xlarge';
 
-/** The module drawer's two bars: patches (the user's own and installed
-    packs) and plugins. */
+/** The module drawer's two bars: patches and plugins. */
 export type DrawerBarKey = 'patches' | 'plugins';
 /** A tab of the drawer: one of the two bars, or Favourites, which mixes the
     patches and plugins the user starred and shows only while there are any. */
@@ -563,8 +535,7 @@ export interface AppSettings extends Appearance {
   /** The same per plugin, keyed by identity (`pluginTagKey`: format and
       name, never the path-hashed id). */
   pluginTags: Record<string, string[]>;
-  /** Starred patches (issue #89), by id — pack patches included, which is
-      why this is a setting and not a field in the patch file. */
+  /** Starred patches (issue #89), by id. */
   favoritePatches: string[];
   /** Starred plugins, by `pluginTagKey`. Hiding a plugin wins over starring
       it: a hidden plugin is out of the drawer, Favourites included. */
@@ -625,25 +596,12 @@ export interface AppSettings extends Appearance {
       plugins. Only the drawer reads it: they are still scanned, and a rig or a
       patch using one keeps working. See hiddenPlugins.ts. */
   hiddenPlugins: HiddenPlugin[];
-  /** True once the user has dismissed the empty-rack starter-plugins hint.
-      The Packages panel stays available in the rail either way — dismissing
-      only stops the suggestion, it does not remove the feature. */
-  catalogueHintDismissed: boolean;
-  /** True once the first-run starter-bundle install has been *attempted* —
-      set when the run is started, not when it succeeds, so a fresh
-      installation fetches the starter pedals exactly once and never again.
-      A launch that finds no usable catalogue starts no run and sets nothing,
-      so it is still owed one; a launch that finds any package already
-      installed sets it without installing anything, because that machine is
-      not new. See starterBundle.ts for the whole rule. */
-  starterInstallAttempted: boolean;
   /** Whether the first-run setup wizard has been through. Set when it is
       finished *and* when it is skipped — a player who waved it away must not
       meet it again on every launch, and Settings keeps a way back to it.
 
-      Read the same way as `starterInstallAttempted`: a stored settings object
-      with no such field belongs to a machine that has been played on, so the
-      wizard is not owed there either. Only the absence of settings.json
+      A stored settings object with no such field belongs to a machine that has
+      been played on, so the wizard is not owed there. Only the absence of settings.json
       altogether — where normalization is never reached and the default stands
       — is a first run. */
   setupCompleted: boolean;

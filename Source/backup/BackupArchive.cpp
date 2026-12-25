@@ -1,7 +1,5 @@
 #include "BackupArchive.h"
 
-#include "Catalogue.h"
-
 namespace plectrify::backup
 {
 
@@ -53,10 +51,30 @@ namespace
 }
 
 //==============================================================================
+bool isSafeArchiveEntryName (const juce::String& entryName)
+{
+    if (entryName.isEmpty())
+        return false;
+
+    // Normalise separators first: a backslash is a legal character in a zip
+    // entry name, and treating "..\\x" as one opaque segment would let it past
+    // the `..` check below.
+    const auto normalised = entryName.replaceCharacter ('\\', '/');
+
+    if (normalised.startsWithChar ('/'))
+        return false; // absolute
+
+    if (normalised.contains (":"))
+        return false; // drive letter or alternate data stream
+
+    juce::StringArray segments;
+    segments.addTokens (normalised, "/", "");
+    return ! segments.contains ("..");
+}
+
 bool isBackupEntryName (const juce::String& entryName)
 {
-    // The traversal, drive-letter and UNC gate CatalogueInstaller already puts
-    // over juce::ZipFile. Everything below narrows within what it allows.
+    // Everything below narrows within what this allows.
     if (! isSafeArchiveEntryName (entryName))
         return false;
 
@@ -91,7 +109,7 @@ juce::var buildManifest (int rigs, int patches, const juce::String& appVersion, 
     document->setProperty ("format", formatName);
     document->setProperty ("formatVersion", formatVersion);
     document->setProperty ("appVersion", appVersion);
-    document->setProperty ("platform", catalogueRuntimePlatform);
+    document->setProperty ("platform", runtimePlatform);
     document->setProperty ("createdAt", now.toISO8601 (true));
 
     auto* counts = new juce::DynamicObject();
@@ -148,7 +166,7 @@ Result writeArchive (const juce::File& destination, const juce::File& dataRoot,
     for (const auto& file : backgroundFiles)
         if (! file.getFileName().endsWith (".preview.jpg"))
             ++result.backgrounds;
-    result.platform = catalogueRuntimePlatform;
+    result.platform = runtimePlatform;
 
     if (result.rigs == 0 && result.patches == 0 && result.backgrounds == 0
         && ! settings.existsAsFile() && ! working.existsAsFile())

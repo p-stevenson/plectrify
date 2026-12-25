@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FactoryIcon, FolderSimpleIcon, XIcon } from 'phosphor-svelte';
+  import { FactoryIcon, XIcon } from 'phosphor-svelte';
   import InlineRenameInput from '../../lib/components/InlineRenameInput.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import type { TagChip } from './drawerTree';
@@ -8,9 +8,7 @@
   /**
    * The filter chips on the drawer's tag row: the tags the open tab's items
    * carry, each with how many it would leave, and behind a divider the
-   * automatic tags, which Edit tags leaves alone: on the Plugins tab the
-   * companies that make them, on the Patches tab My patches and each pack — the
-   * tab's headings as chips. Any number may be chosen at once, and one must
+   * companies that make the plugins, which Edit tags leaves alone. Any number may be chosen at once, and one must
    * hold. Favourites is not among them: it is a tab of its own. Edit tags (in
    * the view menu) turns the row into the place tags are renamed and deleted —
    * everywhere, across both tabs — which is the one thing a tag on one card
@@ -37,9 +35,6 @@
 
   /** The tag whose chip is a rename field right now. */
   let renaming = $state<string | null>(null);
-
-  /** How an automatic chip introduces itself, by what it stands for. */
-  const AUTO_LABELS = { maker: 'Company', group: 'Group' } as const;
 
   const chipClass =
     'flex h-[1.6rem] flex-none cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[length:var(--drawer-font-title)] whitespace-nowrap transition-colors duration-120';
@@ -91,7 +86,7 @@
     {:else}
       {#each chips as chip, i (chip.tag)}
         {#if i > 0 && chip.auto && !chips[i - 1].auto}
-          <!-- Makers or groups: tags nobody added, after the ones somebody did. -->
+          <!-- Makers: tags nobody added, after the ones somebody did. -->
           <span class="mx-0.5 h-4 w-px flex-none bg-[var(--edge)]" aria-hidden="true"></span>
         {/if}
         <button
@@ -104,19 +99,12 @@
           ]}
           aria-pressed={chip.selected}
           onclick={(e) => onToggle(chip.tag, isMac ? e.metaKey : e.ctrlKey)}
-          {@attach tooltip(
-            `${chip.auto ? `${AUTO_LABELS[chip.auto]} · ` : ''}${multiKey}-click to add`,
-          )}
+          {@attach tooltip(`${chip.auto ? 'Company · ' : ''}${multiKey}-click to add`)}
         >
-          {#if chip.auto === 'group'}
-            <FolderSimpleIcon size={12} class="text-muted" aria-hidden="true" />
-            {chip.tag}
-          {:else if chip.auto}
+          {#if chip.auto}
             <FactoryIcon size={12} class="text-muted" aria-hidden="true" />
-            {chip.tag}
-          {:else}
-            {chip.tag}
           {/if}
+          {chip.tag}
           <span class="tabular-nums opacity-60">{chip.count}</span>
         </button>
       {:else}

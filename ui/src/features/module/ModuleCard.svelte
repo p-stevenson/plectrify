@@ -22,7 +22,7 @@
     DotsThreeVerticalIcon,
     WarningIcon,
   } from 'phosphor-svelte';
-  import type { RackModule, RackPictures, SwitchLabels } from '../../lib/engine/types';
+  import type { Patch, RackModule, RackPictures, SwitchLabels } from '../../lib/engine/types';
   import {
     describeThumbnailFailure,
     pictureCopyFor,
@@ -40,7 +40,6 @@
     coverMinWidth,
     showsCardPicture,
   } from './cardPicture';
-  import type { PatchGroup } from '../../lib/engine/drawerGroups';
   import type { ModuleStyleUpdate } from '../../lib/engine/EngineBridge';
   import { applyLookChange } from '../../lib/engine/moduleAppearance';
   import LookPicker from './LookPicker.svelte';
@@ -129,9 +128,8 @@
     levelChange?: number | null;
     onSetTrim?: (db: number) => void;
     onClearClip?: () => void;
-    /** Saved patches available for this module's plugin, grouped and ordered
-        exactly as the drawer files them — see PatchBar. */
-    patchSections: PatchGroup[];
+    /** Saved patches for this module's plugin, in the drawer's order. */
+    patches: Patch[];
     /** Save this module's current knob layout and the plugin's tone as a new
         reusable patch. Resolves with the new patch's id, or null if it could
         not be saved. */
@@ -225,7 +223,7 @@
     levelChange = null,
     onSetTrim,
     onClearClip,
-    patchSections,
+    patches,
     onSavePatch,
     onUpdatePatch,
     onLoadPatch,
@@ -1274,7 +1272,7 @@
       <div class="flex shrink-0 items-center gap-1.5">
         <PatchBar
           bind:open={patchMenuOpen}
-          sections={patchSections}
+          {patches}
           signature={currentSignature}
           onSave={onSavePatch}
           onUpdate={onUpdatePatch}

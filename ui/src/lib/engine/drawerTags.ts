@@ -12,14 +12,13 @@ const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric
  * Favourites are the one built-in tag (issue #89), kept in lists of their own
  * so a star is a single toggle rather than a word to type.
  *
- * Everything lives in `settings.json`, never in a patch file: a pack's patches
- * are read-only, plugins have no file of ours at all, and one place for both
- * is what lets a rename or a delete reach every tagged item at once. It is
+ * Everything lives in `settings.json`, never in a patch file: plugins have
+ * no file of ours at all, and one place for both is what lets a rename or a delete reach every tagged item at once. It is
  * therefore backed up, reset and shared by the standalone and the plugin
  * build like the rest of the settings.
  *
  * **Categories became tags.** Before tags, a patch carried one `category`
- * (a heading path the user typed, or a pack's `patch.json` set). A patch with
+ * (a heading path the user typed). A patch with
  * no entry in `patchTags` still answers with that category as its one tag, so
  * nothing anyone filed is lost and no patch file has to be rewritten: the
  * first edit to a patch's tags writes its entry, and from then on the entry

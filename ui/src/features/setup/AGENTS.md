@@ -54,9 +54,9 @@ waved it away must not meet it again next launch. It waits for
 `engine.settingsReady()` before deciding it is owed at all — `subscribeAppSettings`
 replays the _defaults_ to a subscriber before `settings.json` has come back, and
 the default of `setupCompleted` claims this machine is new, so acting on it
-would greet every existing user with a welcome screen for half a second. (Same
-reading as `starterInstallAttempted`: a stored settings object with no such
-field belongs to a machine that has been played on.) And its bridge surface is
+would greet every existing user with a welcome screen for half a second. (A
+stored settings object with no such field belongs to a machine that has been
+played on.) And its bridge surface is
 the ordinary shape — `subscribeAudioDevices` / `refreshAudioDevices` /
 `setAudioDevice` as state plus a partial change, `watchInputLevels` /
 `subscribeInputLevels` as an armed stream — with `MockEngine` implementing all

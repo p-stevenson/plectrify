@@ -17,33 +17,26 @@ open-menu ring, a bold patch) must list `--shadow-tile` too, or the tile goes fl
 `ui/src/lib/engine/drawerTags.ts`, `features/drawer/drawerTree.ts`). Tabs in the
 lid (`AppSettings.drawerOpenBar` keeps the open one): Favourites, starred
 patches and plugins mixed, there only while anything is starred (A–Z, recently
-starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); TONE3000,
-the patches downloaded from it (issue #139), always shown; Patches, every other
-patch;
+starred via `favoriteOrder`, or dragged into `favoriteCustomOrder`); Patches;
 Plugins, which carries rescan and skipped. Beside them the search and a view
 menu (`DrawerViewMenu`: size, that order, plugin type, tag chips, Edit tags). The row under the lid
 holds the chips, off by default (`drawerTagRow`), and while filtered how many
 items show, with Clear filters. A search reads one tab at a time, so the others
-carry a count of their matches. The
-TONE3000 card is the first card on the TONE3000 tab in every state, search
-included and with no tone downloaded yet, because TONE3000 ask for a path to
-their catalogue wherever their tones appear. The card can be starred too (`favoriteTone3000`, its key `tone3000:browse` in the favourite order), which puts it on Favourites as well; it carries the star and no ⋯ menu, having nothing to edit. TONE3000 patches sit under their
-gear (the tab already names TONE3000), the others under My patches and
-Pack · package name; plugins under
-their maker. Nobody files anything, and there is no hand order. What the user adds is
+carry a count of their matches. Patches are one
+A–Z grid with no headings, plugins sit under their maker. Nobody files anything, and there is no hand order. What the user adds is
 tags, any number per patch or plugin, ticked in a menu on the card
 (`DrawerTagMenu`), plus Favourites (issue #89), all kept in
 `settings.json` (`patchTags` by patch id, `pluginTags` and `favoritePlugins` by
 `pluginTagKey`, format and name, `favoritePatches` by id). They live there and not
-in patch files because a pack patch is read-only and a plugin has no file of
+in patch files because a plugin has no file of
 ours, and one store is what lets Edit tags rename or delete a tag everywhere at
 once. **Categories became tags without a migration**: a patch with no
-`patchTags` entry answers with its old `category` (or a pack `patch.json`'s) as
+`patchTags` entry answers with its old `category` as
 its one tag, and its first tag edit writes an entry, empty included, so the
-category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. Patches likewise carry their heading as one (`patchHeadingTag`): a TONE3000 download its gear (_Pedal_, _Amp + Cab_) on the TONE3000 tab, every other patch _My patches_ or its pack's name on the Patches tab, chipped in heading order. `TagChip.auto` says which kind (`maker` | `gear` | `group`) so the chip shows its own icon and tooltip; a user tag of the same name is that chip, as with makers. A search or
+category never comes back. Nothing writes `Patch.category` any more. A plugin also carries its maker as an automatic tag (`makerTagNames`: makers with a heading), never stored. `TagChip.auto` marks it so the chip shows its own icon and tooltip; a user tag of the same name is that chip. A search or
 a chosen chip flattens a tab into one A–Z grid. Ctrl/⌘-clicked tags combine with OR and are kept per tab,
 as are the tags themselves (rename and delete act on one kind). The
-patch menu on a module card uses the same `patchGroups`, so the two cannot disagree.
+patch menu on a module card uses the same order (`byName`), so the two cannot disagree.
 
 **Hiding a plugin** takes it out of the drawer and nothing else
 (`AppSettings.hiddenPlugins`, `ui/src/lib/engine/hiddenPlugins.ts`). The gesture
@@ -89,12 +82,7 @@ in a module's ⋯ menu also sends the module's id (`moduleId`), and then the
 capture is of **that module's own editor** (`captureModuleThumbnail`): the
 plugin as the user has it set, not a new instance at its defaults. The editor
 is opened (or raised — the capture reads the screen) and closed again if the
-capture opened it. A plugin installed
-from the Packages panel may arrive with a picture: a catalogue package's
-`pictures` are given to the store once per plugin that has none
-(`seedCataloguePictures`, recorded in `seeded.list`, so a removal sticks and a
-picture of the user's own is never replaced; see _Pictures_ in
-`packaging/AGENTS.md`). Pictures are
+capture opened it. Pictures are
 keyed by name + format like `hiddenPlugins` and scaled to fit 600×400 as JPEG.
 The page is never sent their bytes: each `pluginThumbnail` event carries the
 picture's size and **addresses** the web view serves (`provideUiResource`
@@ -121,18 +109,17 @@ held every picture's bytes whether shown or not).
 
 **A card can have a picture of its own** (fork addition), for a plugin used
 several times in one rack. `RackModule.cardPicture` holds the id and size of a
-file in `card-pictures/`; it wins over the tone's photo and the plugin's picture,
-and a missing file falls back to them. The camera button on the cover and the
+file in `card-pictures/`; it wins over the plugin's picture,
+and a missing file falls back to that. The camera button on the cover and the
 menu's Picture page take it (`captureCardPicture`, a `request()` answered by
 `cardPictureCaptured`), through the same `captureModuleEditor` as the plugin's
 picture. It is saved in rigs, sessions and patches. Unlike the rest of the look,
 loading a patch without one clears it, since it would show another patch's
-settings. Pack patches never carry one: the file is on one machine only.
+settings.
 
 **Module cards show the same picture** (issue #84) as their **cover** (#102):
 full width across the top of the card, with the header laid over it on a black
-scrim and the controls in a padded band below — the tone's photo wins, and the
-plugin picture takes over only if the photo fails to load. One height on every
+scrim and the controls in a padded band below. One height on every
 card (`COVER_HEIGHT_PX` in `features/module/cardPicture.ts`); the width is the
 card's, which its controls and title decide, with a floor (`coverMinWidth`) so a
 knobless card still shows a recognisable picture and a landscape capture is not
@@ -141,8 +128,7 @@ picture fades into the controls through a mask, not a gradient to the panel
 colour, so it fades into a tinted card too; the header over it draws no fill,
 separator or highlight, and keeps light text in both themes. It is drawn from
 the shortest copy that covers the measured cover (`pictureCopyFor`); clicking it
-opens the tone's page or the
-plugin's editor. Whether it shows is Settings → Rack pictures first
+opens the plugin's editor. Whether it shows is Settings → Rack pictures first
 (`AppSettings.rackPictures`): `showAll` and `hideAll` override every card,
 and only at `perModule`, the default, does the card's own choice count —
 `RackModule.picture`, Show or Hide in the module menu, absent = Show and only
@@ -150,8 +136,7 @@ and only at `perModule`, the default, does the card's own choice count —
 patches, read through `asModulePicture`. **Drawer tiles show it too** (issue #90), patch and
 plugin alike: the plugin's picture whole, never cropped, with 8 px of padding
 (`pluginPictureBox`), the title and one line on a scrim over its foot (fork
-change; upstream filled the tile and cropped). Only a TONE3000 tone's photo
-fills its tile. One shape per size (`patchCoverBox`, the smallest a tile gets): above Small
+change; upstream filled the tile and cropped). One shape per size (`patchCoverBox`, the smallest a tile gets): above Small
 the tiles sit in an even grid and grow, keeping that shape, until the row is full (fork
 change; upstream wrapped fixed-size tiles). A short last row keeps the same column width.
 `stretchedTileBox` repeats the grid's arithmetic only to pick a sharp enough picture copy. A ⋯ menu and the star in the corner
@@ -159,8 +144,8 @@ change; upstream wrapped fixed-size tiles). A short last row keeps the same colu
 overridden by Rack pictures — and with none the tile keeps a placeholder. There is no knob preview any more. Every picture in the
 drawer is one height per size (`DRAWER_PICTURE_HEIGHTS`, `drawerPicture.ts`),
 at the smallest tile, chosen by the S/M/L/XL switch in the drawer's view menu, beside the
-plugin-type switch. **Small is one line per item**: every patch,
-plugin and the TONE3000 card is the same one-line tile in an even grid
+plugin-type switch. **Small is one line per item**: every patch
+and plugin is the same one-line tile in an even grid
 (`tileList` in `ModuleDrawer`, cells at least 12rem), patches with no picture and
 plugins with a chip-sized one, and the ⋯ and star at the line's end in room the
 title row keeps for them (`--corner-room` in `TileCorner`) rather than over the name. An override leaves those choices

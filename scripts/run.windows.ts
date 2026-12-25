@@ -29,8 +29,8 @@
  *                               (%LOCALAPPDATA%\Programs\Common\VST3). Starts
  *                               Vite like the default loop; launch the DAW
  *                               with PLECTRIFY_DEV_URL set for live HMR. A
- *                               Debug .vst3 needs no staging at all — UI,
- *                               catalogue and bundled plugins resolve from
+ *                               Debug .vst3 needs no staging at all — UI
+ *                               and bundled plugins resolve from
  *                               the source tree. Release staging for the
  *                               plugin is release plumbing, not built yet, so
  *                               --plugin refuses --dist and --ui-only.
@@ -113,8 +113,7 @@ function nativeBuild(cmake: string, target: string): void {
 
     A release stages these into the installation; a dev tree has no
     installation, so without this the dev loop runs an app that is missing a
-    plugin it assumes is present — and since Neural Amp Modeler left the
-    catalogue, there is no panel to install it from either. Same pinned,
+    plugin it assumes is present. Same pinned,
     hash-checked archive the installer uses, cached in .release-cache, so this
     costs one download ever. */
 function stageBundledPlugins(): void {

@@ -78,14 +78,13 @@ elsewhere when you are done.
 A [patch](/docs/patches) remembers the card's title and look along with the knobs and the tone,
 so loading it onto another module dresses that module the same way. A patch tile in the drawer
 has its own **Look…** entry in its ⋯ menu, with the same pickers plus **Picture** (**Show** or
-**Hide**). Patches that came with a package are read-only and do not offer it.
+**Hide**).
 
 ### The card's picture
 
 A card can carry a picture across its top, under the title. It shows the first of these it has:
 
 - A picture taken for this card alone.
-- On a [TONE3000](/docs/tone3000) module, the tone's own photo.
 - The plugin's picture from the module drawer, if it has one. That picture belongs to
   the plugin, so every module hosting the same plugin shows it.
 
@@ -97,7 +96,7 @@ Under **This card**, which matters when several modules host the same plugin for
 - **Take a new picture** photographs this module's editor as it is set now, for this card only. The
   camera button on the card's picture does the same in Edit mode. Standalone only. It is a
   snapshot: change the settings and you take it again.
-- **Use plugin picture** (or **Use the tone's photo**) goes back to the shared one.
+- **Use plugin picture** goes back to the shared one.
 
 The picture is saved with the rig and with any patch you save from the module. Loading a patch
 that has none puts the card back on the shared picture.
@@ -115,8 +114,7 @@ choices back. While an override is on, the card's switch is greyed and its toolt
 
 A picture is also something to hit. In Perform mode, clicking a card's picture turns the module
 on or off, exactly like its power switch: it is the biggest target on the card, and the one you
-hit without looking. In Edit mode it opens the plugin's editor instead, or, on a TONE3000 module,
-the TONE3000 browser so you can swap the tone.
+hit without looking. In Edit mode it opens the plugin's editor instead.
 
 ## The rack background
 

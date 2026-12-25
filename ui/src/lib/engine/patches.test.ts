@@ -6,14 +6,12 @@ import {
   isStoredPatch,
   legacyPatchIdsFrom,
   legacyPatchPath,
-  mergePatches,
   patchFitsModule,
   patchFitsPlugin,
   patchIdsFrom,
   patchLookOf,
   patchPath,
   pluginIdentityKey,
-  sharedPatchIdsFrom,
   storedFromModule,
   storedLookChange,
   toPatch,
@@ -139,16 +137,11 @@ describe('patchPath', () => {
     expect(patchPath('patch-7a2')).toBe('patches/patch-7a2.patch');
   });
 
-  it('is a folder in the shared root, so a patch can sit beside its assets', () => {
-    // No `patches/` prefix: the shared root is itself the patches folder.
-    expect(patchPath('amps_jtm45', 'shared')).toBe('amps_jtm45/patch.json');
-  });
-
   it('refuses an id that could steer the path', () => {
     // These reach a delete, so the gate matters more than the read.
     expect(patchPath('../../evil')).toBeNull();
     expect(patchPath('a/b')).toBeNull();
-    expect(patchPath('', 'shared')).toBeNull();
+    expect(patchPath('')).toBeNull();
   });
 });
 
@@ -188,21 +181,6 @@ describe('the pre-rename layout', () => {
   it('maps an old id onto its new home, which is what migrating one is', () => {
     const [id] = legacyPatchIdsFrom(['amps_jtm45.preset']);
     expect(patchPath(id!)).toBe('patches/amps_jtm45.patch');
-  });
-});
-
-describe('sharedPatchIdsFrom', () => {
-  it('takes one installed patch per folder', () => {
-    expect(sharedPatchIdsFrom(['amps_jtm45', 'amps_plexi'])).toEqual(['amps_jtm45', 'amps_plexi']);
-  });
-
-  it('drops a folder name that could not have been written by us', () => {
-    expect(sharedPatchIdsFrom(['..', 'a b', 'ok'])).toEqual(['ok']);
-  });
-
-  it('round-trips a folder name into the path its document lives at', () => {
-    const [id] = sharedPatchIdsFrom(['amps_jtm45']);
-    expect(patchPath(id!, 'shared')).toBe('amps_jtm45/patch.json');
   });
 });
 
@@ -295,24 +273,6 @@ describe('toPatch', () => {
     expect(toPatch('p1', { ...stored('Lead'), category: 'Amps' }).category).toBe('Amps');
     expect(toPatch('p1', stored('Lead')).category).toBeUndefined();
   });
-
-  it('carries a pack’s authored order, and drops one that is not a number', () => {
-    expect(toPatch('p1', { ...stored('Lead'), order: 20 }).order).toBe(20);
-    expect(toPatch('p1', stored('Lead')).order).toBeUndefined();
-    // isStoredPatch would have refused these; the guard is here too because a
-    // NaN would sort every other patch around it unpredictably.
-    expect(toPatch('p1', { ...stored('Lead'), order: NaN } as never).order).toBeUndefined();
-    expect(toPatch('p1', { ...stored('Lead'), order: '3' } as never).order).toBeUndefined();
-  });
-
-  it('marks a pack’s patches read-only', () => {
-    expect(toPatch('amps_jtm45', stored('JTM45'), true).readOnly).toBe(true);
-    expect('readOnly' in toPatch('p1', stored('Lead'))).toBe(false);
-  });
-
-  it('cannot collide with a user patch, since the file name carries the pack', () => {
-    expect(toPatch('amps_jtm45', stored('JTM45'), true).id).not.toBe('jtm45');
-  });
 });
 
 describe('byName', () => {
@@ -322,38 +282,6 @@ describe('byName', () => {
     expect(
       [p('b', 'Rhythm'), p('c', 'Lead'), p('a', 'Lead')].sort(byName).map((x) => x.id),
     ).toEqual(['a', 'c', 'b']);
-  });
-
-  it('puts an authored order ahead of the name sort', () => {
-    const ordered = [
-      { ...p('plate', 'Plate'), order: 50 },
-      { ...p('chorus', 'Chorus'), order: 10 },
-      { ...p('hall', 'Concert Hall'), order: 30 },
-      { ...p('delay', 'Delay'), order: 20 },
-    ];
-    expect(ordered.sort(byName).map((x) => x.id)).toEqual(['chorus', 'delay', 'hall', 'plate']);
-  });
-
-  it('sorts an unnumbered patch behind every numbered one, by name', () => {
-    const mixed = [p('b', 'Alpha'), { ...p('a', 'Zulu'), order: 10 }, p('c', 'Beta')];
-    expect(mixed.sort(byName).map((x) => x.id)).toEqual(['a', 'b', 'c']);
-  });
-});
-
-describe('mergePatches', () => {
-  const p = (id: string): Patch => ({ id, name: id, pluginName: 'Mock Amp', knobs: [] });
-
-  it('lists the user’s own first, then installed ones', () => {
-    expect(mergePatches([p('mine')], [toPatch('amps_jtm45', stored('JTM45'), true)])).toHaveLength(
-      2,
-    );
-    expect(mergePatches([p('mine')], []).map((x) => x.id)).toEqual(['mine']);
-  });
-
-  it('leaves the user list untouched, so persisting cannot pick up a pack', () => {
-    const user = [p('mine')];
-    mergePatches(user, [toPatch('amps_jtm45', stored('JTM45'), true)]);
-    expect(user).toEqual([p('mine')]);
   });
 });
 

@@ -112,6 +112,5 @@ second design to keep honest for no reader who asked for one.
 The product is **Plectrify**. The codebase, the repository, the built
 artefacts and the on-disk folders are still **Plectrify** until the rename lands,
 so anything referring to a real file, path or release asset says Plectrify
-deliberately — see `ASSET_BASE` in `src/lib/site.ts` and the note in
-`docs/packages`. Do not "fix" those to Plectrify ahead of the rename; they would
+deliberately — see `ASSET_BASE` in `src/lib/site.ts`. Do not "fix" those to Plectrify ahead of the rename; they would
 stop matching what users actually have.

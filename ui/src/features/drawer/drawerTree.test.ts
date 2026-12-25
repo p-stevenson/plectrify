@@ -13,7 +13,6 @@ import {
   type DrawerTree,
 } from './drawerTree';
 import { EMPTY_TAG_STATE, type DrawerTagState } from '../../lib/engine/drawerTags';
-import type { CataloguePackage } from '../../lib/engine/catalogue';
 import type { FavoritesSort, Patch, PluginInfo } from '../../lib/engine/types';
 
 const patch = (over: Partial<Patch> & { id: string }): Patch => ({
@@ -23,34 +22,10 @@ const patch = (over: Partial<Patch> & { id: string }): Patch => ({
   ...over,
 });
 
-const pkg = (over: Partial<CataloguePackage> & { id: string }): CataloguePackage => ({
-  kind: 'content',
-  category: [],
-  tags: [],
-  name: over.id,
-  purpose: '',
-  version: '1.0',
-  licenseId: 'MIT',
-  licenseUrl: '',
-  projectUrl: '',
-  downloadBytes: 0,
-  selfHosted: false,
-  installed: true,
-  installedVersion: '1.0',
-  updateAvailable: false,
-  available: true,
-  unlisted: false,
-  dir: '',
-  dependsOn: '',
-  pictures: [],
-  ...over,
-});
-
-/** The usual call: patches and plugins, no packages, no tags, no filter. */
+/** The usual call: patches and plugins, no tags, no filter. */
 const build = (input: {
   patches?: Patch[];
   plugins?: PluginInfo[];
-  packages?: CataloguePackage[];
   tags?: Partial<DrawerTagState>;
   favoritesSort?: FavoritesSort;
   /** `tags` are the Patches tab's chosen tags, `pluginTags` the
@@ -63,7 +38,6 @@ const build = (input: {
   buildDrawerTree({
     patches: input.patches ?? [],
     plugins: input.plugins ?? [],
-    packages: input.packages ?? [],
     tagState: { ...EMPTY_TAG_STATE, ...input.tags },
     filter: {
       ...NO_FILTER,
@@ -92,14 +66,12 @@ describe('buildDrawerTree — automatic headings', () => {
     expect(own(tree.patches).map((c) => c.tag)).toEqual(['Clean']);
   });
 
-  it('ignores a category for the heading — it is a tag now', () => {
-    const tree = build({ patches: [patch({ id: 'a', category: 'Live / Clean' })] });
-    expect(labels(tree.patches)).toEqual(['My patches']);
-  });
-
-  it('files a pack the catalogue no longer lists under Packs', () => {
-    const tree = build({ patches: [patch({ id: 'gone', readOnly: true })] });
-    expect(labels(tree.patches)).toEqual(['Packs']);
+  it('lists patches as one grid with no heading, whatever their category', () => {
+    const tree = build({
+      patches: [patch({ id: 'a', category: 'Live / Clean' }), patch({ id: 'b' })],
+    });
+    expect(labels(tree.patches)).toEqual(['']);
+    expect(build({}).patches.headings).toEqual([]);
   });
 
   it('sorts within a heading by name', () => {
@@ -271,8 +243,8 @@ describe('buildDrawerTree — maker tags', () => {
     const tree = build({ plugins, tags: { pluginTags: { 'vst3/Comp': ['Dynamics'] } } });
     expect(tree.plugins.chips).toEqual([
       { tag: 'Dynamics', count: 1, selected: false },
-      { tag: 'Airwindows', count: 2, selected: false, auto: 'maker' },
-      { tag: 'Neural DSP', count: 2, selected: false, auto: 'maker' },
+      { tag: 'Airwindows', count: 2, selected: false, auto: true },
+      { tag: 'Neural DSP', count: 2, selected: false, auto: true },
     ]);
   });
 
@@ -297,36 +269,7 @@ describe('buildDrawerTree — maker tags', () => {
 
   it('puts no maker on a patch', () => {
     const patches = [patch({ id: 'p' })];
-    expect(build({ patches, plugins }).patches.chips.map((c) => c.auto)).toEqual(['group']);
-  });
-});
-
-describe('buildDrawerTree — heading tags', () => {
-  const patches = [
-    patch({ id: 'mine' }),
-    patch({ id: 'pack1', readOnly: true }),
-    patch({ id: 'gone', readOnly: true }),
-  ];
-  const packages = [pkg({ id: 'pack1', name: 'JTM45' })];
-
-  it('chips My patches and each pack on the Patches tab, in heading order', () => {
-    expect(build({ patches, packages }).patches.chips).toEqual([
-      { tag: 'My patches', count: 1, selected: false, auto: 'group' },
-      { tag: 'JTM45', count: 1, selected: false, auto: 'group' },
-      { tag: 'Packs', count: 1, selected: false, auto: 'group' },
-    ]);
-  });
-
-  it('narrows to a heading like any tag, OR with the others', () => {
-    const packs = build({ patches, packages, filter: { tags: ['JTM45'] } });
-    expect(ids(packs.patches)).toEqual(['pack1']);
-    const both = build({
-      patches,
-      packages,
-      tags: { patchTags: { mine: ['Fender'] } },
-      filter: { tags: ['JTM45', 'Fender'] },
-    });
-    expect(ids(both.patches)).toEqual(['mine', 'pack1']);
+    expect(build({ patches, plugins }).patches.chips).toEqual([]);
   });
 });
 

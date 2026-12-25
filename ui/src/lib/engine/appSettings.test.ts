@@ -11,35 +11,19 @@ import { uid } from './ids';
 
 describe('normalizeAppSettings', () => {
   it('falls back to defaults for garbage input', () => {
-    // The fields a stored object changes the default of — see their own
-    // tests below — so they are set aside here.
-    const settled = {
-      ...DEFAULT_APP_SETTINGS,
-      starterInstallAttempted: true,
-      setupCompleted: true,
-    };
+    // The field a stored object changes the default of: see its own test below.
+    const settled = { ...DEFAULT_APP_SETTINGS, setupCompleted: true };
     expect(normalizeAppSettings(null)).toEqual(DEFAULT_APP_SETTINGS);
     expect(normalizeAppSettings({})).toEqual(settled);
     expect(normalizeAppSettings({ rackZoom: 'abc' })).toEqual(settled);
     expect(normalizeAppSettings({ rackZoom: Infinity })).toEqual(settled);
   });
 
-  it('treats a stored settings object as having had its first run', () => {
+  it('treats a stored settings object as having had its setup', () => {
     // A settings.json that predates the field means the app has been used on
-    // this machine, so the starter bundle is not owed. Only the absence of the
-    // file altogether — where normalize is never reached and the defaults
-    // stand — counts as a fresh installation.
-    expect(normalizeAppSettings({}).starterInstallAttempted).toBe(true);
-    expect(normalizeAppSettings({ starterInstallAttempted: false }).starterInstallAttempted).toBe(
-      false,
-    );
-    expect(normalizeAppSettings(null).starterInstallAttempted).toBe(false);
-    expect(normalizeAppSettings('nonsense').starterInstallAttempted).toBe(false);
-    expect(DEFAULT_APP_SETTINGS.starterInstallAttempted).toBe(false);
-  });
-
-  it('reads the same way for the first-run setup wizard', () => {
-    // Same reasoning, different consequence: walking somebody who has already
+    // this machine. Only the absence of the file altogether, where normalize is
+    // never reached and the defaults stand, counts as a fresh installation:
+    // walking somebody who has already
     // been playing here through "plug your guitar in" is an interruption, not
     // a welcome.
     expect(normalizeAppSettings({}).setupCompleted).toBe(true);
@@ -49,7 +33,7 @@ describe('normalizeAppSettings', () => {
   });
 
   it('reads a settings object without the text-repair flag as still owed one', () => {
-    // The opposite of the two above: the file that lacks the field is the one
+    // The opposite of the one above: the file that lacks the field is the one
     // an older build wrote, which is the one that may carry the damage.
     expect(normalizeAppSettings({}).storedTextRepaired).toBe(false);
     expect(normalizeAppSettings({ storedTextRepaired: 'yes' }).storedTextRepaired).toBe(false);

@@ -59,16 +59,6 @@ export const DOC_NAV: DocSection[] = [
         blurb: 'Map the parameters you play with and save them as a reusable patch.',
       },
       {
-        href: '/docs/packages',
-        label: 'Plugin packages',
-        blurb: 'Install curated amps, cabs and effects from inside the app.',
-      },
-      {
-        href: '/docs/tone3000',
-        label: 'Tones from TONE3000',
-        blurb: 'Browse the community capture library and load a tone as a patch.',
-      },
-      {
         href: '/docs/appearance',
         label: 'Appearance and backgrounds',
         blurb:

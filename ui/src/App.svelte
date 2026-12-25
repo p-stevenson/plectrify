@@ -27,7 +27,6 @@
     StatusState,
     ToolId,
   } from './lib/engine/types';
-  import { EMPTY_CATALOGUE_STATE, type CatalogueState } from './lib/engine/catalogue';
   import type { BrowserFacts } from './features/info/browserFacts';
   import { buildDiagnostics, type DiagReport } from './features/info/diagnostics';
   import { UI_BUILD_STAMP, UI_COMMIT } from './lib/buildStamp';
@@ -102,15 +101,6 @@
   // The drawer's pictures of plugins, shown on its entries and on module cards
   // and managed from the drawer (see pluginThumbnails.ts).
   let pluginThumbnails = $state.raw<PluginThumbnailState>(EMPTY_THUMBNAILS);
-  // The catalogue is owned here for the rack's module drawer, which files
-  // patches under their package's category. The Packages panel keeps its own
-  // subscription — subscribeCatalogue replays the last known state, so two
-  // subscribers cost nothing.
-  let catalogue = $state<CatalogueState>(EMPTY_CATALOGUE_STATE);
-  // True only during a fresh installation's automatic starter-bundle download.
-  // The engine starts that run itself, so the empty rack is the only place the
-  // first few minutes are accounted for.
-  let starterInstalling = $state(false);
   // True while the tuner's MIDI learn (in the status bar's slideout) is armed.
   // Owned here because two siblings need it: the status bar arms it, and the
   // rack pauses live MIDI dispatch while it is armed — and disarms it when
@@ -205,8 +195,6 @@
       engine.subscribePluginThumbnails((state) => (pluginThumbnails = state)),
       engine.subscribeAppInfo((info) => (appInfo = info)),
       engine.subscribePluginScan((state) => (pluginScan = state)),
-      engine.subscribeCatalogue((state) => (catalogue = state)),
-      engine.subscribeStarterInstall((running) => (starterInstalling = running)),
     ];
     // The first-run wizard's gate: the defaults say "never set up", which is
     // true of a fresh machine and a lie everywhere else, so nothing may act on
@@ -220,11 +208,6 @@
     // And whatever the bridge does: a start that never hears back must not
     // leave the splash standing over a working app.
     const splashCap = setTimeout(() => dismissSplash(), 10_000);
-    // Resolve the catalogue once at boot: nothing else requests it until the
-    // Packages panel opens, and without it every patch in the drawer files
-    // under "Uncategorised". Offline this falls back to the verified cache,
-    // and failing that degrades to cosmetic grouping only.
-    void engine.refreshCatalogue();
     return () => {
       clearTimeout(splashCap);
       unsubscribes.forEach((off) => off());
@@ -379,8 +362,6 @@
       {patches}
       {rigs}
       {plugins}
-      {catalogue}
-      {starterInstalling}
       {busy}
       {status}
       {appSettings}
@@ -431,7 +412,7 @@
      guitar, and it is the one part of the rig the app cannot choose entirely
      on its own. Shown once ever — finished or skipped settles it. -->
 {#if setupOpen}
-  <SetupWizard {engine} {status} {appInfo} {starterInstalling} onDone={closeSetup} />
+  <SetupWizard {engine} {status} {appInfo} onDone={closeSetup} />
 {/if}
 
 <StandbyOverlay {status} onWake={() => engine.standbyCommand('wake')} onReport={openInfoPanel} />

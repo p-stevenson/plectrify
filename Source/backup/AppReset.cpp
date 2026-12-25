@@ -43,8 +43,9 @@ const juce::StringArray& targets()
         // none; captures come back as editors are opened again.
         "plugin-thumbnails",
 
-        // Left by versions that had TONE3000 built in: the sign-in token and
-        // the browser profiles.
+        // Left by versions that had a Packages panel and TONE3000 built in:
+        // panel pictures, the sign-in token and the browser profiles.
+        "catalogue-pictures",
         "tone3000",
         "WebView2-Tone3000",
         "WebKit-Tone3000",

@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     DotsSixVerticalIcon,
-    PackageIcon,
     PaletteIcon,
     PencilSimpleIcon,
     PlugIcon,
@@ -44,7 +43,7 @@
    * The line below the title names the plugin until the patch has tags, which
    * then take its place. A click on the tile opens its tag menu. Two buttons
    * sit in its top-right corner on hover: a ⋯ menu (Rename, Look…, Tags…,
-   * Delete; a pack patch's Tags… and Show package) and the star, which stays
+   * Delete) and the star, which stays
    * lit while the patch is a favourite. A right-click opens the same menu. */
   interface Props {
     patch: Patch;
@@ -94,11 +93,6 @@
         it on the card. Absent leaves the tile with no Look button. */
     onSetLook?: (look: LookChange) => void;
     onDelete?: () => void;
-    /** Show the package this patch was installed with — the **Pack** badge's
-        one action. Absent (a patch the user saved, or a pack whose package is
-        not in the catalogue this build fetched) leaves the badge a plain
-        label, which is what it always was. */
-    onShowPackage?: () => void;
   }
 
   let {
@@ -119,7 +113,6 @@
     tagMenu,
     onSetLook,
     onDelete,
-    onShowPackage,
   }: Props = $props();
 
   let renaming = $state(false);
@@ -377,7 +370,7 @@
          the tab order and the pointer's way; the menu is the keyboard's way to
          them. -->
     {@render tagMenu?.('tile-anchor')}
-    {#if onSetLook && !patch.readOnly}
+    {#if onSetLook}
       <!-- The look, edited in place like the name: a read-modify-write of the
            patch's own file that leaves the tone and the mapping alone — never
            the card's Update, which recaptures both. It opens above the tile,
@@ -423,20 +416,15 @@
       active={lookOpen}
     >
       {#snippet menu(close)}
-        {#if patch.readOnly}
-          <!-- Answers "why can't I rename this?" before it is asked. -->
-          <p class="px-2 pt-1 pb-1.5 text-xs text-muted">Installed with a package</p>
-        {:else}
-          <RowButton role="menuitem" dense onclick={close(openRename)}>
-            <PencilSimpleIcon size={14} aria-hidden="true" />
-            <span class="flex-1 truncate">Rename</span>
+        <RowButton role="menuitem" dense onclick={close(openRename)}>
+          <PencilSimpleIcon size={14} aria-hidden="true" />
+          <span class="flex-1 truncate">Rename</span>
+        </RowButton>
+        {#if onSetLook}
+          <RowButton role="menuitem" dense onclick={close(() => lookAnchorEl?.click())}>
+            <PaletteIcon size={14} aria-hidden="true" />
+            <span class="flex-1 truncate">Look…</span>
           </RowButton>
-          {#if onSetLook}
-            <RowButton role="menuitem" dense onclick={close(() => lookAnchorEl?.click())}>
-              <PaletteIcon size={14} aria-hidden="true" />
-              <span class="flex-1 truncate">Look…</span>
-            </RowButton>
-          {/if}
         {/if}
         {#if tagMenu}
           <RowButton role="menuitem" dense onclick={close(openTags)}>
@@ -444,16 +432,7 @@
             <span class="flex-1 truncate">Tags…</span>
           </RowButton>
         {/if}
-        {#if patch.readOnly}
-          {#if onShowPackage}
-            <!-- The way back to what installed this: the Packages panel is
-                 the one place that answers which package. -->
-            <RowButton role="menuitem" dense onclick={close(() => onShowPackage?.())}>
-              <PackageIcon size={14} aria-hidden="true" />
-              <span class="flex-1 truncate">Show package</span>
-            </RowButton>
-          {/if}
-        {:else if onDelete}
+        {#if onDelete}
           <div class="mx-1 my-1 h-px bg-ink/10" role="none"></div>
           <RowButton role="menuitem" dense class="text-danger" onclick={close(() => onDelete?.())}>
             <TrashIcon size={14} aria-hidden="true" />

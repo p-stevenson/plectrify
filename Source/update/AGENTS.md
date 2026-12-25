@@ -51,8 +51,7 @@ holding a file "without asking", and the program would be the user's DAW; a
 suppressed message box answers file-in-use with Abort and leaves no app on
 screen. The app refuses the run outright while a plugin instance holds the
 data root (`dataRootInUseElsewhere`, the reset's probe — the installer
-replaces the bundle the DAW has loaded) and while a Packages-panel install is
-in flight (the quit would cut it short), and blocks Auto Standby for its
+replaces the bundle the DAW has loaded), and blocks Auto Standby for its
 duration — on both platforms.
 
 **On macOS the prompt is ours, so there is no handshake.** The pkg is unsigned
@@ -89,7 +88,7 @@ therefore the integrity gate, and both the manifest and the installer come
 over TLS from the same GitHub release. The installer is still unsigned, so the
 UAC prompt reads "Unknown publisher" — code signing is the fix for that, not
 anything here. It rides the `updateInstallState` stream rather than
-`request()`, the `installPackages`/`backupState` shape (a download outlives
+`request()`, the `backupState` shape (a download outlives
 the 15 s deadline, and a page reloaded mid-download asks for the last state on
 boot); phases, reducer and wording are in `ui/src/lib/engine/updateInstall.ts`,
 the pure rules — what a manifest must say, which version counts as newer, the

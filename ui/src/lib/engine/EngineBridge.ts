@@ -23,7 +23,6 @@ import type { BackupState, SafetyCopy } from './backup';
 import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails';
 import type { PluginFormat } from './legacyPlugins';
 import type { UpdateInstallState } from './updateInstall';
-import type { InstallFinished, InstallProgress, CatalogueState } from './catalogue';
 
 import type { LookChange } from './moduleAppearance';
 import type { BackgroundImagesEvent, CustomBackground, SpectrumFrame } from './rackBackground';
@@ -259,8 +258,7 @@ export interface EngineBridge {
       previewed — including after `loadPatch` committed a run, so a menu closing
       behind a choice cannot undo it. */
   cancelPatchPreview(moduleId: string): void;
-  /** Rename a saved patch. An empty name is ignored. A patch marked
-      `readOnly` (one installed from a pack) is not the user's to rename. */
+  /** Rename a saved patch. An empty name is ignored. */
   renamePatch(patchId: string, name: string): void;
   /** Change a saved patch's look — colour, style, icon, texture and picture
       choice — and nothing else: no capture, so the tone, the knob mapping and
@@ -269,14 +267,11 @@ export interface EngineBridge {
       for the default *explicitly*, so loading the patch clears that field on
       the card rather than leaving the card's own value standing, which is
       what an unset field does. Modules already playing the patch keep their
-      look, as they keep their title after a rename. Ignored for a `readOnly`
-      patch, like rename. */
+      look, as they keep their title after a rename. */
   setPatchLook(patchId: string, look: ModuleStyleUpdate): void;
-  /** Forget a saved patch. Ignored for a `readOnly` patch — uninstalling its
-      pack is what removes it. */
+  /** Forget a saved patch. */
   deletePatch(patchId: string): void;
-  /** Subscribe to the saved-patches list: the user's own, then any installed
-      from a pack (those carry `readOnly`). Returns an unsubscribe function. */
+  /** Subscribe to the saved-patches list. Returns an unsubscribe function. */
   subscribePatches(listener: (patches: Patch[]) => void): () => void;
 
   /** Save the entire current signal chain as a new named, recallable rig —
@@ -450,51 +445,6 @@ export interface EngineBridge {
   /** End a run after the plugin on screen. */
   stopPluginThumbnailBatch(): void;
 
-  /** Subscribe to the plugin catalogue joined with what is installed.
-      Replays the last known state. Returns an unsubscribe function. */
-  subscribeCatalogue(listener: (state: CatalogueState) => void): () => void;
-  /** Ask the engine to re-resolve the catalogue and push it. Called when the
-      Packages panel opens, so a user who has just come online doesn't have to
-      restart to see the current list. */
-  refreshCatalogue(): void;
-  /** Subscribe to per-package install progress. Unlike the request/response
-      flows, this is a plain stream: a download runs for minutes, well past the
-      request timeout. */
-  subscribeInstallProgress(listener: (event: InstallProgress) => void): () => void;
-  /** Subscribe to the end of an install run. May be missed if the window was
-      occluded when it fired, so treat it as a convenience — the authoritative
-      state arrives via subscribeCatalogue. */
-  subscribeInstallFinished(listener: (result: InstallFinished) => void): () => void;
-  /** Download and install the named plugins, in order. Ids not in the
-      catalogue are ignored; a run already in flight is refused.
-
-      Pass `bundleId` when the run came from a bundle's own button: the engine then
-      records which edition of that bundle the user has, so a bundle that later
-      gains a plugin can offer an update even though every plugin already
-      installed is current.
-
-      Pass `rescanAll` to end the run with a scan of the whole plugin search
-      path instead of the managed directory alone. Only the first-run starter
-      install does: that machine has never been scanned, so the plugins the
-      user already had in their own folders are found in the same step —
-      everywhere else the narrow scan is the point, since the installer can
-      only have written to one folder. */
-  installPackages(ids: string[], bundleId?: string, rescanAll?: boolean): void;
-  /** Subscribe to whether the engine's own first-run starter-bundle install is
-      running. The engine decides and starts that run itself — it is the one
-      install nobody clicked — so this exists purely so the empty rack can say
-      what those first minutes are about instead of looking broken. Replays the
-      current value; false for every launch after the first. */
-  subscribeStarterInstall(listener: (running: boolean) => void): () => void;
-  /** Stop the running install at the next checkpoint. Packages already
-      installed stay installed. */
-  cancelInstall(): void;
-  /** Delete the named packages' plugin files. Only files Plectrify recorded
-      installing are removed, so a plugin the user installed by other means is
-      never touched. A plugin loaded in the live rack holds its file open and
-      reports `locked` instead of being half-removed. */
-  uninstallPackages(ids: string[]): void;
-
   // --- Audio device --------------------------------------------------------
   // The setup wizard's half of the engine. Everything the native
   // AudioDeviceSelectorComponent below would ask for, asked in the app's own
@@ -631,11 +581,11 @@ export interface EngineBridge {
       installer relaunches the new version when it is done.
 
       Windows and macOS standalone only (HostCapabilities.selfUpdate). Fire-and-forget
-      rather than a promise, like installPackages: a download runs for a minute
+      rather than a promise, like the backups: a download runs for a minute
       or more, far past the bridge's request deadline, so the run reports on
       subscribeUpdateInstall instead. The engine refuses while a Plectrify
-      plugin runs in another app (which holds the files the update replaces)
-      and while a package install is in flight; a declined UAC prompt comes
+      plugin runs in another app (which holds the files the update replaces);
+      a declined UAC prompt comes
       back as `idle`, not as a failure. Ignored while a run is in flight. */
   installUpdate(): void;
   /** Stop a download in progress; the state returns to idle. Nothing to cancel
