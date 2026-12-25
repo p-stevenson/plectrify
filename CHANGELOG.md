@@ -10,6 +10,13 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Added
 
+- **The last touched card is highlighted** with a border in the accent colour. When it can play
+  captures, it is the card a double-clicked capture loads into.
+  ([#11](https://github.com/p-stevenson/plectrify/pull/11))
+- **Browsing NAM captures.** A Captures tab in the drawer lists the `.nam` captures and cabinet
+  impulse responses (`.wav`) in folders you add. Double-click one to load it into Gateway or Neural
+  Amp Modeler, or drag it onto a card or into a gap.
+  ([#11](https://github.com/p-stevenson/plectrify/pull/11))
 - **Clearing unused card pictures.** Deleting a rig or patch moves the card pictures only it used
   to the Recycle Bin, and a button in Settings → Appearance clears the rest.
   ([#10](https://github.com/p-stevenson/plectrify/pull/10))

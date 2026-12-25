@@ -488,9 +488,10 @@ export type DrawerPluginSize = 'small' | 'medium' | 'large' | 'xlarge';
 
 /** The module drawer's two bars: patches and plugins. */
 export type DrawerBarKey = 'patches' | 'plugins';
-/** A tab of the drawer: one of the two bars, or Favourites, which mixes the
-    patches and plugins the user starred and shows only while there are any. */
-export type DrawerTabKey = 'favorites' | DrawerBarKey;
+/** A tab of the drawer: one of the two bars, Favourites, which mixes the
+    patches and plugins the user starred and shows only while there are any, or
+    Captures, the user's NAM captures and impulse responses. */
+export type DrawerTabKey = 'favorites' | DrawerBarKey | 'captures';
 
 /** How the Favourites tab is ordered (see `orderFavorites`). */
 export type FavoritesSort = 'name' | 'starred' | 'custom';
@@ -517,8 +518,8 @@ export interface AppSettings extends Appearance {
       stays visible so edit mode keeps its way back in; the stored height is
       untouched, so expanding restores the drawer as it was. */
   drawerCollapsed: boolean;
-  /** Which of the drawer's tabs is open — Favourites, Patches or
-      Plugins, one at a time, and never none. `null` until the user first chooses, which
+  /** Which of the drawer's tabs is open — Favourites, Patches, Plugins or
+      Captures, one at a time, and never none. `null` until the user first chooses, which
       opens Patches when there are any; Favourites stored while nothing is
       starred any more reads the same way. Replaces
       `drawerOpenSections`, the many-at-once accordion of category headings,

@@ -21,6 +21,7 @@
       fresh: the user's plugins are still installed, and the drawer would be
       empty until someone pressed Rescan — and a plugin that crashed a scan would
       be loaded again to crash the next one.
+    - capture_folders.json — the folders of captures the user added.
     - plugin_folders.json — the folders the user added to the search path,
       which is what the plugins known from them in that cache are there for.
       Forgetting the folders but not the cache left those plugins in the

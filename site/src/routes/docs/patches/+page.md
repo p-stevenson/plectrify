@@ -90,6 +90,19 @@ renames or deletes a tag on every card at once.
 
 A category you gave a patch before tags existed is its first tag, so nothing you filed is lost.
 
+## NAM captures and impulse responses
+
+The drawer's **Captures** tab lists the NAM captures (`.nam`) and cabinet impulse responses
+(`.wav`) you already have. Choose **Add folder** and pick the folder they are in. Open its
+subfolders like any other, or search all of them at once.
+
+Double-click a file to load it. It goes into the Gateway or Neural Amp Modeler card you touched
+last, and that card's other settings stay as they are. With no such card in the rack, one is added
+at the end of the chain. You can also drag a file onto a card, or into a gap to add a new one. One
+of the two plugins has to be installed.
+
+Plectrify does not copy the files, so a rig stops finding one that you move or rename.
+
 ## Why a patch is not a preset
 
 A plugin's own preset is that plugin's tone, in that plugin's format, and it says nothing about

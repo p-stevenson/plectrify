@@ -8,6 +8,7 @@
     PlusIcon,
     SwapIcon,
     TrashIcon,
+    WaveformIcon,
   } from 'phosphor-svelte';
   import { onMount, untrack } from 'svelte';
   import type { Snippet } from 'svelte';
@@ -81,6 +82,8 @@
     rigSignature,
   } from '../../lib/engine/rigSignature';
   import ModuleCard from '../module/ModuleCard.svelte';
+  import { CaptureLoader } from '../captures/captureLoader.svelte';
+  import { playsCaptures, type CaptureFile } from '../../lib/engine/captures';
   import ModuleDrawer from '../drawer/ModuleDrawer.svelte';
   import { revealPatchInDrawer, revealPluginInDrawer } from '../drawer/reveal';
   import LaneSwitchButton from './LaneSwitchButton.svelte';
@@ -225,6 +228,12 @@
   let insertDrawerSunk = $state(false);
   let sinkDrawerTimer = 0;
 
+  const captureLoader = new CaptureLoader(
+    untrack(() => engine),
+    () => ({ modules: rack, plugins }),
+  );
+  onMount(() => captureLoader.connect());
+
   function startInsertDrag({
     holdDrawer,
     ...payload
@@ -234,12 +243,21 @@
     holdDrawer?: boolean;
   }) {
     rackDrag = { kind: 'insert', ...payload };
-    clearTimeout(sinkDrawerTimer);
     // A drag in the Favourites tab's custom order may only be moving a tile
     // within it, so the drawer stays until the drag leaves it (releaseDrawer).
-    if (holdDrawer) return;
+    if (holdDrawer) clearTimeout(sinkDrawerTimer);
+    else sinkDrawerSoon();
+  }
+
+  function startCaptureDrag(file: CaptureFile) {
+    rackDrag = { kind: 'capture', file };
+    sinkDrawerSoon();
+  }
+
+  function sinkDrawerSoon() {
+    clearTimeout(sinkDrawerTimer);
     sinkDrawerTimer = window.setTimeout(() => {
-      if (rackDrag?.kind === 'insert') insertDrawerSunk = true;
+      if (rackDrag !== null && rackDrag.kind !== 'move') insertDrawerSunk = true;
     }, 50);
   }
 
@@ -927,7 +945,9 @@
   // `dragOverTargetKey` is tracked explicitly because :hover is not updated
   // while an HTML5 drag is in flight.
   type RackDrag =
-    { kind: 'move'; moduleId: string } | { kind: 'insert'; pluginId: string; patchId?: string };
+    | { kind: 'move'; moduleId: string }
+    | { kind: 'insert'; pluginId: string; patchId?: string }
+    | { kind: 'capture'; file: CaptureFile };
   let rackDrag = $state<RackDrag | null>(null);
   let dragOverTargetKey = $state<string | null>(null);
   // The move drag's module id, or null: what the flank-inert logic and the
@@ -966,7 +986,7 @@
   function canDropOnCard(m: RackModule): boolean {
     const drag = rackDrag;
     if (drag?.kind === 'move') return drag.moduleId !== m.id;
-    return drag?.kind === 'insert';
+    return drag !== null;
   }
 
   function dropOnModule(m: RackModule) {
@@ -978,6 +998,12 @@
       // The two trade places; both keep their id, plugin and everything bound
       // to either. One engine operation, not a move each way.
       engine.swapModules(drag.moduleId, m.id);
+      return;
+    }
+
+    if (drag.kind === 'capture') {
+      if (playsCaptures(m)) void captureLoader.loadInto(m.id, drag.file);
+      else captureLoader.replace(m.id, drag.file);
       return;
     }
 
@@ -1031,6 +1057,7 @@
         engine.insertModule(rackDrag.pluginId, target, rackDrag.patchId),
         rackDrag.patchId,
       );
+    else if (rackDrag?.kind === 'capture') captureLoader.insert(rackDrag.file, target);
     endRackDrag();
   }
 
@@ -1681,11 +1708,16 @@
               {@const allowed = canDropOnCard(m)}
               {@const over = allowed && cardTargetId === m.id}
               {@const swapping = rackDrag?.kind === 'move'}
+              {@const loadsCapture = rackDrag?.kind === 'capture' && playsCaptures(m)}
               <div
                 class={[
                   'module-slot relative flex flex-none',
-                  { 'module-slot-replacing': over && !swapping },
+                  {
+                    'module-slot-replacing': over && !swapping && !loadsCapture,
+                    'module-slot-touched': captureLoader.lastTouchedId === m.id,
+                  },
                 ]}
+                onpointerdowncapture={() => captureLoader.touch(m)}
               >
                 {@render moduleCard(m)}
                 {#if rackDrag !== null}
@@ -1712,6 +1744,9 @@
                     {#if swapping}
                       <ArrowsLeftRightIcon size={13} weight="bold" />
                       Swap
+                    {:else if loadsCapture}
+                      <WaveformIcon size={13} weight="bold" />
+                      Load
                     {:else}
                       <SwapIcon size={13} weight="bold" />
                       Replace
@@ -2324,6 +2359,9 @@
               maxHeight={drawerMaxHeight}
               lowered={insertDrawerSunk}
               onDragStart={startInsertDrag}
+              {captureLoader}
+              {engine}
+              onCaptureDragStart={startCaptureDrag}
               onReleaseDrawer={releaseDrawer}
               favoritesSort={appSettings.favoritesSort}
               onSetFavoritesSort={(sort) => onSetAppSettings({ favoritesSort: sort })}
@@ -2771,6 +2809,11 @@
   /* The card recedes under the veil: this is the module on its way out. */
   .module-slot-replacing :global(.module-panel) {
     filter: grayscale(0.6) brightness(0.75);
+  }
+  /* On the slot, because a tinted card repoints the accent to its own colour. */
+  .module-slot-touched {
+    border-radius: var(--radius-2xl);
+    outline: 2px solid var(--color-accent);
   }
   .module-slot :global(.module-panel) {
     transition: filter 0.15s ease;

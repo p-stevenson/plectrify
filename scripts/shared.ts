@@ -293,6 +293,7 @@ export const TEST_TARGETS = [
   'PlectrifyRackTests',
   'PlectrifyLooperTests',
   'PlectrifyBackupTests',
+  'PlectrifyCaptureTests',
   'PlectrifyWindowPlacementTests',
   'PlectrifyMetronomeTests',
   'PlectrifyStandbyTests',

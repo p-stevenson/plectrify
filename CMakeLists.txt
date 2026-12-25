@@ -376,6 +376,8 @@ set(PLECTRIFY_ENGINE_SOURCES
     Source/audio/MetronomeProcessor.cpp
     Source/audio/RackProcessor.cpp
     Source/audio/TunerDetector.cpp
+    Source/captures/CaptureLibrary.cpp
+    Source/captures/NamStateCodec.cpp
     Source/plugins/PluginManager.cpp
     Source/plugins/PluginScanWorker.cpp
     Source/rackui/NativeWindowCaptureLinux.cpp
@@ -462,6 +464,7 @@ function(plectrify_configure_target target)
         Source/app
         Source/audio
         Source/backup
+        Source/captures
         Source/plugins
         Source/rackui
         Source/update
@@ -903,6 +906,26 @@ if (BUILD_TESTING)
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.Backup COMMAND PlectrifyBackupTests)
+
+    # Which captures a folder offers, which paths the page may load, and the
+    # rewriting of a Neural Amp Modeler state that loads one.
+    juce_add_console_app(PlectrifyCaptureTests PRODUCT_NAME "Plectrify Capture Tests")
+    juce_generate_juce_header(PlectrifyCaptureTests)
+    target_sources(PlectrifyCaptureTests PRIVATE
+        Source/captures/CaptureLibrary.cpp
+        Source/captures/NamStateCodec.cpp
+        Tests/captures/CaptureTests.cpp)
+    target_include_directories(PlectrifyCaptureTests PRIVATE Source/captures)
+    target_compile_definitions(PlectrifyCaptureTests PRIVATE
+        JUCE_USE_CURL=0
+        JUCE_WEB_BROWSER=0
+        JUCE_PLUGINHOST_VST3=0)
+    target_link_libraries(PlectrifyCaptureTests PRIVATE
+        juce::juce_audio_processors
+        PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+    add_test(NAME Plectrify.Captures COMMAND PlectrifyCaptureTests)
 
     # Where the main window reopens, tested without a screen.
     juce_add_console_app(PlectrifyWindowPlacementTests PRODUCT_NAME "Plectrify Window Placement Tests")

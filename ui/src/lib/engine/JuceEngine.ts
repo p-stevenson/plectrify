@@ -1,3 +1,4 @@
+import { EMPTY_CAPTURES, parseCaptureState, type CaptureFile, type CaptureState } from './captures';
 import type {
   EngineBridge,
   ModuleInsertTarget,
@@ -158,6 +159,8 @@ const WORKING_QUARANTINE = 'working-rack.quarantine.json';
     reload); without a deadline a single lost reply would wedge the serialized
     session-save chain forever. */
 const REQUEST_TIMEOUT_MS = 15_000;
+/** How long a capture waits for the module it was dropped to create. */
+const MODULE_ARRIVAL_TIMEOUT_MS = 30_000;
 /** applyRig instantiates plugins one by one with message-loop yields in
     between, so a large rig of heavy plugins is legitimately slow. */
 const APPLY_RIG_TIMEOUT_MS = 120_000;
@@ -603,6 +606,10 @@ export class JuceEngine implements EngineBridge {
   private blacklistListeners = new Set<(entries: BlacklistedPlugin[]) => void>();
   private pluginFolders: string[] = [];
   private pluginFolderListeners = new Set<(folders: string[]) => void>();
+  private captures: CaptureState = EMPTY_CAPTURES;
+  private captureListeners = new Set<(state: CaptureState) => void>();
+  /** Called once the module with that id is in the rack, or is given up on. */
+  private moduleArrivals = new Map<string, (() => void)[]>();
   private pluginThumbnails: PluginThumbnailState = EMPTY_THUMBNAILS;
   private pluginThumbnailListeners = new Set<(state: PluginThumbnailState) => void>();
 
@@ -687,6 +694,7 @@ export class JuceEngine implements EngineBridge {
       this.pruneMeta();
       this.applyPendingPatches();
       this.rebuild();
+      this.announceArrivals();
       this.reconcileLiveScenes();
       if (this.sessionDirty && !this.applyingRack) this.scheduleSessionSave(0);
     });
@@ -710,6 +718,11 @@ export class JuceEngine implements EngineBridge {
         : [];
       for (const listener of this.pluginFolderListeners) listener(this.pluginFolders);
     });
+    b?.addEventListener('capturesChanged', (data) => {
+      this.captures = parseCaptureState(data);
+      for (const listener of this.captureListeners) listener(this.captures);
+    });
+    b?.addEventListener('captureLoaded', (data) => this.resolvePending(data));
     b?.addEventListener('pluginThumbnail', (data) => {
       this.setPluginThumbnails(applyThumbnailEvent(this.pluginThumbnails, data));
     });
@@ -940,7 +953,12 @@ export class JuceEngine implements EngineBridge {
     void this.restorePreviousSession();
   }
 
-  insertModule(pluginId: string, target: ModuleInsertTarget, patchId?: string): string | null {
+  insertModule(
+    pluginId: string,
+    target: ModuleInsertTarget,
+    patchId?: string,
+    openEditor = patchId === undefined,
+  ): string | null {
     // TS mints the shared id up front; C++ stamps it on the created slot. When
     // a mapping was chosen, remember it so it's applied once the node echoes back.
     const clientId = uid('mod');
@@ -951,13 +969,18 @@ export class JuceEngine implements EngineBridge {
     backend()?.emitEvent('insertModule', {
       clientId,
       pluginId,
-      openEditor: patchId === undefined,
+      openEditor,
       ...target,
     });
     return clientId;
   }
 
-  replaceModule(moduleId: string, pluginId: string, patchId?: string): string | null {
+  replaceModule(
+    moduleId: string,
+    pluginId: string,
+    patchId?: string,
+    openEditor = patchId === undefined,
+  ): string | null {
     // Same shape as insertModule — TS mints the replacement's id and remembers
     // the patch to apply once the new node echoes back — except the position
     // is not a gap but the module being replaced, which C++ resolves at the
@@ -969,7 +992,7 @@ export class JuceEngine implements EngineBridge {
       id: moduleId,
       clientId,
       pluginId,
-      openEditor: patchId === undefined,
+      openEditor,
     });
     return clientId;
   }
@@ -2314,6 +2337,61 @@ export class JuceEngine implements EngineBridge {
     // Same shape as the blacklist retry: no optimistic removal, the engine
     // pushes the list it holds — unchanged if a running scan refused.
     backend()?.emitEvent('removePluginFolder', { path });
+  }
+
+  subscribeCaptures(listener: (state: CaptureState) => void): () => void {
+    this.captureListeners.add(listener);
+    listener(this.captures);
+    return () => this.captureListeners.delete(listener);
+  }
+
+  refreshCaptures(rescan = false): void {
+    backend()?.emitEvent('requestCaptures', { rescan });
+  }
+
+  addCaptureFolder(): void {
+    backend()?.emitEvent('addCaptureFolder', {});
+  }
+
+  removeCaptureFolder(path: string): void {
+    backend()?.emitEvent('removeCaptureFolder', { path });
+  }
+
+  async loadCapture(moduleId: string, { folder, file }: CaptureFile): Promise<string | null> {
+    await this.moduleArrived(moduleId);
+    // The engine has already said why a new module could not be created.
+    if (!this.nodes.some((n) => n.id === moduleId)) return null;
+
+    this.pendingParamEcho.delete(moduleId);
+    try {
+      const { error } = await this.request('loadCapture', { moduleId, folder, file });
+      if (typeof error === 'string' && error !== '') return error;
+    } catch (error: unknown) {
+      console.error(`Failed to load ${file} into module ${moduleId}`, error);
+      return 'Plectrify did not hear back about the file. Check the plugin to see if it loaded.';
+    }
+    this.raiseToneDirty();
+    this.markSessionDirty(0);
+    return null;
+  }
+
+  private moduleArrived(moduleId: string): Promise<void> {
+    if (this.nodes.some((n) => n.id === moduleId)) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, MODULE_ARRIVAL_TIMEOUT_MS);
+      const arrived = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      this.moduleArrivals.set(moduleId, [...(this.moduleArrivals.get(moduleId) ?? []), arrived]);
+    });
+  }
+
+  private announceArrivals(): void {
+    for (const { id } of this.nodes) {
+      for (const arrived of this.moduleArrivals.get(id) ?? []) arrived();
+      this.moduleArrivals.delete(id);
+    }
   }
 
   subscribePluginThumbnails(listener: (state: PluginThumbnailState) => void): () => void {

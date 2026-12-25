@@ -87,6 +87,7 @@ Source/               # C++ — vertical slices, each folder is on the include p
   audio/              # RackProcessor (AudioProcessorGraph wrapper), InputRouterProcessor
   plugin/             # the VST3 build: PluginProcessor (AudioProcessor + HostServices),
                       #   PluginEditor (the shared web view in a DAW's window)
+  captures/           # CaptureLibrary (the user's capture folders), NamStateCodec
   plugins/            # PluginManager (plugin scan / cache / async instantiation)
   namplugin/          # Linux only: our JUCE build of Neural Amp Modeler (see Linux below)
   rackui/             # PluginEditorWindow (hosts a plugin's own editor)
@@ -94,6 +95,7 @@ ui/                   # Svelte front-end
   src/lib/engine/     # EngineBridge.ts (contract), JuceEngine.ts, MockEngine.ts, types.ts
   src/features/       # rack/ (Rack.svelte), module/ (ModuleCard.svelte), knob/ (Knob.svelte),
                       #   setup/ (SetupWizard.svelte — first-run audio setup),
+                      #   captures/ (the drawer's Captures tab),
                       #   jamtracks/ (YouTube backing tracks, found by style and key)
   dist/               # build output — served by the native app at runtime (gitignored)
 site/                 # plectrify.com — static marketing + docs site (see site/README.md)
@@ -564,6 +566,18 @@ picture as their cover. Every key is the plugin's name + format, never
 `PluginInfo.id`. The details are in
 [`ui/src/features/drawer/AGENTS.md`](ui/src/features/drawer/AGENTS.md).
 
+### Captures
+
+The drawer's Captures tab (`ui/src/features/captures/`, `Source/captures/`; fork
+addition) lists the `.nam` captures and `.wav` impulse responses in folders the
+user added, where they are. Loading one takes the module's live state, changes
+the file path inside it and applies it back (`NamStateCodec`), so the plugin's
+other settings stay. That works for Gateway and Neural Amp Modeler alone, whose
+state holds paths: there is no general way to hand a VST3 a file. A state whose
+layout does not match is refused, never written. The page names a file by one of
+the user's folders and a path inside it, and `CaptureLibrary::resolve` refuses
+anything else.
+
 ### Jam tracks
 
 A panel on the tools rail (`ui/src/features/jamtracks/`) that finds backing
@@ -670,6 +684,8 @@ OS.
   (Settings → Plugin folders), a JSON array of absolute paths. Machine state
   like `known_plugins.xml`: left out of backups, and kept by a reset for the
   same reason as that cache, whose entries from those folders it accounts for.
+- `capture_folders.json` — the folders of captures the user added (the drawer's
+  Captures tab), treated the same way.
 - `plugin-thumbnails/` — the module drawer's pictures of plugins: `<stem>.jpg`,
   its smaller copies `<stem>.h<height>.jpg`, and a `<stem>.json` naming the
   plugin (name + format) and the picture's size, no index, since
@@ -855,6 +871,8 @@ out of scope** (no bridge), as are AU and CLAP hosting.
   - `Plectrify.StaleScanEntries` — which known entries a rescan of their file
     did not find again (the ghost a plugin rebuilt under a new ID leaves,
     issue #94).
+  - `Plectrify.Captures` — loading a capture by rewriting a plugin's state, what
+    a folder scan lists, and which paths the page may load.
   - `Plectrify.BackgroundImages` — the rack background store's served names,
     scaling, preview crop and EXIF orientation, and `SpectrumTap`'s bands
     against synthetic tones.
