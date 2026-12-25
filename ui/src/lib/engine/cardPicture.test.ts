@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asCardPicture } from './moduleAppearance';
 import { rigSignature } from './rigSignature';
 import type { CardPicture } from './moduleAppearance';
@@ -82,11 +82,62 @@ describe('a card picture', () => {
     engine.loadPatch(rack[1].id, plain!);
     expect(rack[1].cardPicture).toBeUndefined();
   });
+
+  it('comes with a patch dropped into a gap or onto another module', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const taken = rack[0].cardPicture;
+    const drive = await engine.savePatch(rack[0].id, 'Drive');
+
+    const added = engine.insertModule('Mock Amp', { serialPosition: 2 }, drive!);
+    expect(rack.find((m) => m.id === added)?.cardPicture).toEqual(taken);
+    const swapped = engine.replaceModule(rack[1].id, 'Mock Amp', drive!);
+    expect(rack.find((m) => m.id === swapped)?.cardPicture).toEqual(taken);
+  });
+
+  it('is deleted with the last rig or patch using it, and not before', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const { id } = rack[0].cardPicture!;
+    const patch = await engine.savePatch(rack[0].id, 'Drive');
+    const rig = await engine.saveRig('Lead');
+
+    engine.deletePatch(patch!);
+    engine.clearCardPicture(rack[0].id);
+    expect(engine.cardPictureUrl(id)).toBeDefined();
+    engine.deleteRig(rig!);
+    expect(engine.cardPictureUrl(id)).toBeUndefined();
+  });
+
+  it('goes once a deleted rig has left the rack', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const { id } = rack[0].cardPicture!;
+    const rig = await engine.saveRig('Lead');
+    let changes = 0;
+    engine.subscribeCardPictureUse(() => changes++);
+
+    engine.deleteRig(rig!);
+    expect(changes).toBeGreaterThan(0);
+    expect(engine.cardPictureUrl(id)).toBeDefined();
+    engine.removeModule(rack[0].id);
+    expect(engine.cardPictureUrl(id)).toBeUndefined();
+  });
+
+  it('counts as unused once retaken, and can then be cleared', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const old = rack[0].cardPicture!.id;
+    expect((await engine.unusedCardPictures())?.count).toBe(0);
+    await engine.captureCardPicture(rack[0].id);
+    expect((await engine.unusedCardPictures())?.count).toBe(1);
+
+    expect((await engine.unusedCardPictures(true))?.count).toBe(0);
+    expect(engine.cardPictureUrl(old)).toBeUndefined();
+    expect(engine.cardPictureUrl(rack[0].cardPicture!.id)).toBeDefined();
+  });
 });
 
 describe('a card picture in the real engine', () => {
-  it('is saved in the rig file and comes back when the rig is loaded', async () => {
+  it('comes back with its rig, and with a patch dropped in as a new module', async () => {
     const files: Record<string, string> = {};
+    const sent: [string, Record<string, unknown>][] = [];
     const handlers = new Map<string, ((data: unknown) => void)[]>();
     const emit = (id: string, data: unknown) => handlers.get(id)?.forEach((fn) => fn(data));
     const node = (id: string) => ({ id, name: 'TONEX', bypassed: false, availableParams: [] });
@@ -110,6 +161,9 @@ describe('a card picture in the real engine', () => {
       },
       listFiles: () => ['filesListed', { names: [], dirs: [] }],
       captureCardPicture: () => ['cardPictureCaptured', picture],
+      deleteDocument: ({ inUse }) => ['documentDeleted', { kept: inUse as string[] }],
+      unusedCardPictures: () => ['unusedCardPictures', { count: 0, bytes: 0 }],
+      captureModuleState: () => ['moduleStateCaptured', { ok: true, state: 'QQ==' }],
       captureRig: () => [
         'rigCaptured',
         { rack: [{ id: live, description: '<P/>', state: 'QQ==', bypassed: false }] },
@@ -125,6 +179,11 @@ describe('a card picture in the real engine', () => {
         handlers.set(id, [...(handlers.get(id) ?? []), fn]),
       removeEventListener: () => {},
       emitEvent: (id: string, payload: Record<string, unknown>) => {
+        if (id === 'insertModule') {
+          live = String(payload.clientId);
+          pushRack();
+        }
+        sent.push([id, payload]);
         const answer = answers[id]?.(payload);
         if (answer)
           queueMicrotask(() => emit(answer[0], { ...answer[1], requestId: payload.requestId }));
@@ -157,5 +216,23 @@ describe('a card picture in the real engine', () => {
     expect(rack[0].cardPicture).toBeUndefined();
     expect(await engine.loadRig(rigId!)).toBe(true);
     expect(rack[0].cardPicture).toEqual(picture);
-  });
+
+    const patchId = await engine.savePatch(rack[0].id, 'Lead');
+    const added = engine.insertModule('TONEX', { serialPosition: 0 }, patchId!);
+    expect(rack[0].id).toBe(added);
+    expect(rack[0].cardPicture).toEqual(picture);
+
+    engine.deletePatch(patchId!);
+    engine.deleteRig(rigId!);
+    expect(sent.filter(([id]) => id === 'deleteDocument')).toMatchObject([
+      ['deleteDocument', { inUse: [ID] }],
+      ['deleteDocument', { path: rigFile, inUse: [ID] }],
+    ]);
+
+    const sweeps = () => sent.filter(([id]) => id === 'unusedCardPictures');
+    expect(sweeps()).toEqual([]);
+    engine.clearCardPicture(added!);
+    await vi.waitFor(() => expect(sweeps()).toHaveLength(1), 5000);
+    expect(sweeps()[0][1]).toMatchObject({ clear: true, only: [ID], inUse: [] });
+  }, 15_000);
 });

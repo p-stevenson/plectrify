@@ -343,6 +343,9 @@ private:
                             juce::String encoding, int offset, int chunkIndex);
     void handleListFiles (const juce::var& payload);
     void handleDeleteFile (const juce::var& payload);
+    /** Deletes a rig or patch, then the card pictures only it was using. The
+        reply, `documentDeleted`, lists in `kept` those still used elsewhere. */
+    void handleDeleteDocument (const juce::var& payload);
     juce::File appDataDir() const;
     /** The page's stored theme from settings.json, "dark" or "light"; empty
         otherwise. Read for the web view's initialisation data, so the first
@@ -478,6 +481,17 @@ private:
     /** Makes that capture the picture of one card (`captureCardPicture` ->
         `cardPictureCaptured`). The page keeps the id with the card's look. */
     void handleCaptureCardPicture (const juce::var& payload);
+
+    /** Counts the card pictures nothing uses, or with `clear` moves them to the
+        recycle bin first (`unusedCardPictures`, answered under the same name).
+        `only`, when sent, limits both to those ids. */
+    void handleUnusedCardPictures (const juce::var& payload);
+
+    /** Runs `CardPictureStore::findUnused` in the background and hands the
+        result to `onFound` on the message thread. `payload["inUse"]` holds the
+        ids the page has in memory. */
+    void findUnusedCardPictures (const juce::var& payload,
+                                 std::function<void (std::optional<std::vector<juce::File>>)> onFound);
     bool moduleThumbnailRunning = false;
     void emitPluginThumbnail (const juce::String& name, const juce::String& format,
                               const PluginThumbnailStore::Picture& picture);
@@ -486,7 +500,8 @@ private:
     void emitThumbnailsFrom (std::shared_ptr<std::vector<PluginThumbnailStore::Entry>> entries, size_t index);
 
     PluginThumbnailStore thumbnails { plectrify::appDataDir().getChildFile ("plugin-thumbnails") };
-    CardPictureStore cardPictures { plectrify::appDataDir().getChildFile ("card-pictures") };
+    CardPictureStore cardPictures { plectrify::appDataDir().getChildFile (CardPictureStore::folderName) };
+    juce::ThreadPool cardPictureScans { 1 };
     std::unique_ptr<juce::FileChooser> thumbnailChooser;
 
     // --- The rack's background (issue #92) ----------------------------------

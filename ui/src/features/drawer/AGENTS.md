@@ -115,7 +115,12 @@ menu's Picture page take it (`captureCardPicture`, a `request()` answered by
 `cardPictureCaptured`), through the same `captureModuleEditor` as the plugin's
 picture. It is saved in rigs, sessions and patches. Unlike the rest of the look,
 loading a patch without one clears it, since it would show another patch's
-settings.
+settings. Retaking or clearing one leaves its file behind. `deleteDocument`
+(deleting a rig or patch) and `unusedCardPictures` (Settings → Appearance) remove
+the files nothing uses; the page sends the ids it holds in memory, since those
+may not be on disk yet. Deleting the loaded rig leaves its cards in the rack, so
+its pictures come back as `kept` and go after the session is next saved without
+them (`sweepKeptPictures`).
 
 **Module cards show the same picture** (issue #84) as their **cover** (#102):
 full width across the top of the card, with the header laid over it on a black

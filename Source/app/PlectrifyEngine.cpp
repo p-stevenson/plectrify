@@ -339,6 +339,7 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         .withEventListener ("requestPluginThumbnails", [this] (juce::var) { handleRequestPluginThumbnails(); })
         .withEventListener ("capturePluginThumbnail", onActivity ([this] (juce::var v) { handleCapturePluginThumbnail (v); }))
         .withEventListener ("captureCardPicture", onActivity ([this] (juce::var v) { handleCaptureCardPicture (v); }))
+        .withEventListener ("unusedCardPictures", [this] (juce::var v) { handleUnusedCardPictures (v); })
         .withEventListener ("choosePluginThumbnail", onActivity ([this] (juce::var v) { handleChoosePluginThumbnail (v); }))
         .withEventListener ("removePluginThumbnail", onActivity ([this] (juce::var v) { handleRemovePluginThumbnail (v); }))
         // The rack's background (issue #92). The spectrum is deliberately not an
@@ -397,6 +398,7 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         .withEventListener ("readFile",         [this] (juce::var v) { handleReadFile (v); })
         .withEventListener ("listFiles",        [this] (juce::var v) { handleListFiles (v); })
         .withEventListener ("deleteFile",       [this] (juce::var v) { handleDeleteFile (v); })
+        .withEventListener ("deleteDocument",   [this] (juce::var v) { handleDeleteDocument (v); })
         // The engine-held session document the plugin build's page uses in
         // place of working-rack.json — see handleWriteSession. Deliberately
         // not activity events, exactly as the file I/O is not.
@@ -2549,6 +2551,94 @@ void PlectrifyEngine::handleDeleteFile (const juce::var& payload)
     juce::File f;
     if (resolveAppFile (payload["path"].toString(), f))
         f.deleteFile();
+}
+
+void PlectrifyEngine::handleDeleteDocument (const juce::var& payload)
+{
+    juce::File document;
+    CardPictureStore::Ids ids;
+    if (resolveAppFile (payload["path"].toString(), document))
+    {
+        ids = CardPictureStore::idsIn (document).value_or (CardPictureStore::Ids {});
+        document.deleteFile();
+    }
+
+    const auto reply = [this, requestId = payload["requestId"]] (const juce::Array<juce::var>& kept)
+    {
+        auto* result = new juce::DynamicObject();
+        result->setProperty ("requestId", requestId);
+        result->setProperty ("kept", kept);
+        emit ("documentDeleted", juce::var (result));
+    };
+
+    if (ids.empty())
+        return reply ({});
+
+    findUnusedCardPictures (payload, [ids, reply] (const auto& unused)
+    {
+        auto remaining = ids;
+        if (unused)
+            for (const auto& picture : *unused)
+            {
+                const auto id = picture.getFileNameWithoutExtension();
+                if (ids.count (id) > 0 && picture.moveToTrash())
+                    remaining.erase (id);
+            }
+
+        juce::Array<juce::var> kept;
+        for (const auto& id : remaining)
+            kept.add (id);
+        reply (kept);
+    });
+}
+
+void PlectrifyEngine::handleUnusedCardPictures (const juce::var& payload)
+{
+    findUnusedCardPictures (payload, [this, payload] (const auto& unused)
+    {
+        const auto* only = payload["only"].getArray();
+        const bool clear = payload["clear"];
+
+        auto* result = new juce::DynamicObject();
+        result->setProperty ("requestId", payload["requestId"]);
+        if (unused)
+        {
+            int count = 0;
+            juce::int64 bytes = 0;
+            for (const auto& picture : *unused)
+            {
+                if (only != nullptr && ! only->contains (picture.getFileNameWithoutExtension()))
+                    continue;
+                if (clear && picture.moveToTrash())
+                    continue;
+                ++count;
+                bytes += picture.getSize();
+            }
+            result->setProperty ("count", count);
+            result->setProperty ("bytes", bytes);
+        }
+        emit ("unusedCardPictures", juce::var (result));
+    });
+}
+
+void PlectrifyEngine::findUnusedCardPictures (const juce::var& payload,
+                                              std::function<void (std::optional<std::vector<juce::File>>)> onFound)
+{
+    CardPictureStore::Ids inUse;
+    if (const auto* ids = payload["inUse"].getArray())
+        for (const auto& id : *ids)
+            inUse.insert (id.toString());
+
+    juce::WeakReference<PlectrifyEngine> safe (this);
+    cardPictureScans.addJob ([safe, root = appDataDir(), inUse = std::move (inUse), onFound = std::move (onFound)]
+    {
+        auto unused = CardPictureStore::findUnused (root, inUse);
+        juce::MessageManager::callAsync ([safe, onFound, unused = std::move (unused)]
+        {
+            if (safe != nullptr)
+                onFound (unused);
+        });
+    });
 }
 
 // ---------------------------------------------------------------------------

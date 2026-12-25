@@ -24,7 +24,7 @@ import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails'
 import type { PluginFormat } from './legacyPlugins';
 import type { UpdateInstallState } from './updateInstall';
 
-import type { LookChange } from './moduleAppearance';
+import type { LookChange, UnusedCardPictures } from './moduleAppearance';
 import type { BackgroundImagesEvent, CustomBackground, SpectrumFrame } from './rackBackground';
 import type { LevelCaptureResult } from './autoLevel';
 
@@ -222,6 +222,13 @@ export interface EngineBridge {
   clearCardPicture(moduleId: string): void;
   /** The address of a card picture, or undefined when it cannot be served. */
   cardPictureUrl(id: string): string | undefined;
+  /** Count the card pictures that no saved rig, saved patch or the current rack
+      uses. With `clear`, move them to the recycle bin first; the answer is then
+      what could not be moved. Null when it could not be worked out. */
+  unusedCardPictures(clear?: boolean): Promise<UnusedCardPictures | null>;
+  /** Called when a save or a delete may have changed which card pictures are
+      unused. Returns an unsubscribe function. */
+  subscribeCardPictureUse(listener: () => void): () => void;
   /** Bind (or clear with null) the MIDI press trigger that toggles this
       module's bypass. Persisted with the rig content. */
   setModuleMidi(moduleId: string, trigger: MidiTrigger | null): void;
@@ -269,7 +276,7 @@ export interface EngineBridge {
       what an unset field does. Modules already playing the patch keep their
       look, as they keep their title after a rename. */
   setPatchLook(patchId: string, look: ModuleStyleUpdate): void;
-  /** Forget a saved patch. */
+  /** Forget a saved patch, and any card picture only it was using. */
   deletePatch(patchId: string): void;
   /** Subscribe to the saved-patches list. Returns an unsubscribe function. */
   subscribePatches(listener: (patches: Patch[]) => void): () => void;
@@ -303,7 +310,8 @@ export interface EngineBridge {
       routing, leaving no rig active. May return a promise that resolves once
       the chain is cleared, so a follow-up save captures the empty rack. */
   newRig(): void | Promise<void>;
-  /** Forget a saved rig. */
+  /** Forget a saved rig, and any card pictures only it was using. A picture the
+      rack still shows goes once it has left the rack. */
   deleteRig(rigId: string): void;
   /** Move a rig to another slot in the saved-rigs list. Presentational — it
       sets the menu order and, with it, the order of the rig-switch buttons. */

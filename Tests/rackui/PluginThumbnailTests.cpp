@@ -243,6 +243,54 @@ namespace
         check (! CardPictureStore::isServedName ("../0123456789abcdef0123456789abc.jpg"), "no path is served");
         dir.deleteRecursively();
     }
+
+    void testUnusedCardPictures()
+    {
+        const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("plectrify-unused-picture-tests-" + juce::Uuid().toString());
+        CardPictureStore store (root.getChildFile (CardPictureStore::folderName));
+        const auto take = [&]
+        {
+            const auto id = store.store (solid (juce::Colours::red))->id;
+            root.getChildFile (CardPictureStore::folderName).getChildFile (id + ".jpg")
+                .setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::minutes (1.0));
+            return id;
+        };
+        const auto write = [&] (const juce::String& path, const juce::String& id)
+        {
+            const auto file = root.getChildFile (path);
+            file.getParentDirectory().createDirectory();
+            file.replaceWithText ("{\"cardPicture\": {\"id\": \"" + id + "\", \"width\": 400}}");
+            return file;
+        };
+
+        const auto inRig = take(), inPatch = take(), inSession = take(), onCard = take(), orphan = take();
+        const auto justTaken = store.store (solid (juce::Colours::blue))->id;
+        const auto rig = write ("rigs/lead-1.rig", inRig);
+        write ("rigs/copy-2.rig", inRig);
+        const auto patch = write ("patches/p.patch", inPatch);
+        write ("working-rack.json", inSession);
+
+        const auto unused = [&]
+        {
+            juce::StringArray ids;
+            const auto files = CardPictureStore::findUnused (root, { onCard });
+            for (const auto& file : *files)
+                ids.add (file.getFileNameWithoutExtension());
+            return ids;
+        };
+
+        check (CardPictureStore::idsIn (rig) == CardPictureStore::Ids { inRig }, "a rig's picture is found in it");
+        check (! CardPictureStore::idsIn (root.getChildFile ("none.rig")), "an unreadable document is not an empty one");
+        check (unused() == juce::StringArray (orphan), "only the picture nothing names is unused");
+        check (! unused().contains (justTaken), "a picture taken a moment ago is left alone");
+
+        rig.deleteFile();
+        check (! unused().contains (inRig), "a picture another rig shares is kept");
+        patch.deleteFile();
+        check (unused().contains (inPatch), "a deleted patch's own picture becomes unused");
+        root.deleteRecursively();
+    }
 }
 
 int main()
@@ -253,6 +301,7 @@ int main()
     testBlank();
     testRoundTrip();
     testCardPictures();
+    testUnusedCardPictures();
 
     if (failures == 0)
         std::cout << "All plugin thumbnail tests passed\n";

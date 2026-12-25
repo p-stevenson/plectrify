@@ -681,8 +681,10 @@ OS.
   See *Rack background*.
 - `card-pictures/` — pictures taken for one module card (`<id>.jpg`,
   `CardPictureStore`), named by id from rigs, patches and sessions. Several may
-  name one file, so none is deleted when a card is retaken or cleared. Backed up
-  and reset.
+  name one file, so one is moved to the recycle bin only when no document names it
+  (`CardPictureStore::findUnused`): with the last rig or patch using it, or from
+  Settings → Appearance. **A new kind of file that names a card picture must be
+  added to `findUnused`.** Backed up and reset.
 - `tone3000/`, only where an older version left it: it can hold a sign-in token,
   so it is **the one path `resolveAppFile` refuses to hand the web page**. A
   reset removes it.

@@ -51,6 +51,7 @@ import type {
   ModulePicture,
   ModuleStyleVariant,
   ModuleTexture,
+  UnusedCardPictures,
 } from './moduleAppearance';
 import {
   applyLookChange,
@@ -586,6 +587,11 @@ export class JuceEngine implements EngineBridge {
   // business sitting in memory all session.
   private patches: Patch[] = [];
   private patchListeners = new Set<(a: Patch[]) => void>();
+  private pictureUseListeners = new Set<() => void>();
+  /** Pictures of deleted rigs and patches that something still used then. */
+  private keptPictures = new Set<string>();
+  /** The pictures in memory when the session was last saved. */
+  private savedPictureUse = '';
 
   // Plugins the host can instantiate (from C++, refreshed after a scan).
   private plugins: PluginInfo[] = [];
@@ -867,6 +873,8 @@ export class JuceEngine implements EngineBridge {
     b?.addEventListener('rigApplied', (data) => this.resolvePending(data));
     b?.addEventListener('moduleStateCaptured', (data) => this.resolvePending(data));
     b?.addEventListener('cardPictureCaptured', (data) => this.resolvePending(data));
+    b?.addEventListener('unusedCardPictures', (data) => this.resolvePending(data));
+    b?.addEventListener('documentDeleted', (data) => this.resolvePending(data));
     b?.addEventListener('levelCaptureRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileRead', (data) => this.resolvePending(data));
     b?.addEventListener('fileReadChunk', (data) => this.resolveFileReadChunk(data));
@@ -1195,6 +1203,59 @@ export class JuceEngine implements EngineBridge {
     this.afterMetaChange(moduleId, false);
   }
 
+  async unusedCardPictures(clear = false): Promise<UnusedCardPictures | null> {
+    try {
+      const { count, bytes } = await this.request('unusedCardPictures', {
+        clear,
+        inUse: this.cardPicturesInMemory(),
+      });
+      return typeof count === 'number' && typeof bytes === 'number' ? { count, bytes } : null;
+    } catch (error: unknown) {
+      console.error('Failed to look for unused card pictures', error);
+      return null;
+    }
+  }
+
+  subscribeCardPictureUse(listener: () => void): () => void {
+    this.pictureUseListeners.add(listener);
+    return () => this.pictureUseListeners.delete(listener);
+  }
+
+  private emitCardPictureUse(): void {
+    for (const l of this.pictureUseListeners) l();
+  }
+
+  /** After the session is saved, since the saved copy counts as a use too:
+      pictures a deleted rig or patch left on the rack go once off it. */
+  private async sweepKeptPictures(): Promise<void> {
+    const inUse = this.cardPicturesInMemory();
+    const only = [...this.keptPictures].filter((id) => !inUse.includes(id));
+    const key = inUse.join();
+    if (key === this.savedPictureUse && only.length === 0) return;
+    this.savedPictureUse = key;
+
+    for (const id of only) this.keptPictures.delete(id);
+    if (only.length > 0) {
+      try {
+        await this.request('unusedCardPictures', { clear: true, only, inUse });
+      } catch (error: unknown) {
+        console.error('Failed to remove the pictures of a deleted rig or patch', error);
+      }
+    }
+    this.emitCardPictureUse();
+  }
+
+  /** The pictures the engine cannot find on disk yet: the rack's autosave and a
+      patch's write may both still be on their way, and a try-on hides a card's own. */
+  private cardPicturesInMemory(): string[] {
+    const shown = [
+      ...this.rack,
+      ...this.patches,
+      ...(this.patchPreview ? [this.patchPreview.meta] : []),
+    ];
+    return shown.flatMap(({ cardPicture }) => (cardPicture ? [cardPicture.id] : []));
+  }
+
   cardPictureUrl(id: string): string | undefined {
     const root = cardPictureRoot();
     return root && `${root}${id}.jpg`;
@@ -1414,7 +1475,7 @@ export class JuceEngine implements EngineBridge {
     const path = patchPath(patchId);
     if (!path || !this.findPatch(patchId)) return;
     this.patches = this.patches.filter((a) => a.id !== patchId);
-    backend()?.emitEvent('deleteFile', { path });
+    void this.deleteDocument(path);
     this.emitPatches();
   }
 
@@ -1689,8 +1750,22 @@ export class JuceEngine implements EngineBridge {
   deleteRig(rigId: string): void {
     const entry = this.rigEntries.find((e) => e.id === rigId);
     if (!entry) return;
-    backend()?.emitEvent('deleteFile', { path: entry.file });
+    void this.deleteDocument(entry.file);
     this.mutateRigIndex((onDisk) => onDisk.filter((e) => e.id !== rigId));
+  }
+
+  /** Delete a rig or patch file along with the card pictures only it used. */
+  private async deleteDocument(path: string): Promise<void> {
+    try {
+      const { kept } = await this.request('deleteDocument', {
+        path,
+        inUse: this.cardPicturesInMemory(),
+      });
+      if (Array.isArray(kept)) for (const id of kept) this.keptPictures.add(String(id));
+    } catch (error: unknown) {
+      console.error(`Failed to delete ${path}`, error);
+    }
+    this.emitCardPictureUse();
   }
 
   moveRig(rigId: string, toIndex: number): void {
@@ -3060,6 +3135,7 @@ export class JuceEngine implements EngineBridge {
             pos: k.pos,
           })),
         ),
+        cardPicture: patch.cardPicture,
       });
     }
     // Watch set first, then the tone — same ordering as loadPatch, so the
@@ -3493,6 +3569,7 @@ export class JuceEngine implements EngineBridge {
     // by a rig save that failed.
     if (!ok) this.setPersistenceError(path);
     else if (this.status.persistenceError === path) this.setPersistenceError(null);
+    if (ok && /\.(rig|patch)$/.test(path)) this.emitCardPictureUse();
     return ok;
   }
 
@@ -3828,6 +3905,12 @@ export class JuceEngine implements EngineBridge {
       of a global file two instances would fight over, and survives the page
       dying with every editor close. */
   private async writeWorkingSession(text: string): Promise<boolean> {
+    const ok = await this.storeWorkingSession(text);
+    if (ok) void this.sweepKeptPictures();
+    return ok;
+  }
+
+  private async storeWorkingSession(text: string): Promise<boolean> {
     // A restore has replaced this file on disk and the page is about to reload
     // against it. What is still in memory here is the *old* session, so writing
     // it now would undo the restore in the seconds before the reload.

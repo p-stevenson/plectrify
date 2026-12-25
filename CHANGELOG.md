@@ -10,12 +10,17 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Added
 
+- **Clearing unused card pictures.** Deleting a rig or patch moves the card pictures only it used
+  to the Recycle Bin, and a button in Settings → Appearance clears the rest.
+  ([#10](https://github.com/p-stevenson/plectrify/pull/10))
 - **Colour themes.** Nine dark themes, an accent colour, custom themes, and rounded or square
   cards, in Settings → Appearance. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
 - **Switch text.** A mapped switch can show your own words for each position, such as Jazz and
   Rock. ([#2](https://github.com/p-stevenson/plectrify/pull/2))
 - **A picture per card.** A camera button gives one module card its own picture, saved with rigs
-  and patches and included in backups. ([#1](https://github.com/p-stevenson/plectrify/pull/1))
+  and patches and included in backups. Dragging a patch into the rack brings its picture too.
+  ([#1](https://github.com/p-stevenson/plectrify/pull/1),
+  [#10](https://github.com/p-stevenson/plectrify/pull/10))
 
 ## Changed
 
