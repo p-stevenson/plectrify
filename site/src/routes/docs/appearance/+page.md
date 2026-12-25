@@ -102,7 +102,8 @@ The picture is saved with the rig and with any patch you save from the module. L
 that has none puts the card back on the shared picture.
 
 Deleting a rig or patch also moves its card pictures to the Recycle Bin (Trash on macOS and
-Linux), unless another rig, another patch or the current rack uses them. Retaking a picture leaves
+Linux), unless another rig, another patch or the current rack uses them. Deleting the rig you have
+loaded leaves its cards in the rack, so their pictures go once you load something else. Retaking a picture leaves
 the old file behind. **Settings → Appearance → Clear unused pictures** moves those files too.
 Plectrify can't see inside DAW projects: if one used a picture you cleared, its card goes back to
 the plugin's shared picture.

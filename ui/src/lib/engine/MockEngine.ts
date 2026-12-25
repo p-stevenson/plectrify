@@ -2168,6 +2168,21 @@ export class MockEngine implements EngineBridge {
     return { count: unused.length, bytes };
   }
 
+  private pictureUseListeners = new Set<() => void>();
+  /** Pictures of deleted rigs and patches, removed once nothing shows them. */
+  private droppedPictures = new Set<string>();
+
+  subscribeCardPictureUse(listener: () => void): () => void {
+    this.pictureUseListeners.add(listener);
+    return () => this.pictureUseListeners.delete(listener);
+  }
+
+  private sweepDroppedPictures(): void {
+    const ids = this.unusedPictureIds().filter((id) => this.droppedPictures.has(id));
+    if (ids.length > 0) this.dropCardPictures(ids);
+    for (const l of this.pictureUseListeners) l();
+  }
+
   private unusedPictureIds(): string[] {
     const shown = [
       ...this.rack,
@@ -2184,10 +2199,9 @@ export class MockEngine implements EngineBridge {
     this.persist(CARD_PICTURES_KEY, this.cardPictures);
   }
 
-  /** The deleted document's own pictures, unless something else shows them. */
   private dropPicturesOf(owners: { cardPicture?: CardPicture }[]): void {
-    const owned = new Set(owners.map((m) => m.cardPicture?.id));
-    this.dropCardPictures(this.unusedPictureIds().filter((id) => owned.has(id)));
+    for (const { cardPicture } of owners) if (cardPicture) this.droppedPictures.add(cardPicture.id);
+    this.sweepDroppedPictures();
   }
 
   private setCardPicture(moduleId: string, cardPicture: CardPicture | undefined): void {
@@ -3209,6 +3223,7 @@ export class MockEngine implements EngineBridge {
     // Rack and routing frequently change together (split/dissolve/move), so a
     // rack emit always refreshes routing subscribers too.
     this.emitRouting();
+    this.sweepDroppedPictures();
     this.persistWorking();
   }
 

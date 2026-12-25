@@ -390,22 +390,25 @@
   });
   let confirmRetakeAll = $state(false);
 
-  // Pictures taken for one card that nothing uses any more, counted each time
-  // Appearance opens and again after a clear. Undefined until counted, null
-  // when the count failed.
+  // Pictures taken for one card that nothing uses any more, counted while
+  // Appearance is open. Undefined until counted, null when the count failed.
   let unusedPictures = $state.raw<UnusedCardPictures | null>();
   let clearingPictures = $state(false);
   async function checkUnusedPictures(clear = false) {
-    clearingPictures = clear;
+    if (clear) clearingPictures = true;
     unusedPictures = await engine.unusedCardPictures(clear);
-    clearingPictures = false;
+    if (clear) clearingPictures = false;
+  }
+  function recountUnusedPictures() {
+    if (openSection === 'appearance' && capabilities.thumbnailBatch) void checkUnusedPictures();
   }
   function toggleAppearance() {
     toggleSection('appearance');
-    if (openSection === 'appearance' && capabilities.thumbnailBatch) void checkUnusedPictures();
+    recountUnusedPictures();
   }
   onMount(() => {
-    if (openSection === 'appearance' && capabilities.thumbnailBatch) void checkUnusedPictures();
+    recountUnusedPictures();
+    return engine.subscribeCardPictureUse(recountUnusedPictures);
   });
   const unusedPicturesLabel = $derived.by(() => {
     if (clearingPictures) return 'Clearing…';

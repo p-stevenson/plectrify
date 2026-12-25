@@ -226,6 +226,9 @@ export interface EngineBridge {
       uses. With `clear`, move them to the recycle bin first; the answer is then
       what could not be moved. Null when it could not be worked out. */
   unusedCardPictures(clear?: boolean): Promise<UnusedCardPictures | null>;
+  /** Called when a save or a delete may have changed which card pictures are
+      unused. Returns an unsubscribe function. */
+  subscribeCardPictureUse(listener: () => void): () => void;
   /** Bind (or clear with null) the MIDI press trigger that toggles this
       module's bypass. Persisted with the rig content. */
   setModuleMidi(moduleId: string, trigger: MidiTrigger | null): void;
@@ -307,7 +310,8 @@ export interface EngineBridge {
       routing, leaving no rig active. May return a promise that resolves once
       the chain is cleared, so a follow-up save captures the empty rack. */
   newRig(): void | Promise<void>;
-  /** Forget a saved rig, and any card pictures only it was using. */
+  /** Forget a saved rig, and any card pictures only it was using. A picture the
+      rack still shows goes once it has left the rack. */
   deleteRig(rigId: string): void;
   /** Move a rig to another slot in the saved-rigs list. Presentational — it
       sets the menu order and, with it, the order of the rig-switch buttons. */

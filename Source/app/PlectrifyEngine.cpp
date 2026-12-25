@@ -2556,35 +2556,59 @@ void PlectrifyEngine::handleDeleteFile (const juce::var& payload)
 void PlectrifyEngine::handleDeleteDocument (const juce::var& payload)
 {
     juce::File document;
-    if (! resolveAppFile (payload["path"].toString(), document))
-        return;
-
-    const auto ids = CardPictureStore::idsIn (document);
-    document.deleteFile();
-    if (! ids || ids->empty())
-        return;
-
-    findUnusedCardPictures (payload, [ids = *ids] (const auto& unused)
+    CardPictureStore::Ids ids;
+    if (resolveAppFile (payload["path"].toString(), document))
     {
+        ids = CardPictureStore::idsIn (document).value_or (CardPictureStore::Ids {});
+        document.deleteFile();
+    }
+
+    const auto reply = [this, requestId = payload["requestId"]] (const juce::Array<juce::var>& kept)
+    {
+        auto* result = new juce::DynamicObject();
+        result->setProperty ("requestId", requestId);
+        result->setProperty ("kept", kept);
+        emit ("documentDeleted", juce::var (result));
+    };
+
+    if (ids.empty())
+        return reply ({});
+
+    findUnusedCardPictures (payload, [ids, reply] (const auto& unused)
+    {
+        auto remaining = ids;
         if (unused)
             for (const auto& picture : *unused)
-                if (ids.count (picture.getFileNameWithoutExtension()) > 0)
-                    picture.moveToTrash();
+            {
+                const auto id = picture.getFileNameWithoutExtension();
+                if (ids.count (id) > 0 && picture.moveToTrash())
+                    remaining.erase (id);
+            }
+
+        juce::Array<juce::var> kept;
+        for (const auto& id : remaining)
+            kept.add (id);
+        reply (kept);
     });
 }
 
 void PlectrifyEngine::handleUnusedCardPictures (const juce::var& payload)
 {
-    findUnusedCardPictures (payload, [this, requestId = payload["requestId"], clear = (bool) payload["clear"]] (const auto& unused)
+    findUnusedCardPictures (payload, [this, payload] (const auto& unused)
     {
+        const auto* only = payload["only"].getArray();
+        const bool clear = payload["clear"];
+
         auto* result = new juce::DynamicObject();
-        result->setProperty ("requestId", requestId);
+        result->setProperty ("requestId", payload["requestId"]);
         if (unused)
         {
             int count = 0;
             juce::int64 bytes = 0;
             for (const auto& picture : *unused)
             {
+                if (only != nullptr && ! only->contains (picture.getFileNameWithoutExtension()))
+                    continue;
                 if (clear && picture.moveToTrash())
                     continue;
                 ++count;

@@ -343,7 +343,8 @@ private:
                             juce::String encoding, int offset, int chunkIndex);
     void handleListFiles (const juce::var& payload);
     void handleDeleteFile (const juce::var& payload);
-    /** Deletes a rig or patch, then the card pictures only it was using. */
+    /** Deletes a rig or patch, then the card pictures only it was using. The
+        reply, `documentDeleted`, lists in `kept` those still used elsewhere. */
     void handleDeleteDocument (const juce::var& payload);
     juce::File appDataDir() const;
     /** The page's stored theme from settings.json, "dark" or "light"; empty
@@ -482,7 +483,8 @@ private:
     void handleCaptureCardPicture (const juce::var& payload);
 
     /** Counts the card pictures nothing uses, or with `clear` moves them to the
-        recycle bin first (`unusedCardPictures`, answered under the same name). */
+        recycle bin first (`unusedCardPictures`, answered under the same name).
+        `only`, when sent, limits both to those ids. */
     void handleUnusedCardPictures (const juce::var& payload);
 
     /** Runs `CardPictureStore::findUnused` in the background and hands the

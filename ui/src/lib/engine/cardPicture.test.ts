@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { asCardPicture } from './moduleAppearance';
 import { rigSignature } from './rigSignature';
 import type { CardPicture } from './moduleAppearance';
@@ -107,6 +107,20 @@ describe('a card picture', () => {
     expect(engine.cardPictureUrl(id)).toBeUndefined();
   });
 
+  it('goes once a deleted rig has left the rack', async () => {
+    await engine.captureCardPicture(rack[0].id);
+    const { id } = rack[0].cardPicture!;
+    const rig = await engine.saveRig('Lead');
+    let changes = 0;
+    engine.subscribeCardPictureUse(() => changes++);
+
+    engine.deleteRig(rig!);
+    expect(changes).toBeGreaterThan(0);
+    expect(engine.cardPictureUrl(id)).toBeDefined();
+    engine.removeModule(rack[0].id);
+    expect(engine.cardPictureUrl(id)).toBeUndefined();
+  });
+
   it('counts as unused once retaken, and can then be cleared', async () => {
     await engine.captureCardPicture(rack[0].id);
     const old = rack[0].cardPicture!.id;
@@ -147,6 +161,8 @@ describe('a card picture in the real engine', () => {
       },
       listFiles: () => ['filesListed', { names: [], dirs: [] }],
       captureCardPicture: () => ['cardPictureCaptured', picture],
+      deleteDocument: ({ inUse }) => ['documentDeleted', { kept: inUse as string[] }],
+      unusedCardPictures: () => ['unusedCardPictures', { count: 0, bytes: 0 }],
       captureModuleState: () => ['moduleStateCaptured', { ok: true, state: 'QQ==' }],
       captureRig: () => [
         'rigCaptured',
@@ -206,10 +222,17 @@ describe('a card picture in the real engine', () => {
     expect(rack[0].id).toBe(added);
     expect(rack[0].cardPicture).toEqual(picture);
 
-    engine.clearCardPicture(added!);
-    engine.deleteRig(rigId!);
-    expect(sent.at(-1)).toMatchObject(['deleteDocument', { path: rigFile, inUse: [ID] }]);
     engine.deletePatch(patchId!);
-    expect(sent.at(-1)).toMatchObject(['deleteDocument', { inUse: [] }]);
-  });
+    engine.deleteRig(rigId!);
+    expect(sent.filter(([id]) => id === 'deleteDocument')).toMatchObject([
+      ['deleteDocument', { inUse: [ID] }],
+      ['deleteDocument', { path: rigFile, inUse: [ID] }],
+    ]);
+
+    const sweeps = () => sent.filter(([id]) => id === 'unusedCardPictures');
+    expect(sweeps()).toEqual([]);
+    engine.clearCardPicture(added!);
+    await vi.waitFor(() => expect(sweeps()).toHaveLength(1), 5000);
+    expect(sweeps()[0][1]).toMatchObject({ clear: true, only: [ID], inUse: [] });
+  }, 15_000);
 });
