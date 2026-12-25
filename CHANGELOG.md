@@ -1,0 +1,41 @@
+# Changelog
+
+How this fork differs from the [original Plectrify](https://github.com/60cycle/plectrify).
+It starts from upstream commit `2546c40`, which is what `main` holds. The fork's own work is on
+`safe-local-build`.
+
+**Adding an entry:** put one line under Added, Changed or Removed, newest first, in the same pull
+request as the change. Say what is different for the person using the app, and link the pull
+request. Always list removals. Leave out refactors, tests and changes merged from upstream.
+
+## Added
+
+- **Colour themes.** Nine dark themes, an accent colour, custom themes, and rounded or square
+  cards, in Settings → Appearance. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
+- **Switch text.** A mapped switch can show your own words for each position, such as Jazz and
+  Rock. ([#2](https://github.com/p-stevenson/plectrify/pull/2))
+- **A picture per card.** A camera button gives one module card its own picture, saved with rigs
+  and patches and included in backups. ([#1](https://github.com/p-stevenson/plectrify/pull/1))
+
+## Changed
+
+- Medium, large and extra large drawer tiles grow to fill the row.
+  ([#6](https://github.com/p-stevenson/plectrify/pull/6))
+- The drawer uses the rack's background colour, and its tiles have a card-like shadow.
+  ([#5](https://github.com/p-stevenson/plectrify/pull/5))
+- Rounded corners are tighter: 10px on cards (was 16px) and 8px on drawer tiles (was 12px).
+  ([#4](https://github.com/p-stevenson/plectrify/pull/4))
+- The drawer shows plugin pictures whole, with padding, instead of cropping them to fill the tile.
+  ([#3](https://github.com/p-stevenson/plectrify/pull/3))
+- Vite is updated to 6.4.6 and Vitest to 4.1.12, with their dependencies, to clear security
+  advisories. ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))
+
+## Removed
+
+- **The light theme.** Anyone who had it on moves to Plectrify Dark. A custom theme can still have
+  a light background. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
+- **The bundled Neural Amp Modeler plugin**, a prebuilt download on Windows and macOS. TONE3000
+  amp captures need it, so install it yourself to use them.
+  ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))
+- **The automatic starter bundle download** on first launch. The Packages panel can still install
+  it. ([6c56950](https://github.com/p-stevenson/plectrify/commit/6c56950))

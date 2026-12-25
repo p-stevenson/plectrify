@@ -25,4 +25,5 @@
       [AGENTS.md](../AGENTS.md#code-style).
 - [ ] A new UI↔engine capability is implemented in **both** `MockEngine` and
       `JuceEngine`, with its handler wired in `MainComponent`.
+- [ ] `CHANGELOG.md` has a line for anything added, changed or removed for users.
 - [ ] `AGENTS.md` updated if this changes architecture, layout or a workflow.

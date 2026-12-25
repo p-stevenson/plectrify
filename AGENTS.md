@@ -30,6 +30,12 @@ background-thread **tuner** taps the input, and the whole chain — including
 each plugin's binary state — saves/recalls as a named **rig**, and the
 working rack autosaves so it restores on the next launch.
 
+## Fork changelog
+
+This is a fork, and [CHANGELOG.md](CHANGELOG.md) lists how it differs from upstream. A change that
+adds, alters or removes something a user would notice gets its line there in the same pull request.
+Where this file still describes something the changelog lists as removed, the changelog is right.
+
 ## Tech stack
 
 - **Native app**: JUCE 8.0.14 (fetched via CMake `FetchContent`, pinned commit),
