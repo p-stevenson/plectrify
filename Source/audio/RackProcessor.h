@@ -402,11 +402,13 @@ public:
     MetronomeProcessor::Status getMetronomeStatus() const;
     /** True while the click is audible, so auto-standby never parks it. */
     bool isMetronomeRunning() const;
-    float consumeInputPeak() noexcept;
+    /** Message thread: the status bar's IN and OUT meters. Reading resets
+        their peaks. */
+    LevelMeter::Reading readInputMeter() noexcept;
+    LevelMeter::Reading readOutputMeter() noexcept;
     /** A second, independent tap of the input level for the standby idle
-        detector — consumeInputPeak() is destructive and the status meter owns it. */
+        detector — readInputMeter() is destructive and the status bar owns it. */
     float consumeStandbyInputPeak() noexcept;
-    float consumeOutputPeak() noexcept;
     /** The live background's tap on the output (see SpectrumTap). Message
         thread: arming it and analysing it. */
     void setSpectrumArmed (bool shouldArm) noexcept;

@@ -7,6 +7,7 @@ import type {
   ModuleTexture,
 } from './moduleAppearance';
 import type { PluginFormat } from './legacyPlugins';
+import { SILENT_METER, type MeterReading } from './levelMeter';
 import type { BackgroundFilter } from './rackBackground';
 
 /** One parameter the hosted plugin exposes — the raw material the user maps
@@ -464,6 +465,7 @@ export type MidiActionId =
   | 'tunerToggle'
   | 'outputMute'
   | 'noiseGateToggle'
+  | 'meterHold'
   | 'looperToggle'
   | 'looperStop'
   | 'looperClear'
@@ -756,13 +758,14 @@ export type TunerReading =
       confidence: number;
     };
 
-/** Live host controls and readouts shown in the persistent status bar. Peaks
-    are linear amplitudes; gains are decibels relative to unity. */
+/** Live host controls and readouts shown in the persistent status bar. Gains
+    are decibels relative to unity. */
 export interface StatusState {
   inputGainDb: number;
   outputGainDb: number;
-  inputPeak: number;
-  outputPeak: number;
+  /** The IN and OUT meters. */
+  inputMeter: MeterReading;
+  outputMeter: MeterReading;
   /** Live: the deepest gain reduction the output limiter applied since the
       last push, in dB (0 = it did nothing). Always 0 where the host has no
       limiter (`HostCapabilities.outputLimiter`). */
@@ -911,8 +914,8 @@ export interface StandbyWakeFailure {
 export const DEFAULT_STATUS_STATE: StatusState = {
   inputGainDb: 0,
   outputGainDb: 0,
-  inputPeak: 0,
-  outputPeak: 0,
+  inputMeter: SILENT_METER,
+  outputMeter: SILENT_METER,
   limiterReductionDb: 0,
   levelCaptureSeconds: -1,
   noiseGateEnabled: false,

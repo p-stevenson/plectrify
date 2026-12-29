@@ -37,6 +37,7 @@ import type {
 import type { PluginFormat } from './legacyPlugins';
 import { normalizeLevelCapture, type LevelCaptureResult } from './autoLevel';
 import { notePendingTrim, reconcileTrimEcho, type PendingTrims } from './trimEcho';
+import { decodeMeter } from './levelMeter';
 import { decodeModuleLevels } from './moduleLevels';
 import {
   LOOPER_SESSION_DIR,
@@ -820,6 +821,11 @@ export class JuceEngine implements EngineBridge {
         update.metronomeAccents = [...update.metronomePattern].map((level) => Number(level));
       }
       delete update.metronomePattern;
+      for (const key of ['inputMeter', 'outputMeter'] as const) {
+        const reading = decodeMeter(update[key]);
+        if (reading) update[key] = reading;
+        else delete update[key];
+      }
       // Each module's level rides the status tick as one string (the payload
       // stays scalar-only), each reading naming its module.
       const levels = decodeModuleLevels((update as { moduleLevels?: unknown }).moduleLevels);

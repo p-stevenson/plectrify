@@ -13,6 +13,7 @@
     noiseGateShapeFromEngine,
     noiseGateShapeToEngine,
   } from '../../lib/engine/noiseGate';
+  import { louderDb } from '../../lib/engine/levelMeter';
   import type { SettableStatus } from '../../lib/engine/EngineBridge';
   import type { MidiTrigger, StatusState, ToolViewMode } from '../../lib/engine/types';
   import Button from '../../lib/components/Button.svelte';
@@ -73,9 +74,7 @@
 
   // The input level on the threshold slider's scale, so fill and marker share
   // an axis. -60 is the IN meter's floor and sits a third of the way along here.
-  const levelDb = $derived(
-    status.inputPeak > 0.00001 ? Math.max(-120, 20 * Math.log10(status.inputPeak)) : -120,
-  );
+  const levelDb = $derived(louderDb(status.inputMeter.peakDb));
   const span = NOISE_GATE_THRESHOLD_DB.max - NOISE_GATE_THRESHOLD_DB.min;
   const fraction = (db: number) =>
     Math.max(0, Math.min(1, (db - NOISE_GATE_THRESHOLD_DB.min) / span));

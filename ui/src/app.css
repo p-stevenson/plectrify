@@ -58,6 +58,12 @@
   --color-danger: #ff3b5c; /* clipping, destructive confirm */
   --color-warn: oklch(70.4% 0.191 22.216); /* destructive hover (Tailwind red-400) */
   --color-hot: #ffb000; /* meter: hot but not yet clipping */
+  /* The level meters, as in METER_COLORS (lib/engine/palettes.ts). */
+  --color-meter-ok: #6fae8c;
+  --color-meter-warm: #cfa25a;
+  --color-meter-over: #cc6670;
+  --color-meter-average: #8fb4e3;
+  --color-meter-held: #c39be0;
 
   /* Ink-veil strength multiplier, for both hairlines and low-alpha secondary
      text. Dark lays light veils over near-black, which sits on the steep part
@@ -360,6 +366,11 @@
   --color-danger: #c31435;
   --color-warn: #b3261e;
   --color-hot: #b06a00; /* 4.3:1 — a meter fill, so the 3:1 bar applies */
+  --color-meter-ok: #4f9470;
+  --color-meter-warm: #b5822f;
+  --color-meter-over: #bb4a56;
+  --color-meter-average: #3a6cab;
+  --color-meter-held: #8450ab;
 
   /* A chrome control is a well one step deeper than the surface it sits on, and
      the dark theme reaches for the page to get that step. Light cannot: the

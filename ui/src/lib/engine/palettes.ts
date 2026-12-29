@@ -202,6 +202,25 @@ const SIGNAL_COLORS = {
   light: { danger: '#c31435', warn: '#b3261e', hot: '#b06a00' },
 };
 
+/** The level meters' colours: the same hues in every theme, so they always mean
+    the same thing. */
+const METER_COLORS = {
+  dark: {
+    ok: '#6fae8c',
+    warm: '#cfa25a',
+    over: '#cc6670',
+    average: '#8fb4e3',
+    held: '#c39be0',
+  },
+  light: {
+    ok: '#4f9470',
+    warm: '#b5822f',
+    over: '#bb4a56',
+    average: '#3a6cab',
+    held: '#8450ab',
+  },
+};
+
 /** Text sizes here are small, so text and accents meet WCAG AA; meters and
     other fills meet its bar for graphics. */
 const TEXT_CONTRAST = 4.5;
@@ -244,6 +263,7 @@ export function paletteTokens(appearance: Appearance): Record<string, string> {
   ink = readable(ink, surfaces, TEXT_CONTRAST, extreme);
 
   const signals = SIGNAL_COLORS[light ? 'light' : 'dark'];
+  const meter = METER_COLORS[light ? 'light' : 'dark'];
   return {
     '--color-space': background,
     '--color-chrome': chrome,
@@ -261,6 +281,12 @@ export function paletteTokens(appearance: Appearance): Record<string, string> {
     '--color-danger': readable(signals.danger, surfaces, FILL_CONTRAST, extreme),
     '--color-warn': readable(signals.warn, surfaces, TEXT_CONTRAST, extreme),
     '--color-hot': readable(signals.hot, surfaces, FILL_CONTRAST, extreme),
+    '--color-meter-ok': readable(meter.ok, surfaces, FILL_CONTRAST, extreme),
+    '--color-meter-warm': readable(meter.warm, surfaces, FILL_CONTRAST, extreme),
+    '--color-meter-over': readable(meter.over, surfaces, FILL_CONTRAST, extreme),
+    // These two also colour numbers.
+    '--color-meter-average': readable(meter.average, surfaces, TEXT_CONTRAST, extreme),
+    '--color-meter-held': readable(meter.held, surfaces, TEXT_CONTRAST, extreme),
     // A module's own colour is lifted clear of the card; the cube root of
     // luminance is close enough to OKLCH lightness for this.
     '--module-tint-min': Math.max(0.55, Math.cbrt(luminance(card)) + 0.28).toFixed(2),

@@ -8,6 +8,7 @@
   import GainMeter from './GainMeter.svelte';
   import GateButton from './GateButton.svelte';
   import GatePanel from './GatePanel.svelte';
+  import MeterPanel from './MeterPanel.svelte';
   import MuteButton from './MuteButton.svelte';
   import MutePanel from './MutePanel.svelte';
   import TunerPanel from './TunerPanel.svelte';
@@ -16,6 +17,7 @@
   import LevelPanel from '../levels/LevelPanel.svelte';
   import LimitPill from '../levels/LimitPill.svelte';
   import type { AutoLevelController } from '../levels/autoLevelController.svelte';
+  import type { StatusMeters } from '../levels/meterHold.svelte';
 
   interface Props {
     engine: EngineBridge;
@@ -29,6 +31,8 @@
     capabilities: HostCapabilities;
     /** Auto level's state for its pill, and the limiter's for LIMIT. */
     autoLevel: AutoLevelController;
+    /** The IN and OUT meters' highest peaks and held levels. */
+    meters: StatusMeters;
     /** True while the tuner's MIDI learn is armed. Bindable so App can hand it
         to the rack, whose live MIDI dispatch pauses during a learn — the press
         being captured must not also fire whatever it was bound to before. */
@@ -37,6 +41,8 @@
     muteMidiLearning?: boolean;
     /** And for the noise gate's, armed from the GATE pill's slideout. */
     gateMidiLearning?: boolean;
+    /** And for the meters' Hold. */
+    holdMidiLearning?: boolean;
     /** True while a MIDI learn elsewhere (the rack's knob/module/lane learn,
         or the looper's in the sidebar) is armed. The tuner's Learn refuses to
         arm a second one. */
@@ -51,9 +57,11 @@
     onSetAppSettings,
     capabilities,
     autoLevel,
+    meters,
     tunerMidiLearning = $bindable(false),
     muteMidiLearning = $bindable(false),
     gateMidiLearning = $bindable(false),
+    holdMidiLearning = $bindable(false),
     otherLearnActive = false,
   }: Props = $props();
   // Which readout to draw is a persisted preference (settings.json), but a
@@ -72,7 +80,7 @@
   // the moment the pointer slipped off a 40px pill was one that had to be
   // re-aimed at every time. Panels are children of the bar's zones, so being on
   // one counts as being on the bar; StatusSlideout bridges the gap between them.
-  type Slideout = 'tuner' | 'mute' | 'gate' | 'level';
+  type Slideout = 'tuner' | 'mute' | 'gate' | 'level' | 'input' | 'output';
   let barHovered = $state(false);
   let hoveredSlideout = $state<Slideout | null>(null);
   const enterZone = (zone: Slideout) => () => (hoveredSlideout = zone);
@@ -103,7 +111,20 @@
     (hoverOpens('level') || levelPanelFocused) && autoLevel.phase !== 'listening',
   );
 
-  // Any slideout up dims the rack behind it, so the eye lands on the panel
+  // The meters': one panel with both readings, over whichever meter is pointed
+  // at. Not dimmed behind, unlike the others: the gains are set while playing,
+  // with an eye on the rack.
+  let inputPanelFocused = $state(false);
+  let outputPanelFocused = $state(false);
+  let learningFrom = $state<'input' | 'output'>('output');
+  const inputPanelOpen = $derived(
+    hoverOpens('input') || inputPanelFocused || (holdMidiLearning && learningFrom === 'input'),
+  );
+  const outputPanelOpen = $derived(
+    hoverOpens('output') || outputPanelFocused || (holdMidiLearning && learningFrom === 'output'),
+  );
+
+  // Any other slideout up dims the rack behind it, so the eye lands on the panel
   // rather than hunting for it against a busy rack. It is a veil, not a modal:
   // pointer events pass straight through, because the panels open on hover and
   // close when the pointer leaves — a scrim that caught the pointer would close
@@ -116,12 +137,13 @@
   const tunerMidiBinding = $derived(appSettings.midiBindings['tunerToggle']);
   const muteMidiBinding = $derived(appSettings.midiBindings['outputMute']);
   const gateMidiBinding = $derived(appSettings.midiBindings['noiseGateToggle']);
+  const holdMidiBinding = $derived(appSettings.midiBindings['meterHold']);
 
   // Learn capture: first press while armed becomes the binding (releases are
   // ignored, conflicts are last-learn-wins — same semantics as the MIDI
   // settings dialog's Learn buttons). onMount rather than $effect: the engine
   // is created once for the app's lifetime, so there is nothing to react to.
-  // Only ever one of the three is armed — each Learn refuses while another is.
+  // Only ever one of them is armed — each Learn refuses while another is.
   onMount(() =>
     engine.subscribeMidiEvents((events) => {
       const action = tunerMidiLearning
@@ -130,7 +152,9 @@
           ? 'outputMute'
           : gateMidiLearning
             ? 'noiseGateToggle'
-            : null;
+            : holdMidiLearning
+              ? 'meterHold'
+              : null;
       if (action === null) return;
       const press = events.find(isPress);
       if (!press) return;
@@ -140,6 +164,7 @@
       tunerMidiLearning = false;
       muteMidiLearning = false;
       gateMidiLearning = false;
+      holdMidiLearning = false;
     }),
   );
 
@@ -199,6 +224,26 @@
   >
 {/snippet}
 
+{#snippet meterPanel(side: 'input' | 'output')}
+  <MeterPanel
+    {status}
+    {meters}
+    midiBinding={holdMidiBinding}
+    midiLearning={holdMidiLearning}
+    onMidiLearnToggle={() => {
+      if (
+        !holdMidiLearning &&
+        (otherLearnActive || tunerMidiLearning || muteMidiLearning || gateMidiLearning)
+      )
+        return;
+      learningFrom = side;
+      holdMidiLearning = !holdMidiLearning;
+    }}
+    onMidiClear={() =>
+      onSetAppSettings({ midiBindings: clearBinding(appSettings.midiBindings, 'meterHold') })}
+  />
+{/snippet}
+
 {#if anyPanelOpen}
   <!-- A sibling of the bar, not a child: the bar's z-index makes it a stacking
        context, which would trap the veil's z-index inside the bar. Out here it covers the window; the bar paints over it
@@ -224,14 +269,29 @@
        on — the mute's arrangement on the other side, mirrored. The pill is
        the on/off; its settings slide out on hover. -->
   <div class="flex h-full min-w-0 items-center gap-2 justify-self-start">
-    <GainMeter
-      side="input"
-      label="IN"
-      peak={status.inputPeak}
-      gainDb={status.inputGainDb}
-      onSetGain={(db) => onSetStatus({ inputGainDb: db })}
-      badge={standbyLabel ? standbyBadge : undefined}
-    />
+    <div
+      class="relative h-full w-[min(100%,18rem)] min-w-0 max-[620px]:w-full"
+      role="group"
+      aria-label="Input meter"
+      onpointerenter={enterZone('input')}
+      onfocusin={(e) => {
+        if (focusIsKeyboard(e)) inputPanelFocused = true;
+      }}
+      onfocusout={(e) => {
+        if (focusLeftZone(e)) inputPanelFocused = false;
+      }}
+    >
+      <GainMeter
+        side="input"
+        label="IN"
+        reading={status.inputMeter}
+        held={meters.input.held}
+        gainDb={status.inputGainDb}
+        onSetGain={(db) => onSetStatus({ inputGainDb: db })}
+        badge={standbyLabel ? standbyBadge : undefined}
+      />
+      {#if inputPanelOpen}{@render meterPanel('input')}{/if}
+    </div>
     <section
       class="relative flex h-full items-center"
       aria-label="Noise gate"
@@ -263,7 +323,10 @@
           midiBinding={gateMidiBinding}
           midiLearning={gateMidiLearning}
           onMidiLearnToggle={() => {
-            if (!gateMidiLearning && (otherLearnActive || tunerMidiLearning || muteMidiLearning))
+            if (
+              !gateMidiLearning &&
+              (otherLearnActive || tunerMidiLearning || muteMidiLearning || holdMidiLearning)
+            )
               return;
             gateMidiLearning = !gateMidiLearning;
           }}
@@ -335,7 +398,10 @@
         onToggleFullSize={() => onSetStatus({ midiTunerActive: !status.midiTunerActive })}
         onMidiLearnToggle={() => {
           // One armed learn app-wide — including the mute's and the gate's.
-          if (!tunerMidiLearning && (otherLearnActive || muteMidiLearning || gateMidiLearning))
+          if (
+            !tunerMidiLearning &&
+            (otherLearnActive || muteMidiLearning || gateMidiLearning || holdMidiLearning)
+          )
             return;
           tunerMidiLearning = !tunerMidiLearning;
         }}
@@ -403,7 +469,10 @@
           midiBinding={muteMidiBinding}
           midiLearning={muteMidiLearning}
           onMidiLearnToggle={() => {
-            if (!muteMidiLearning && (otherLearnActive || tunerMidiLearning || gateMidiLearning))
+            if (
+              !muteMidiLearning &&
+              (otherLearnActive || tunerMidiLearning || gateMidiLearning || holdMidiLearning)
+            )
               return;
             muteMidiLearning = !muteMidiLearning;
           }}
@@ -417,12 +486,27 @@
     {#if capabilities.outputLimiter && autoLevel.limitingDb < 0}
       <LimitPill reductionDb={autoLevel.limitingDb} />
     {/if}
-    <GainMeter
-      side="output"
-      label="OUT"
-      peak={status.outputPeak}
-      gainDb={status.outputGainDb}
-      onSetGain={(db) => onSetStatus({ outputGainDb: db })}
-    />
+    <div
+      class="relative h-full w-[min(100%,18rem)] min-w-0 max-[620px]:w-full"
+      role="group"
+      aria-label="Output meter"
+      onpointerenter={enterZone('output')}
+      onfocusin={(e) => {
+        if (focusIsKeyboard(e)) outputPanelFocused = true;
+      }}
+      onfocusout={(e) => {
+        if (focusLeftZone(e)) outputPanelFocused = false;
+      }}
+    >
+      <GainMeter
+        side="output"
+        label="OUT"
+        reading={status.outputMeter}
+        held={meters.output.held}
+        gainDb={status.outputGainDb}
+        onSetGain={(db) => onSetStatus({ outputGainDb: db })}
+      />
+      {#if outputPanelOpen}{@render meterPanel('output')}{/if}
+    </div>
   </div>
 </footer>

@@ -7,8 +7,8 @@ describe('status echo guard', () => {
     const pending: PendingStatusWrites = new Map();
     notePendingStatus(pending, { noiseGateEnabled: true }, 0);
     // The tick snapshotted before the click still says off.
-    expect(reconcileStatusPush(pending, { noiseGateEnabled: false, inputPeak: 0.3 }, 70)).toEqual({
-      inputPeak: 0.3,
+    expect(reconcileStatusPush(pending, { noiseGateEnabled: false, cpuLoad: 0.3 }, 70)).toEqual({
+      cpuLoad: 0.3,
     });
     // The echo confirms and clears the entry.
     expect(reconcileStatusPush(pending, { noiseGateEnabled: true }, 140)).toEqual({

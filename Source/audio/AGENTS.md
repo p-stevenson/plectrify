@@ -42,6 +42,24 @@ whole job on most rigs; Expert reveals shape, attack, hold, release and
 range behind the shared slide reveal.
 `Plectrify.NoiseGate` pins the behaviour against synthetic signals.
 
+## The IN and OUT meters
+
+`LevelMeter` (`Source/audio/LevelMeter.h`, fork addition, ported from the Gain
+Stage Meter plugin) sits in the router after input gain and in the output node
+after everything else. It reads peak, 300 ms RMS, 3-second average and
+3-second LUFS, and says whether the signal is stereo. `PlectrifyEngine` sends
+each on the status tick as one string (`inputMeter`, `outputMeter`), which
+`decodeMeter` in `ui/src/lib/engine/levelMeter.ts` reads: change the two
+together. Held levels live in the page and are never saved.
+
+- Stereo detection changes only how many bars are drawn. LUFS always counts
+  both channels, or it would jump by 3 LU when a stereo effect is switched on.
+- IN is read before the noise gate, and OUT after the limiter, so in the
+  standalone OUT cannot reach 0 dBFS: the LIMIT pill is the sign there.
+- `read()` resets the peak, so each meter has one reader.
+
+`Plectrify.LevelMeter` pins it against synthetic signals.
+
 ## Output level and the mute
 
 `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,

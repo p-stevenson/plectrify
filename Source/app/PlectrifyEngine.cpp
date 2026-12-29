@@ -516,6 +516,19 @@ void PlectrifyEngine::emitRackChanged()
     emit ("rackChanged", buildRackState());
 }
 
+/** One meter as a string, so the status payload stays scalar-only. The page's
+    half is decodeMeter in levelMeter.ts. */
+static juce::String encodeMeter (const LevelMeter::Reading& reading)
+{
+    juce::StringArray fields;
+    for (const auto& pair : { reading.peakDb, reading.rmsDb, reading.averageDb })
+        for (const auto db : pair)
+            fields.add (juce::String (db, 2));
+    fields.add (juce::String (reading.lufs, 2));
+    fields.add (reading.stereo ? "1" : "0");
+    return fields.joinIntoString (",");
+}
+
 juce::var PlectrifyEngine::buildStatusState()
 {
     const auto tuner = rack.getTunerReading();
@@ -531,8 +544,8 @@ juce::var PlectrifyEngine::buildStatusState()
     status->setProperty ("noiseGateShape", rack.getNoiseGateShape());
     status->setProperty ("noiseGateReductionDb", rack.getNoiseGateReductionDb());
     status->setProperty ("noiseGateOpen", rack.isNoiseGateOpen());
-    status->setProperty ("inputPeak", rack.consumeInputPeak());
-    status->setProperty ("outputPeak", rack.consumeOutputPeak());
+    status->setProperty ("inputMeter", encodeMeter (rack.readInputMeter()));
+    status->setProperty ("outputMeter", encodeMeter (rack.readOutputMeter()));
     // The output limiter's deepest reduction since the last tick (0 = idle):
     // the LIMIT pill beside the OUT meter.
     status->setProperty ("limiterReductionDb", rack.consumeLimiterReductionDb());

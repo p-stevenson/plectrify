@@ -35,12 +35,20 @@ function expectReadable(tokens: Record<string, string>) {
       '--color-muted',
       '--color-accent',
       '--color-warn',
+      '--color-meter-average',
+      '--color-meter-held',
       '--ink-hint',
     ])
       expect(contrast(tokens[text], tokens[surface]), `${text} on ${surface}`).toBeGreaterThan(
         4.49,
       );
-    for (const fill of ['--color-danger', '--color-hot'])
+    for (const fill of [
+      '--color-danger',
+      '--color-hot',
+      '--color-meter-ok',
+      '--color-meter-warm',
+      '--color-meter-over',
+    ])
       expect(contrast(tokens[fill], tokens[surface]), `${fill} on ${surface}`).toBeGreaterThan(
         2.99,
       );

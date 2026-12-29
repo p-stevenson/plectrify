@@ -4,6 +4,7 @@
   type CaptureFolder,
   type CaptureState,
 } from './captures';
+import { combinedDb, SILENCE_DB, type MeterReading } from './levelMeter';
 import type {
   EngineBridge,
   ModuleInsertTarget,
@@ -178,6 +179,30 @@ interface MockBackupDocument {
 
 interface MockSafetyCopy extends SafetyCopy {
   document: MockBackupDocument;
+}
+
+/** A stand-in for the engine's LevelMeter, fed one peak per status tick. */
+class MockMeter {
+  private meanSquares: number[] = [];
+
+  next(peak: number, stereo = false): MeterReading {
+    // About 14 dB between a guitar's peaks and its RMS.
+    this.meanSquares = [...this.meanSquares, (peak * 0.2) ** 2].slice(-45);
+    const levels = (samples: number[]): [number, number] => {
+      const mean = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+      const db = mean > 1e-10 ? 10 * Math.log10(mean) : SILENCE_DB;
+      return [db, stereo ? Math.max(SILENCE_DB, db - 2) : db];
+    };
+    const peakDb = peak > 1e-5 ? 20 * Math.log10(peak) : SILENCE_DB;
+    const averageDb = levels(this.meanSquares);
+    return {
+      peakDb: [peakDb, stereo ? Math.max(SILENCE_DB, peakDb - 2) : peakDb],
+      rmsDb: levels(this.meanSquares.slice(-5)),
+      averageDb,
+      lufs: Math.max(SILENCE_DB, combinedDb(averageDb) + 2.3),
+      stereo,
+    };
+  }
 }
 
 interface WorkingSnapshot {
@@ -791,6 +816,8 @@ export class MockEngine implements EngineBridge {
     totalLatencySamples: 384,
   };
   private startedAtMs = performance.now();
+  private inputMeter = new MockMeter();
+  private outputMeter = new MockMeter();
   private statusListeners = new Set<(status: StatusState) => void>();
   private moduleLevelListeners = new Set<(levels: ModuleLevels) => void>();
   /** The simulated auto-level capture: armed, playing time heard, and the
@@ -889,10 +916,14 @@ export class MockEngine implements EngineBridge {
         ...this.tickMetronome(performance.now()),
         // A parked rig is silent: the meters must show that, or the mock would
         // contradict the standby badge it is drawing.
-        inputPeak,
+        inputMeter: this.inputMeter.next(inputPeak),
         noiseGateReductionDb,
         noiseGateOpen: noiseGateReductionDb === 0,
-        outputPeak: asleep || this.status.midiTunerActive ? 0 : chain.outputPeak,
+        outputMeter: this.outputMeter.next(
+          asleep || this.status.midiTunerActive ? 0 : chain.outputPeak,
+          // Stereo once something in the rack could have made it so.
+          this.rack.some((m) => !m.bypassed && !m.missing),
+        ),
         limiterReductionDb: chain.limiterReductionDb,
         levelCaptureSeconds: this.levelCapture ? this.levelCapture.seconds : -1,
         tunerReading: detected

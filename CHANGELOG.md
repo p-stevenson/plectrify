@@ -31,6 +31,11 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Changed
 
+- **The IN and OUT meters show more.** They show average level as well as peak, with a mark for the
+  3-second average, and OUT splits into two bars when the sound is stereo. Point at either meter for
+  the numbers, including loudness (LUFS), and Hold, which shows how far levels move from the ones
+  you held and can be set to a footswitch. The gain in dB is listed there too, instead of in its own
+  tooltip. ([#12](https://github.com/p-stevenson/plectrify/pull/12))
 - Medium, large and extra large drawer tiles grow to fill the row.
   ([#6](https://github.com/p-stevenson/plectrify/pull/6))
 - The drawer uses the rack's background colour, and its tiles have a card-like shadow.
