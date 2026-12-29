@@ -3,6 +3,9 @@ title: Opening it on macOS
 description: macOS may refuse to open the Plectrify installer. Nothing is wrong with it; the build is unnotarized. Here is what that means and the two ways past it.
 ---
 
+> **This page is about the original Plectrify's installer.** This fork has none. If you built the app
+> yourself, macOS does not block it, and you can skip this page.
+
 ## What you will see
 
 When you open the downloaded `Plectrify-macos-arm64.pkg`, macOS may refuse it.

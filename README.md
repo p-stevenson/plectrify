@@ -1,142 +1,156 @@
-<div align="center">
+<!-- NAME: this fork's own name isn't settled. When it is, change the heading and the first sentence. -->
 
-<!-- The masthead is one rendered image rather than a stack of centred lines:
-     icon, name and tagline are a single composition, set in the product's own
-     type, and it is the composition that is centred. Built by
-     Assets/SocialPreview.html at ?h=420, the same source as the social card,
-     so the page and the link unfurl cannot drift apart. -->
+# Plectrify (p-stevenson's fork)
 
-<img src="Assets/Banner.png" alt="Plectrify: your pedalboard, without the DAW." width="100%">
+A personal, modified version of [Plectrify](https://github.com/60cycle/plectrify) by
+[60 Cycle](https://github.com/60cycle): a free guitar rig that runs your own amp sims and effects
+like a pedalboard, without a DAW.
 
-<!-- GitHub renders a lone image as a bare <a><img>, not wrapped in a <p>, so it
-     carries no bottom margin and the buttons butt straight against the artwork.
-     These <br>s are the gap. vspace on the img would be the tidier answer but
-     the HTML sanitizer strips it, as it strips style. -->
-<br>
-<br>
+<img src="Assets/screenshot-rack.png" alt="The rack: an overdrive into two parallel amps, then a reverb. Each card has a picture, its own knobs and a level meter." width="100%">
 
-<a href="https://github.com/60cycle/plectrify/releases/latest/download/Plectrify-win-x64-setup.exe"><img src="Assets/DownloadButton-windows.png" alt="Download for Windows" width="250"></a>
-&nbsp;
-<a href="https://github.com/60cycle/plectrify/releases/latest/download/Plectrify-macos-arm64.pkg"><img src="Assets/DownloadButton-macos.png" alt="Download for macOS" width="250"></a>
-&nbsp;
-<a href="https://github.com/60cycle/plectrify/releases/latest/download/Plectrify-linux-x64.deb"><img src="Assets/DownloadButton-linux.png" alt="Download for Linux" width="250"></a>
+This fork is for playing and practising with plugins you already own. It takes out the built-in
+downloads and adds more to see and control on each card. I maintain it for my own use, mainly on
+Windows, and anyone is welcome to build it.
 
-[Website](https://plectrify.com) ·
-[Docs](https://plectrify.com/docs) ·
-[Discord](https://discord.gg/dxQBanJr2X)
+For ready-made installers, support or the original experience, use the
+[original Plectrify](https://github.com/60cycle/plectrify). It is a separate project, and its
+installers don't include anything listed below as different.
 
-</div>
+## What's different here
 
-<!-- The hero shot: full width and flush left, like everything else on this
-     page. A centred hero would put the one centred element directly under a
-     left-aligned masthead. -->
+**Added**
 
-<img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a wah into two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open below" width="100%">
+- **A picture for each card**, so two copies of one plugin can look different.
+- **Your own words on a switch**, such as Jazz and Rock instead of Off and On.
+- **Colour themes**: nine dark themes, an accent colour, your own themes, and rounded or square
+  cards. The splash screen follows the theme.
+- **A Captures tab** that browses your NAM captures and cabinet impulse responses, and loads them
+  into Gateway or Neural Amp Modeler with a double-click.
+- **Better meters**: peak, average and loudness (LUFS) for IN, OUT and every module, with **Hold**
+  to match the level of two sounds.
 
----
+**Removed**
 
-> This is a fork. [CHANGELOG.md](CHANGELOG.md) lists what it adds, changes and removes; the rest of
-> this page describes the original.
+- TONE3000, the Packages panel and the bundled plugin. You install your own plugins and choose them
+  from the drawer.
+- In-app updates. The app says when the original has a new release, but never installs it.
 
-A free guitar rig for Windows, macOS and Linux. Plug in and play through your own
-plugin amp sims and pedals. No DAW, no session to set up.
+[CHANGELOG.md](CHANGELOG.md) has the full list, with the pull request behind each change.
 
-Reorder, bypass and swap modules like pedals on a board. It runs live, at the
-lowest latency your interface can do.
+<table>
+  <tr>
+    <td width="50%"><img src="Assets/screenshot-themes.png" alt="The same rack in the Nord theme with square cards"></td>
+    <td width="50%"><img src="Assets/screenshot-captures.png" alt="The Captures tab open in the drawer, with a capture loaded into the highlighted card"></td>
+  </tr>
+  <tr>
+    <td>The Nord theme with square cards</td>
+    <td>Browsing NAM captures</td>
+  </tr>
+</table>
 
-## What you get
+<sub>The screenshots use made-up plugins and drawn pictures. Your own cards show your plugins.</sub>
 
-- **Your plugins, any order.** Any plugin amp or effect, from any maker, in any
-  chain: a free overdrive into a commercial amp sim into whatever reverb you
-  love.
-- **Two amps at once.** Split the chain into parallel paths, each with its own
-  volume, pan, mute and solo, and merge them back.
-- **Only the controls you use.** Map the few knobs you actually reach for onto
-  the module card and hide the rest. Save the layout as a patch and reuse it.
-- **Save and recall.** Save whole rigs (chain, routing, every plugin's exact
-  settings). Your last session restores on launch.
-- **Practice tools.** Tuner, metronome with tap tempo, and a looper, all built
-  in.
-- **Ready for the stage.** Setlists load a rig per song; scenes, MIDI learn and
-  a stage view run the set from a footswitch.
-- **Yours, with nothing attached.** Free and open source. No account, no DRM,
-  no iLok, no telemetry. It phones home only for an anonymous update check.
+## What it does
 
-## Install
+These come from the original, and work the same here:
 
-Grab the latest installer from the
-[releases page](https://github.com/60cycle/plectrify/releases):
+- **Your plugins, in any order.** Drag modules into a chain, then reorder, bypass or swap them.
+- **Two amps at once.** Split the chain into parallel lanes, each with volume, pan, mute and solo.
+- **Only the controls you use.** Map the knobs you reach for onto the card, and save them with the
+  tone as a patch.
+- **Rigs, scenes and setlists.** Save whole chains and switch between them, from a footswitch if you
+  like. The last session comes back when you reopen the app.
+- **Practice tools.** A tuner, a metronome, a looper and links to jam tracks.
+- **A plugin version** that runs the same rig inside a DAW.
 
-- **Windows 10/11 (64-bit):** run `Plectrify-win-x64-setup.exe`.
-  Everything it needs is bundled.
-- **macOS (Apple Silicon, 13.3+):** run `Plectrify-macos-arm64.pkg`.
-  It installs the app plus the VST3 and AU plugins.
-- **Linux (x86-64; Ubuntu 24.04, Debian 13 or newer):** install
-  `Plectrify-linux-x64.deb`, e.g.
-  `sudo apt install ./Plectrify-linux-x64.deb`. It adds Plectrify's APT
-  source, so updates arrive through Software Updater / `sudo apt upgrade`
-  (from 0.1.7; older installs need the newest `.deb` installed once).
+It needs no account and collects no usage data. When it starts, it asks GitHub whether the original
+has a new release.
 
-> [!IMPORTANT]
-> The Windows build is **not code-signed** yet. SmartScreen may warn about the
-> installer (**More info → Run anyway**), and if **Smart App Control** is on,
-> it blocks `Plectrify.exe` outright and offers no way to run it anyway. The only
-> way past that is to turn Smart App Control off (**Settings → Privacy & security →
-> Windows Security → App & browser control**), or with this one line in
-> PowerShell (it asks for administrator permission):
->
-> ```powershell
-> Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -Command "Set-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy -Name VerifiedAndReputablePolicyState -Value 0; CiTool.exe --refresh"'
-> ```
->
-> On older Windows 11 builds this cannot be undone without resetting Windows. See
-> the [full instructions](https://plectrify.com/docs/opening-on-windows).
+## Build it
 
-> [!IMPORTANT]
-> The macOS build is signed but **not notarized**, so macOS blocks the
-> installer at first and may claim it *"is damaged"*. It isn't: go to
-> **System Settings → Privacy & Security → Open Anyway**, or see the
-> [full instructions](https://plectrify.com/docs/opening-on-macos). Every
-> installer ships with a SHA-256 checksum you can verify.
+There is no installer for this fork, so you build it from the source.
 
-Bring your own plugins; plenty of great ones are free. On Windows, install your interface's
-ASIO driver for the lowest latency; macOS uses CoreAudio; on Linux pick JACK
-(PipeWire's JACK works) over ALSA.
+**You need**
+
+- [Git](https://git-scm.com), [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io)
+- **Windows 11:** Visual Studio 2022 or newer, with the *Desktop development with C++* workload
+- **macOS 13.3 or newer, Apple Silicon:** Xcode Command Line Tools and CMake
+- **Linux, x86-64:** see [CONTRIBUTING.md](CONTRIBUTING.md#prerequisites)
+
+**Get it and run it**
+
+```sh
+git clone -b safe-local-build https://github.com/p-stevenson/plectrify.git
+cd plectrify
+pnpm install
+pnpm app
+```
+
+The first build takes longest, because it downloads and compiles everything. After that, `pnpm app`
+rebuilds only what changed and opens the app.
+
+| To                                          | Run                                |
+| ------------------------------------------- | ---------------------------------- |
+| Build and open it                           | `pnpm app`                         |
+| Run every check, then open it               | `pnpm app --dist`                  |
+| Make an optimised build                     | `pnpm app --dist --config Release` |
+| Rebuild from scratch if a build goes wrong  | `pnpm app --clean`                 |
+
+To use it inside a DAW, see [In your DAW](site/src/routes/docs/in-your-daw/+page.md).
+
+> [!TIP]
+> If PowerShell says that running scripts is disabled, type `pnpm.cmd` instead of `pnpm`.
+
+> [!NOTE]
+> This fork uses the same settings folder as the original, so your rigs and patches appear in both.
+> Make a backup (**Settings → Backup**) before switching between them.
 
 ## First five minutes
 
-1. Open **Audio Settings** and pick your interface as input (the ASIO device
-   type on Windows, JACK on Linux) and your speakers or headphones as output. The first
-   enabled input channel is your guitar.
-2. Hit **Scan Plugins** once. Plectrify finds and remembers your plugins.
-3. Add modules: an amp sim, then whatever effects you like. Drag to reorder,
-   click to bypass, open a plugin's own editor from its card.
-4. Map the knobs you care about, save the rig, play.
+1. Pick your audio interface in the setup that opens. On Windows, choose its ASIO driver for the
+   lowest latency.
+2. Play a few notes, so it can find the input your guitar is in.
+3. Drag an amp sim from the drawer into the rack. Press **Rescan** if a plugin is missing.
+4. Switch to **Edit** and map the knobs you want on the card.
+5. Save the rig, and play.
 
-The [docs](https://plectrify.com/docs) go into more detail.
+## Help pages
 
-## Feedback and bugs
+| Setting up | Building a sound | Playing | Looking after it |
+| --- | --- | --- | --- |
+| [Getting started](site/src/routes/docs/getting-started/+page.md) | [Modules, chains and rigs](site/src/routes/docs/rigs/+page.md) | [Levels, tuner and mute](site/src/routes/docs/levels/+page.md) | [Backing up](site/src/routes/docs/backup/+page.md) |
+| [Audio setup and latency](site/src/routes/docs/audio-setup/+page.md) | [Knobs, patches and captures](site/src/routes/docs/patches/+page.md) | [Scenes, songs and setlists](site/src/routes/docs/scenes-and-songs/+page.md) | [Troubleshooting](site/src/routes/docs/troubleshooting/+page.md) |
+| [Running it on Windows](site/src/routes/docs/opening-on-windows/+page.md) | [Appearance and themes](site/src/routes/docs/appearance/+page.md) | [MIDI control](site/src/routes/docs/midi/+page.md) | |
+| [In your DAW](site/src/routes/docs/in-your-daw/+page.md) | | [Looper and metronome](site/src/routes/docs/looper-and-metronome/+page.md) | |
+| | | [Jam tracks](site/src/routes/docs/jam-tracks/+page.md) | |
 
-For the original Plectrify, open an [issue](https://github.com/60cycle/plectrify/issues) or say hi
-on [Discord](https://discord.gg/dxQBanJr2X). Don't report a problem from this fork there without
-checking that the original has it too.
+Links between help pages don't work on GitHub, so come back to this table to change page. To read
+them as a website, run `pnpm --dir site install` once, then `pnpm --dir site dev`, and open
+<http://localhost:5173/docs>. The site at plectrify.com describes the original.
+
+## Problems and questions
+
+Please don't report a problem with this fork to 60 Cycle, unless the original has it too. In that
+case, use the [original's issues](https://github.com/60cycle/plectrify/issues).
 
 ## For developers
 
-Plectrify is a JUCE 8 (C++17) plugin host, with the entire UI a Svelte 5
-web app in an embedded web view.
+The app is a JUCE 8 (C++17) plugin host, with its whole interface a Svelte 5 web app inside it.
 
-- [CONTRIBUTING.md](CONTRIBUTING.md) build, run and test from source
-- [AGENTS.md](AGENTS.md) architecture and repository layout in depth
-- [RELEASING.md](RELEASING.md) how installers are built and published
-- [SECURITY.md](SECURITY.md) what to report privately, and where
+- [CONTRIBUTING.md](CONTRIBUTING.md): build, run and test from source
+- [AGENTS.md](AGENTS.md): architecture and repository layout in depth
 
-## Licence
+## Credit and licence
 
-Free software under the
-[GNU Affero General Public License, version 3](LICENSE). Every release ships a
-checksummed source archive of the exact Plectrify and patched JUCE code it was
-built from.
+Plectrify is made by [60 Cycle](https://github.com/60cycle), © 2026 60 Cycle. The design, the audio
+engine and most of the code here are their work.
 
-VST and ASIO are registered trademarks of Steinberg Media Technologies GmbH.
-Plectrify is not affiliated with or endorsed by Steinberg.
+Modified by [p-stevenson](https://github.com/p-stevenson) since December 2026. The changes are listed
+in [CHANGELOG.md](CHANGELOG.md). 60 Cycle doesn't make, endorse or support this fork.
+
+Both versions are free software under the [GNU Affero General Public License, version 3](LICENSE),
+and come with no warranty. Other people's work included here is credited in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+VST and ASIO are registered trademarks of Steinberg Media Technologies GmbH. This project is not
+affiliated with or endorsed by Steinberg.

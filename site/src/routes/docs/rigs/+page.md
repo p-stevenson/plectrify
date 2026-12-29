@@ -39,13 +39,16 @@ mid-song. Edit is for building the chain:
 - **Bypass**: the slot is routed around, not muted. A bypassed reverb stops adding tail instead
   of cutting the signal dead.
 
-A module's menu, the ⋯ on its card, has the rest:
+The card you touched last has a border in the accent colour, so you can see which one you are working
+on.
+
+A module's menu, the ⋮ on its card, has the rest:
 
 - **Editor** opens the plugin's own UI in its own window, exactly as its authors drew it.
   Anything you change there is reflected in your mapped knobs, live.
 - **Controls** opens the card's control editor, where you [map knobs](/docs/patches).
-- **Appearance** sets the card's colour, style, icon and texture; **Picture** shows or hides its
-  cover picture. See [appearance](/docs/appearance).
+- **Look** sets the card's colour, style, icon and texture.
+- **Picture** shows or hides the card's picture. The button beside it takes one for this card alone. See [appearance](/docs/appearance).
 - **On/off trigger** and **Receive MIDI** connect the module to a MIDI controller. See
   [MIDI control](/docs/midi).
 - **Show in drawer** finds the module's plugin or tone in the drawer.

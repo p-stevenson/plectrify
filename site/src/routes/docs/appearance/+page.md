@@ -41,6 +41,9 @@ theme you are on.
 Plectrify works out every other colour from those four. Text or an accent that would be too hard to
 read on your background is lightened or darkened on screen, while the colour you picked is kept.
 
+The splash screen uses your theme too. It takes the colours you had on when you last closed the app,
+so a new theme shows there from the next launch.
+
 Your themes are part of a [backup](/docs/backup).
 
 Module colours are stored once and drawn to suit whichever theme is on, so switching theme never

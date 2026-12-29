@@ -63,6 +63,19 @@ beside it, or **Retry all**.
 Inside a DAW the scan cannot use a helper process, so a crashing plugin can take the DAW down
 with it. Scanning once in the standalone app first avoids that: both share the same plugin list.
 
+## A capture does not load
+
+The Captures tab says why when a file does not load.
+
+- **"The file could not be opened."** It was moved or renamed. Press **Rescan**, then load it from its
+  new place. A rig that used the old place needs saving again.
+- **"…it is damaged."** The file is not a complete NAM capture or WAV file. Download it again.
+- **"Gateway was not found."** Install Gateway, then press **Rescan** on the **Plugins** tab. Neural Amp
+  Modeler works too.
+- A plugin other than those two cannot be given a file this way. Load it in the plugin's own editor.
+
+An impulse response that is not listed may be over 5 MB.
+
 ## A plugin's editor looks wrong or half-size
 
 Plugin windows on high-DPI displays are a genuine mess across the whole plugin ecosystem, and some
