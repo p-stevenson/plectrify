@@ -41,6 +41,8 @@ blender -b Splashscreen.blend -noaudio --python-exit-code 1 -P plates.py -- "$wo
 ffmpeg -i "$work2x/final.png" -c:v libwebp -lossless 1 -quality 100 -compression_level 6 ../../ui/public/splash/splash-still.webp
 ```
 
-Both files are lossless. Lossy WebP turned the pick's flat mint into visible blocks and smeared the dark sparks at every quality tried, and lossless costs only size (about 5.6 MB, read from the app's own folder). The WebP plays once and stays on its last frame. Its background decodes to exactly `#020305`, the page colour, which is the splash's backdrop in `index.html`.
+Both files are lossless. Lossy WebP turned the pick's flat mint into visible blocks and smeared the dark sparks at every quality tried, and lossless costs only size (about 5.6 MB, read from the app's own folder). The WebP plays once and stays on its last frame.
+
+The app shows the splash in the colours of the theme in use, not in these ones. The picture is a blend of three colours, so `splash.ts` swaps them with one colour matrix: `#020305` becomes the theme's background, the mint its accent and the white its text. A new export therefore has to keep to those three colours; any other hue would come out wrong in a theme. The splash plays before the stored settings arrive, so the theme is the one remembered from the last session (`bootAppearance` in `ui/src/lib/theme.ts`).
 
 The animation starts only once the page's code has loaded, and the app mounts only after it has played (`ui/src/lib/splash.ts`): loading and mounting each held the main thread long enough to drop the opening strike to 15–20 fps.
