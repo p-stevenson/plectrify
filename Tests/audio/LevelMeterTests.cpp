@@ -122,6 +122,20 @@ namespace
         expectNear (rig.meter.read().peakDb[0], -20.0f, 0.1f, "each read reports its own peak");
     }
 
+    void testSwitchingBetweenMonoAndStereoKeepsTheLevels()
+    {
+        Rig rig;
+        rig.play (4.0, 0.5f, 0.25f);
+        rig.play (4.0, 0.5f, 0.5f);
+        const auto mono = rig.meter.read();
+        expectNear (mono.averageDb[1], -9.03f, 0.05f, "the right channel follows the left once they match");
+        rig.play (4.0, 0.5f, 0.25f);
+        const auto stereo = rig.meter.read();
+        expectNear (stereo.averageDb[0], -9.03f, 0.05f, "the left channel is unchanged by the split");
+        expectNear (stereo.averageDb[1], -15.05f, 0.05f, "the right channel is measured on its own again");
+        expectNear (stereo.lufs, -8.06f, 0.1f, "loudness counts both channels");
+    }
+
     void testStoppedAudioReadsAsSilence()
     {
         Rig rig;
@@ -151,6 +165,7 @@ int main()
     testAverageWindowIsThreeSeconds();
     testStereoDetection();
     testReadingResetsThePeak();
+    testSwitchingBetweenMonoAndStereoKeepsTheLevels();
     testStoppedAudioReadsAsSilence();
     testBadSamplesDoNotStick();
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { AutoLevelController } from '../levels/autoLevelController.svelte';
+  import type { ModuleMeters } from '../levels/meterHold.svelte';
   import RackBackground from './background/RackBackground.svelte';
   import { resolveRackBackground, type CustomBackground } from '../../lib/engine/rackBackground';
   import {
@@ -111,6 +112,8 @@
     appSettings: AppSettings;
     /** Module levels, clip badges and trims (features/levels). */
     autoLevel: AutoLevelController;
+    /** Each module's highest peak and held levels, for its card's meter. */
+    moduleMeters: ModuleMeters;
     sceneState: SceneState;
     /** Plugin-internal drift (engine-owned, see subscribeToneDirty): a plugin
         changed its own state in a way the rack signature can't see, so it
@@ -184,6 +187,7 @@
     status,
     appSettings,
     autoLevel,
+    moduleMeters,
     sceneState,
     toneDirty,
     pluginScan,
@@ -1801,7 +1805,8 @@
                   toggleContentLearn({ kind: 'module', moduleId: m.id })}
                 onModuleMidiClear={() => engine.setModuleMidi(m.id, null)}
                 onToggleReceiveMidi={() => engine.setReceiveMidi(m.id, m.receiveMidi === false)}
-                levelPeak={autoLevel.levels[m.id]?.peak ?? 0}
+                meter={autoLevel.levels[m.id]?.meter}
+                meterMemory={moduleMeters.of(m.id)}
                 clipped={autoLevel.clipped.has(m.id)}
                 trimAuto={autoLevel.autoTrimmed.has(m.id)}
                 levelBarAlways={appSettings.moduleLevelBars || autoLevel.levelsShown}

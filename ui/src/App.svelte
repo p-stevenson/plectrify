@@ -40,7 +40,7 @@
   import StandbyOverlay from './features/status/StandbyOverlay.svelte';
   import StatusBar from './features/status/StatusBar.svelte';
   import AutoLevelToast from './features/levels/AutoLevelToast.svelte';
-  import { StatusMeters } from './features/levels/meterHold.svelte';
+  import { ModuleMeters, StatusMeters } from './features/levels/meterHold.svelte';
   import { AutoLevelController } from './features/levels/autoLevelController.svelte';
   import EditorResizeHandles from './features/window/EditorResizeHandles.svelte';
   import WindowResizeHandles from './features/window/WindowResizeHandles.svelte';
@@ -113,6 +113,7 @@
   let gateMidiLearning = $state(false);
   let holdMidiLearning = $state(false);
   const meters = new StatusMeters();
+  const moduleMeters = new ModuleMeters();
   // Same shape for the looper's main-switch learn (in the tools sidebar). The
   // rack sees these as one combined midiLearnActive flag below.
   let looperMidiLearning = $state(false);
@@ -193,6 +194,7 @@
         autoLevel.statusTick();
       }),
       autoLevel.connect(),
+      engine.subscribeModuleLevels((levels) => moduleMeters.track(levels)),
       engine.subscribeAppSettings((settings) => (appSettings = settings)),
       engine.subscribeBlacklistedPlugins((entries) => (blacklistedPlugins = entries)),
       engine.subscribePluginFolders((folders) => (pluginFolders = folders)),
@@ -376,6 +378,7 @@
       {status}
       {appSettings}
       {autoLevel}
+      {moduleMeters}
       {sceneState}
       onExportView={import.meta.env.DEV ? exportCurrentView : undefined}
       {toneDirty}

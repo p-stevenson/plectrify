@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include "LevelMeter.h"
 #include "PassthroughProcessor.h"
 
 #include <atomic>
@@ -209,13 +210,17 @@ public:
     float getTrimDb() const noexcept       { return trimDb.load(); }
     void setActive (bool isActive) noexcept { active.store (isActive); }
 
-    /** Message thread: the post-trim peak since the last call, linear. */
-    float consumePeak() noexcept           { return peak.consume(); }
+    /** Message thread: the post-trim levels. Resets the peak. */
+    LevelMeter::Reading readMeter() noexcept { return meter.read(); }
     /** Message thread: whether any sample went over full scale since the last call. */
     bool consumeClipped() noexcept         { return clipped.exchange (false); }
     LevelCapture::Stats readCapture() const noexcept { return capture.read(); }
 
-    void prepareToPlay (double, int) override { snap = true; }
+    void prepareToPlay (double rate, int) override
+    {
+        snap = true;
+        meter.prepare (rate);
+    }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
     {
@@ -232,11 +237,7 @@ public:
             buffer.applyGainRamp (ch, 0, numSamples, current, target);
         current = target;
 
-        float blockPeak = 0.0f;
-        for (int ch = 0; ch < juce::jmin (2, buffer.getNumChannels()); ++ch)
-            blockPeak = juce::jmax (blockPeak, buffer.getMagnitude (ch, 0, numSamples));
-        peak.update (blockPeak);
-        if (blockPeak > 1.0f)
+        if (meter.process (buffer, numSamples) > 1.0f)
             clipped.store (true);
     }
 
@@ -244,7 +245,7 @@ private:
     std::atomic<float> trimDb { 0.0f };
     std::atomic<bool> active { true };
     std::atomic<bool> clipped { false };
-    PeakMeter peak;
+    LevelMeter meter;
     LevelCapture capture;
     // Audio-thread-only ramp state; snapped to the target on prepare.
     float current = 1.0f;

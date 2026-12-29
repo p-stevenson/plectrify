@@ -1897,11 +1897,11 @@ static void testModuleLevelsReportPeakAndClip()
     auto levels = rack.consumeModuleLevels();
     expect (levels.size() == 2, "one reading per slot, in slot order");
     expect (levels[0].clientId == "a" && levels[1].clientId == "b", "each reading names its module");
-    expect (near (levels[0].peak, 0.5f) && ! levels[0].clipped, "a module under full scale does not clip");
-    expect (levels[1].peak > 1.0f && levels[1].clipped, "a module pushed over full scale reports a clip");
+    expect (near (levels[0].meter.peakDb[0], -6.02f, 0.01f) && ! levels[0].clipped, "a module under full scale does not clip");
+    expect (levels[1].meter.peakDb[0] > 0.0f && levels[1].clipped, "a module pushed over full scale reports a clip");
 
     levels = rack.consumeModuleLevels();
-    expect (levels[1].peak == 0.0f && ! levels[1].clipped, "readings are consumed");
+    expect (levels[1].meter.peakDb[0] <= LevelMeter::silenceDb && ! levels[1].clipped, "readings are consumed");
     rack.getGraph().releaseResources();
 }
 

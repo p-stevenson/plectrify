@@ -37,12 +37,15 @@ export const SILENT_METER: MeterReading = {
   stereo: false,
 };
 
+/** How many values an encoded reading holds. */
+export const METER_FIELDS = 8;
+
 /** Reads the status tick's encoding: peak, RMS and average as left and right,
     then LUFS and a stereo flag. Null when it is malformed. */
 export function decodeMeter(encoded: unknown): MeterReading | null {
   if (typeof encoded !== 'string') return null;
   const fields = encoded.split(',').map(Number);
-  if (fields.length !== 8 || !fields.every(Number.isFinite)) return null;
+  if (fields.length !== METER_FIELDS || !fields.every(Number.isFinite)) return null;
   const [peakL, peakR, rmsL, rmsR, averageL, averageR, lufs, stereo] = fields;
   return {
     peakDb: [peakL, peakR],

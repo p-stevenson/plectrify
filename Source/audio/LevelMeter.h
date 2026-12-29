@@ -5,6 +5,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstring>
+#include <limits>
 
 /**
     Peak, RMS, 3-second average and short-term loudness at one point in the
@@ -51,35 +53,52 @@ public:
         stereo.store (false);
     }
 
-    /** Audio thread. A mono buffer counts as the same signal on both channels. */
-    void process (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
+    /** Audio thread. A mono buffer counts as the same signal on both channels.
+        Returns the block's highest peak. */
+    float process (const juce::AudioBuffer<float>& buffer, int numSamples) noexcept
     {
         if (numSamples <= 0 || buffer.getNumChannels() == 0)
-            return;
+            return 0.0f;
 
         juce::ScopedNoDenormals noDenormals;
-        const float* input[2] = { buffer.getReadPointer (0),
-                                  buffer.getReadPointer (juce::jmin (1, buffer.getNumChannels() - 1)) };
+        const float* left = buffer.getReadPointer (0);
+        const float* right = buffer.getReadPointer (juce::jmin (1, buffer.getNumChannels() - 1));
         float blockPeak[2] = {};
         double blockSum[2] = {};
 
-        for (int i = 0; i < numSamples; ++i)
+        for (int start = 0; start < numSamples;)
         {
-            double sample[2];
+            const int count = juce::jmin (numSamples - start, chunkLength - chunkSamples);
+            const float* input[2] = { left + start, right + start };
+            // Matching channels are measured once: every module on a mono
+            // signal costs half as much.
+            const bool matching = std::memcmp (input[0], input[1], (size_t) count * sizeof (float)) == 0;
+
+            Sums sums[2];
+            sums[0] = measure (channels[0], input[0], count);
+            if (matching)
+            {
+                sums[1] = sums[0];
+                channels[1].shelf = channels[0].shelf;
+                channels[1].highPass = channels[0].highPass;
+            }
+            else
+            {
+                sums[1] = measure (channels[1], input[1], count);
+                differenceSum += squaredDifference (input[0], input[1], count);
+            }
+
             for (size_t ch = 0; ch < 2; ++ch)
             {
-                // One bad sample would otherwise stay in the filters for good.
-                const float x = std::isfinite (input[ch][i]) ? input[ch][i] : 0.0f;
-                sample[ch] = x;
-                blockPeak[ch] = juce::jmax (blockPeak[ch], std::abs (x));
-                blockSum[ch] += sample[ch] * sample[ch];
-                channels[ch].chunkSum += sample[ch] * sample[ch];
-                const double weighted = channels[ch].highPass.process (channels[ch].shelf.process (sample[ch]));
-                weightedSum += weighted * weighted;
+                blockPeak[ch] = juce::jmax (blockPeak[ch], sums[ch].peak);
+                blockSum[ch] += sums[ch].square;
+                channels[ch].chunkSum += sums[ch].square;
+                weightedSum += sums[ch].weighted;
             }
-            differenceSum += juce::square (sample[0] - sample[1]);
 
-            if (++chunkSamples >= chunkLength)
+            start += count;
+            chunkSamples += count;
+            if (chunkSamples >= chunkLength)
                 finishChunk();
         }
 
@@ -94,6 +113,7 @@ public:
                    && ! channel.peak.compare_exchange_weak (held, blockPeak[ch], std::memory_order_relaxed)) {}
         }
         blocksProcessed.fetch_add (1, std::memory_order_relaxed);
+        return juce::jmax (blockPeak[0], blockPeak[1]);
     }
 
     /** Message thread, at the status rate. Reads as silence once audio has
@@ -146,6 +166,46 @@ private:
         double fastMeanSquare = 0.0, chunkSum = 0.0;
         std::array<double, windowChunks> meanSquares {};
     };
+
+    struct Sums
+    {
+        double square = 0.0, weighted = 0.0;
+        float peak = 0.0f;
+    };
+
+    /** One bad sample would otherwise stay in the filters for good. The brackets
+        keep the Windows headers' max macro out. */
+    static float finite (float x) noexcept
+    {
+        return std::abs (x) <= (std::numeric_limits<float>::max)() ? x : 0.0f;
+    }
+
+    static Sums measure (Channel& channel, const float* input, int count) noexcept
+    {
+        Sums sums;
+        for (int i = 0; i < count; ++i)
+        {
+            const float x = finite (input[i]);
+            const float magnitude = std::abs (x);
+            if (magnitude > sums.peak)
+                sums.peak = magnitude;
+            sums.square += (double) x * x;
+            const double weighted = channel.highPass.process (channel.shelf.process (x));
+            sums.weighted += weighted * weighted;
+        }
+        return sums;
+    }
+
+    static double squaredDifference (const float* left, const float* right, int count) noexcept
+    {
+        double sum = 0.0;
+        for (int i = 0; i < count; ++i)
+        {
+            const double difference = (double) finite (left[i]) - finite (right[i]);
+            sum += difference * difference;
+        }
+        return sum;
+    }
 
     static float toDb (float gain) noexcept { return juce::Decibels::gainToDecibels (gain, silenceDb); }
 

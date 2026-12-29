@@ -78,9 +78,9 @@ Every slot carries a **level stage** (`ModuleLevelProcessor`,
 `rebuildConnections` builds — serial, before a split, inside a lane. It
 applies the module's **trim** (`Slot::trimDb`, −24 to +12 dB, ramped, saved
 with the rig as `trimDb` and absent at 0) and meters what the module puts out
-after it: a post-trim peak and an over-full-scale flag, reported on the status
-tick as one string (`moduleLevels`, `"id,peak,clip;…"` — the payload stays
-scalar-only). Each reading names its module: keyed by slot order it was only
+after it: a `LevelMeter`, the same as the IN and OUT meters', and an
+over-full-scale flag, reported on the status tick as one string (`moduleLevels`,
+`"id,<meter>,clip;…"` — the payload stays scalar-only). Each reading names its module: keyed by slot order it was only
 good for one rack revision, and a dragged trim bumps the revision faster than
 the page sees it, so the page dropped most readings and the meter stuttered. The stage
 is a node of its own rather than gain inside the plugin's node so a missing or
@@ -120,12 +120,22 @@ fixed rule (`levelModeFor`) — no modes, no loudness choice:
 
 Both then aim the output gain at one fixed playing level (−23 dBFS RMS)
 without pushing the loudest peak more than 2 dB into the limiter, apply
-everything in one `setModuleTrims` and offer one Undo. A module's level bar
-shows on hover, held open by its CLIP badge or a drag, or on every card at
-once (`AppSettings.moduleLevelBars`, off by default). Every card shows its bar
-while a capture listens and for 3 s after one is applied (`levelsShown`), and
-each module it moved is highlighted with the change in a chip while the
-marker glides to its new place (`changes`); Undo does the same in reverse.
+everything in one `setModuleTrims` and offer one Undo. Every module it moved shows
+the change beside its trim while the marker glides to its new place
+(`changes`); Undo does the same in reverse.
+
+**The card's meter** (`ModuleMeter.svelte`) sits below the controls of a card
+that has any, three knobs wide, which sets those cards' minimum width. A card
+without controls floats it above itself: on hover, during a drag, on every such
+card at once (`AppSettings.moduleLevelBars`, off by default), and while a
+capture listens and for 3 s after one is applied (`levelsShown`). Pointing at
+the meter or clicking the CLIP badge opens its numbers and Hold
+(`ModuleMeterPanel`, in `<body>` because the rack clips). Each module's highest
+peak and held levels are the page's (`ModuleMeters`) and last for the session.
+
+Card meters do not glide between readings (`LevelTrack`'s `smooth` is for the
+status bar): gliding on 12 cards took the page from about 35% to 95% of a core
+under software rendering, and without it the figure is about 39%.
 
 Those two switches are auto level's only preferences, and they live in the
 LEVEL pill's hover slideout (`LevelPanel`, built like the mute's), not in

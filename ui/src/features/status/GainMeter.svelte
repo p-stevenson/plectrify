@@ -168,7 +168,7 @@
     >{label}</span
   >
   <div class="relative flex h-[.65rem] items-center" style:--gain={gainPosition(gainDb)}>
-    <LevelTrack {reading} {held} />
+    <LevelTrack {reading} {held} smooth />
     <span
       class="pointer-events-none absolute top-1/2 left-(--gain) z-[1] h-[.95rem] w-[.14rem] -translate-1/2 rounded-full bg-ink"
       aria-hidden="true"

@@ -469,8 +469,8 @@ page hides the surface behind `HostCapabilities`).
   has it, `PlectrifyEngine.h` included.
 - **Module levels and auto level** (`Source/audio/ModuleLevel.h`): every slot
   has a level stage behind its plugin that applies the module's trim
-  (`trimDb`, −24..+12 dB, saved with the rig) and meters it, and a capture
-  that records each module's level while the guitar is played. The page levels
+  (`trimDb`, −24..+12 dB, saved with the rig) and meters it for its card, and a
+  capture that records each module's level while the guitar is played. The page levels
   the whole chain from one capture (`ui/src/lib/engine/autoLevel.ts`); the
   default only turns down a module that clips. A −1 dBFS output limiter,
   standalone only (`HostCapabilities.outputLimiter`), sits last. Details in

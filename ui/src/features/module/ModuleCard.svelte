@@ -31,7 +31,9 @@
     type ThumbnailStatus,
   } from '../../lib/engine/pluginThumbnails';
   import PluginPicturePanel from '../drawer/PluginPicturePanel.svelte';
-  import ModuleLevelBar from '../levels/ModuleLevelBar.svelte';
+  import ModuleMeter from '../levels/ModuleMeter.svelte';
+  import ModuleMeterPanel from '../levels/ModuleMeterPanel.svelte';
+  import type { MeterMemory } from '../levels/meterHold.svelte';
   import { drawnPictureHeight } from '../drawer/drawerPicture';
   import {
     ASSUMED_PICTURE_SIZE,
@@ -45,7 +47,7 @@
   import LookPicker from './LookPicker.svelte';
   import ModuleGlyph from '../../lib/components/icons/ModuleGlyph.svelte';
   import { describeTrigger } from '../../lib/engine/midi';
-  import { formatTrimDb } from '../../lib/engine/autoLevel';
+  import { SILENT_METER, type MeterReading } from '../../lib/engine/levelMeter';
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
   import SwitchLabelFields from '../knob/SwitchLabelFields.svelte';
@@ -115,16 +117,18 @@
     /** Flip the module's "Receive MIDI" switch (`RackModule.receiveMidi`).
         The row is offered only when the plugin takes MIDI at all. */
     onToggleReceiveMidi: () => void;
-    /** The module's live output peak (linear, after its trim). */
-    levelPeak?: number;
+    /** The module's live output level, after its trim. */
+    meter?: MeterReading;
+    /** Its highest peak and held levels. No meter is drawn without it. */
+    meterMemory?: MeterMemory;
     /** It has clipped since its badge was last cleared: the CLIP badge. */
     clipped?: boolean;
     /** Its trim was set by auto level rather than by hand. */
     trimAuto?: boolean;
-    /** Show the level bar at all times, not only on hover (the LEVEL pill’s slideout). */
+    /** Show a floating meter at all times, not only on hover (the LEVEL pill’s slideout). */
     levelBarAlways?: boolean;
     /** How far auto level just moved this module's trim, in dB, while the
-        change is being shown; null otherwise. Highlights the bar. */
+        change is being shown; null otherwise. Highlights the meter. */
     levelChange?: number | null;
     onSetTrim?: (db: number) => void;
     onClearClip?: () => void;
@@ -216,7 +220,8 @@
     onModuleMidiLearnToggle,
     onModuleMidiClear,
     onToggleReceiveMidi,
-    levelPeak = 0,
+    meter = SILENT_METER,
+    meterMemory,
     clipped = false,
     trimAuto = false,
     levelBarAlways = false,
@@ -244,13 +249,43 @@
     onRemove,
   }: Props = $props();
 
-  // A CLIP badge clicked holds the level bar open until the pointer leaves the
-  // card: the badge says something is too loud, the bar is where to fix it.
-  let levelPinned = $state(false);
-  // And a drag on it holds it open until the button comes up: the pointer
-  // leaving the card mid-drag must not take the bar away from under it.
-  let levelDragging = $state(false);
-  const levelBarShown = $derived(!!onSetTrim && !module.missing);
+  const meterShown = $derived(!!onSetTrim && !!meterMemory && !module.missing);
+  // The numbers and Hold open by pointing at the meter or clicking the CLIP
+  // badge, and close when the pointer or the focus leaves the card.
+  /** What the open panel has to stay clear of; null while it is closed. */
+  let meterPanelAvoid = $state<DOMRect | null>(null);
+  let meterPanelTimer: ReturnType<typeof setTimeout> | undefined;
+  // A drag holds a floating meter open until the button comes up: the pointer
+  // leaving the card mid-drag must not take the meter away from under it.
+  let trimDragging = $state(false);
+  let cardEl = $state<HTMLElement>();
+  /** The toolbar below the card in edit mode, with its gap. */
+  const DOCK_PX = 48;
+  /** Long enough to cross the gap between the card and the panel. */
+  const METER_PANEL_GRACE_MS = 200;
+
+  function openMeterPanel() {
+    keepMeterPanel();
+    if (meterPanelAvoid || !cardEl) return;
+    const card = cardEl.getBoundingClientRect();
+    const top = cardEl.querySelector('.module-level')?.getBoundingClientRect().top ?? card.top;
+    const bottom = card.bottom + (editing ? DOCK_PX : 0);
+    meterPanelAvoid = new DOMRect(card.left, top, card.width, bottom - top);
+  }
+
+  function keepMeterPanel() {
+    clearTimeout(meterPanelTimer);
+  }
+
+  function closeMeterPanel() {
+    clearTimeout(meterPanelTimer);
+    meterPanelAvoid = null;
+  }
+
+  function closeMeterPanelSoon() {
+    clearTimeout(meterPanelTimer);
+    meterPanelTimer = setTimeout(closeMeterPanel, METER_PANEL_GRACE_MS);
+  }
 
   // True while the title is being edited inline (edit mode + name clicked).
   // A writable derived: set by the title's click, and reset whenever edit mode
@@ -482,6 +517,10 @@
   /** The controls column is drawn for knobs or the edit grid. A card with none of
       them and a picture has a body for the picture alone. */
   const controlsShown = $derived(module.params.length > 0 || expanded);
+  /** A card without controls showing its floating meter without being hovered. */
+  const floatingMeterHeld = $derived(
+    meterShown && !controlsShown && (levelBarAlways || !!meterPanelAvoid || trimDragging),
+  );
 
   /** Whether the card wears a cover (#102): its picture full width across
       the top, the header laid over it, the controls in a band below. A card
@@ -710,12 +749,36 @@
   {/if}
 {/snippet}
 
+{#snippet moduleMeter()}
+  <div
+    role="group"
+    aria-label="Module level"
+    data-module-meter
+    onpointerenter={openMeterPanel}
+    onfocusin={(e) => {
+      if ((e.target as Element).matches(':focus-visible')) openMeterPanel();
+    }}
+  >
+    <ModuleMeter
+      reading={meter}
+      held={meterMemory?.held ?? null}
+      trimDb={module.trimDb ?? 0}
+      auto={trimAuto}
+      change={trimDragging ? null : levelChange}
+      bypassed={module.bypassed}
+      onSetTrim={(db) => onSetTrim?.(db)}
+      onDraggingChange={(dragging) => (trimDragging = dragging)}
+    />
+  </div>
+{/snippet}
+
 <!-- class: directives here, not the class array the rest of the file uses:
      `tweenSize` adds `module-resizing` with classList, and a class array is
      written back whole (`className`) whenever any entry flips — a hover tint or
      an opened menu mid-tween would strip it. Directives toggle one class each
      and leave the rest alone. -->
 <div
+  bind:this={cardEl}
   {@attach trackRestingSize}
   {@attach tweenSize}
   class="module-panel isolate flex w-fit shrink-0 flex-col overflow-hidden rounded-2xl border border-ink/20 bg-panel"
@@ -732,8 +795,14 @@
   class:texture-carbon={shownTexture === 'carbon'}
   class:module-bypassed={module.bypassed}
   class:module-missing={module.missing}
+  class:module-meter-floating={floatingMeterHeld}
   oncontextmenu={openMenuFromCard}
-  onpointerleave={() => (levelPinned = false)}
+  onpointerenter={keepMeterPanel}
+  onpointerleave={closeMeterPanelSoon}
+  onfocusout={(e) => {
+    if (!e.currentTarget.matches(':hover')) closeMeterPanelSoon();
+  }}
+  onfocusin={keepMeterPanel}
   role="group"
   aria-label={module.displayName ?? module.name}
   style={shownColor ? `--module-color:${shownColor}` : undefined}
@@ -935,14 +1004,14 @@
           {/if}
           {#if clipped}
             <!-- The one thing a card says about its level unasked: it went over
-               full scale. Clicking it clears it and opens the level bar. -->
+               full scale. Clicking it clears it and opens the meter's numbers. -->
             <button
               type="button"
               class="module-clip-badge"
               aria-label="Clipping — show this module's level"
               onclick={(e) => {
                 e.stopPropagation();
-                levelPinned = true;
+                openMeterPanel();
                 onClearClip?.();
               }}>CLIP</button
             >
@@ -1227,38 +1296,38 @@
                 </div>
               {/each}
             </div>
+            {#if meterShown}
+              <div class="mt-3 flex justify-center">{@render moduleMeter()}</div>
+            {/if}
           </div>
         </div>
       {/if}
     </div>
   </div>
 
-  {#if levelBarShown}
-    <!-- The module's level and trim, floating above the card like a dock: the
-         same width over every card, wide or folded, so levels read alike along
-         the chain. On hover (held open by a CLIP badge or a drag), or always
-         (the LEVEL pill’s Show all levels). -->
+  {#if meterShown && !controlsShown}
+    <!-- A card with no controls has no room for its meter, so it floats above
+         the card: on hover (or while its panel is open or its trim dragged), or
+         always (the LEVEL pill’s Show all levels). -->
     <div
       class={[
         'module-level',
-        (levelBarAlways || levelPinned || levelDragging) && 'module-level-shown',
+        floatingMeterHeld && 'module-level-shown',
         levelChange !== null && 'module-level-changed',
       ]}
     >
-      {#if levelChange !== null}
-        <!-- What auto level just did here, for as long as it is being shown. -->
-        <span class="module-level-delta">{formatTrimDb(levelChange)} dB</span>
-      {/if}
-      <ModuleLevelBar
-        peak={levelPeak}
-        trimDb={module.trimDb ?? 0}
-        auto={trimAuto}
-        glide={levelChange !== null}
-        bypassed={module.bypassed}
-        onSetTrim={(db) => onSetTrim?.(db)}
-        onDraggingChange={(dragging) => (levelDragging = dragging)}
-      />
+      {@render moduleMeter()}
     </div>
+  {/if}
+  {#if meterShown && meterPanelAvoid && meterMemory}
+    <ModuleMeterPanel
+      reading={meter}
+      memory={meterMemory}
+      avoid={meterPanelAvoid}
+      onEnter={keepMeterPanel}
+      onLeave={closeMeterPanelSoon}
+      onClose={closeMeterPanel}
+    />
   {/if}
 
   <!-- The module's toolbar, docked below the card in edit mode: its patches and
@@ -1709,10 +1778,10 @@
     border-radius: calc(var(--radius-2xl) - 1px);
   }
 
-  /* The level bar (features/levels) floats above the card, so the card itself
-     has to let it out: in play mode the clipping that rounds the cover's
-     corners moves from the panel to the clip box inside it (edit mode already
-     lets the panel overflow, for the docks). */
+  /* A card without controls floats its meter above itself, so the card has to
+     let it out: in play mode the clipping that rounds the cover's corners moves
+     from the panel to the clip box inside it (edit mode already lets the panel
+     overflow, for the docks). */
   .module-panel {
     position: relative;
   }
@@ -1722,16 +1791,14 @@
   .module-panel:not(.module-editing) .module-clip {
     overflow: hidden;
   }
-  /* One width for every card — a folded pill and a wide amp alike — centred
-     over it, on the gap the top dock used to take. */
+  /* Centred over the card, on the gap the top dock used to take. */
   .module-level {
     position: absolute;
     bottom: calc(100% + 0.4rem);
     left: 50%;
     z-index: 30;
-    width: 12rem;
     transform: translateX(-50%);
-    padding: 0.3rem 0.55rem;
+    padding: 0.45rem 0.6rem;
     border: 1px solid color-mix(in srgb, var(--color-ink) 14%, transparent);
     border-radius: var(--dock-radius);
     background: color-mix(in srgb, var(--color-panel-solid) 96%, transparent);
@@ -1742,8 +1809,8 @@
     transition-duration: 160ms, 0s;
     transition-delay: 0s, 160ms;
   }
-  /* The gap between bar and card is hoverable too, so reaching for the bar
-     does not leave the card and hide it. */
+  /* The gap to the card is hoverable too, so reaching for the meter does not
+     leave the card and hide it. */
   .module-level::before {
     content: '';
     position: absolute;
@@ -1758,13 +1825,16 @@
     visibility: visible;
     transition-delay: 0s;
   }
-  /* A hovered card lifts above its neighbours so the bar is never under the
+  /* A hovered card lifts above its neighbours so its meter is never under the
      card or the route beside it. */
   .module-panel:hover {
     z-index: 40;
   }
-  /* A trim auto level just moved: an accent outline that fades, and the change
-     in a chip on the bar's top edge. Reduced motion keeps the outline still. */
+  .module-meter-floating {
+    z-index: 35;
+  }
+  /* A trim auto level just moved: an accent outline that fades. Reduced motion
+     keeps the outline still. */
   .module-level-changed {
     border-color: var(--color-accent);
     animation: module-level-flash 3s ease-out forwards;
@@ -1786,20 +1856,6 @@
       box-shadow: 0 0 0 1px var(--color-accent);
     }
   }
-  .module-level-delta {
-    position: absolute;
-    top: 0;
-    right: 0.55rem;
-    transform: translateY(-55%);
-    padding: 0.05rem 0.3rem;
-    border-radius: 0.2rem;
-    background: var(--color-accent);
-    color: var(--color-accent-ink);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-    white-space: nowrap;
-  }
   :global(.module-resizing) .module-level {
     opacity: 0;
     visibility: hidden;
@@ -1816,6 +1872,10 @@
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.03em;
+  }
+  /* Clear of the power switch, which floats over the end of a folded header. */
+  .module-panel:not(.module-expanded) .module-clip-badge {
+    margin-right: 1.75rem;
   }
   .module-clip-badge:hover {
     background: color-mix(in srgb, var(--color-danger) 80%, var(--color-ink));

@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import {
   holdLevels,
   SILENCE_DB,
@@ -5,6 +6,7 @@ import {
   type MeterReading,
   type StereoDb,
 } from '../../lib/engine/levelMeter';
+import type { ModuleLevels } from '../../lib/engine/types';
 
 /** One meter's memory: its highest peak and the levels Hold remembered. */
 export class MeterMemory {
@@ -59,5 +61,26 @@ export class StatusMeters {
   resetPeaks(): void {
     this.input.resetPeak();
     this.output.resetPeak();
+  }
+}
+
+/** Every module's meter memory. Each card holds and resets its own. */
+export class ModuleMeters {
+  // Kept for the session: a few numbers per module ever loaded.
+  private readonly memories = new Map<string, MeterMemory>();
+
+  of(id: string): MeterMemory {
+    let memory = this.memories.get(id);
+    if (!memory) {
+      // Untracked, because a card asks for this while rendering, and Svelte does
+      // not follow state created by the same render that reads it.
+      memory = untrack(() => new MeterMemory());
+      this.memories.set(id, memory);
+    }
+    return memory;
+  }
+
+  track(levels: ModuleLevels): void {
+    for (const [id, { meter }] of Object.entries(levels)) this.of(id).track(meter);
   }
 }

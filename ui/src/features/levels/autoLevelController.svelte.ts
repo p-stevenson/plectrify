@@ -42,7 +42,7 @@ export interface AutoLevelResult {
 
 /** How long the toast stays up on its own. */
 const RESULT_SHOWN_MS = 8000;
-/** How long the cards keep their level bars up after a levelling, with the
+/** How long the cards keep their meters up after a levelling, with the
     modules it changed highlighted: long enough to see what moved. */
 const CHANGES_SHOWN_MS = 3000;
 /** How long the LIMIT pill holds after the limiter last acted: a pill that
@@ -91,7 +91,7 @@ export class AutoLevelController {
   /** Set for the same few seconds, changes or not. */
   private holding = $state(false);
 
-  /** Whether every card shows its level bar right now: while a capture
+  /** Whether every card shows its meter right now: while a capture
       listens, so the player sees what is being measured, and for a moment
       after one is applied, so they see what changed. */
   get levelsShown(): boolean {

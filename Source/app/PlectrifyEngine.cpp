@@ -549,8 +549,8 @@ juce::var PlectrifyEngine::buildStatusState()
     // The output limiter's deepest reduction since the last tick (0 = idle):
     // the LIMIT pill beside the OUT meter.
     status->setProperty ("limiterReductionDb", rack.consumeLimiterReductionDb());
-    // Each module's post-trim peak and clip flag as one string
-    // ("id,peak,clip;id,peak,clip") — this payload stays scalar-only, see the
+    // Each module's post-trim meter and clip flag as one string
+    // ("id,<encodeMeter>,clip;id,<encodeMeter>,clip") — this payload stays scalar-only, see the
     // metronome pattern below. Each reading names its module rather than
     // leaning on slot order: an order is only good for one rack revision, and
     // a dragged trim bumps the revision faster than the page sees it, which
@@ -561,7 +561,7 @@ juce::var PlectrifyEngine::buildStatusState()
         {
             if (levels.isNotEmpty())
                 levels << ';';
-            levels << reading.clientId << ',' << juce::String (reading.peak, 4) << ','
+            levels << reading.clientId << ',' << encodeMeter (reading.meter) << ','
                    << (reading.clipped ? '1' : '0');
         }
         status->setProperty ("moduleLevels", levels);

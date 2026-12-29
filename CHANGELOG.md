@@ -31,6 +31,11 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Changed
 
+- **A level meter on every card with knobs.** It sits below the knobs and switches with the module's
+  trim on it, where the level bar used to appear only when you pointed at a card, and shows what the
+  IN and OUT meters do: peak, average and loudness, one or two bars, and Hold for that module alone.
+  Narrow cards are now three knobs wide to fit it. Cards without knobs still show it when you point
+  at them. ([#13](https://github.com/p-stevenson/plectrify/pull/13))
 - **The IN and OUT meters show more.** They show average level as well as peak, with a mark for the
   3-second average, and OUT splits into two bars when the sound is stereo. Point at either meter for
   the numbers, including loudness (LUFS), and Hold, which shows how far levels move from the ones
