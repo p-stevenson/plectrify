@@ -19,24 +19,12 @@ export const REPO_URL = REPO;
 /** The product site — downloads, docs, the marketing pages (`site/`). */
 export const SITE_URL = 'https://plectrify.com';
 
-/** GitHub's issue composer. Bare — the templates and the prefilled diagnostics
-    are layered on by `issueReport.ts`, which is where the query string is built
-    and escaped. Nothing should link here without a `?template=`: blank issues
-    are disabled on the repo, so this URL alone lands on the template picker. */
-export const NEW_ISSUE_BASE_URL = `${REPO}/issues/new`;
-
-/** What changed, per release. The GitHub releases page is the changelog —
-    there is no CHANGELOG file in the repository. */
+/** What changed in the original project, per release. This fork's own changes
+    are in CHANGELOG.md. */
 export const CHANGELOG_URL = `${REPO}/releases`;
 
 /** The licence and the third-party attributions it carries (JUCE, WebView2). */
 export const NOTICES_URL = `${REPO}/blob/main/THIRD_PARTY_NOTICES.md`;
-
-/** Where the update check sends you to download. Deliberately this static page
-    rather than the `html_url` the API hands back: the native side only checks
-    for an `https://` prefix before passing a URL to the shell, so no URL built
-    out of a network response should ever reach it. */
-export const LATEST_RELEASE_URL = `${REPO}/releases/latest`;
 
 /** The endpoint behind the update check. This one already excludes drafts and
     prereleases, so nothing on the client has to filter them out. */

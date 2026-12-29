@@ -42,7 +42,6 @@ import {
   capture,
   devServerStatus,
   fail,
-  fetchBundledPluginArchives,
   pnpm,
   run,
 } from './shared.ts';
@@ -109,34 +108,6 @@ function installUiDependencies(): void {
   pnpm('Installing UI dependencies', ['install', '--frozen-lockfile'], { cwd: uiDir });
 }
 
-/** Put the plugins Plectrify *ships* where a Debug build looks for them
-    (third_party/plugins, wired as PLECTRIFY_BUNDLED_PLUGIN_DIR in CMakeLists) —
-    the mac twin of run.windows.ts's staging.
-
-    A release stages these into Contents/Resources/plugins; a dev tree has no
-    installation, so without this the dev loop runs an app that is missing a
-    plugin it assumes is present. Same pinned,
-    hash-checked archive the release script uses, cached in .release-cache, so
-    this costs one download ever.
-
-    ditto rather than `unzip`, for the same reason release.macos.ts uses it: a
-    mac VST3's Mach-O has to stay executable and a framework's Versions/Current
-    has to stay a link, or the bundle extracts fine and refuses to load. */
-function stageBundledPlugins(): void {
-  const destination = join(ROOT, 'third_party', 'plugins');
-
-  for (const { plugin, archive } of fetchBundledPluginArchives('macos-arm64')) {
-    if (existsSync(join(destination, plugin.bundleName))) continue;
-
-    mkdirSync(destination, { recursive: true });
-    console.log(`==> Staging ${plugin.name} ${plugin.version} for the dev build`);
-    run('stage plugin', 'ditto', ['-x', '-k', archive, destination]);
-
-    if (!existsSync(join(destination, plugin.bundleName)))
-      fail(`${plugin.name}'s archive did not contain ${plugin.bundleName}.`);
-  }
-}
-
 /** Name the squatter on the dev port — guesswork costs the reader the
     diagnosis. */
 function devPortOwner(): string {
@@ -172,7 +143,6 @@ if (values.dist) {
     pnpm('Building UI', ['build'], { cwd: uiDir });
   }
 
-  stageBundledPlugins();
   configure(config);
   await stopApp();
   buildTarget(config, 'Plectrify', values.clean);
@@ -229,8 +199,6 @@ if (status === 'free') {
 } else {
   console.log(`==> Plectrify Vite dev server already running on :${DEV_SERVER_PORT}`);
 }
-
-stageBundledPlugins();
 
 configure(config);
 

@@ -51,8 +51,7 @@ Name: "vst3"; Description: "Install the Plectrify VST3 plug-in (run the same rig
 ; Vite filenames are content-hashed, so an upgrade must replace the UI tree
 ; instead of merging the new payload with assets left by an older release.
 Type: filesandordirs; Name: "{app}\ui"
-; Same reasoning for the shipped plugins: a bundle is a folder of many files,
-; and a new version's must replace the old one rather than be merged into it.
+; Older installers shipped plugins here; this one ships none.
 Type: filesandordirs; Name: "{app}\plugins"
 ; Deliberately NOT gated on the vst3 task: the app and the plugin share one
 ; engine and its session/state formats, so a version-skewed pair must be
@@ -64,11 +63,8 @@ Type: filesandordirs; Name: "{commoncf64}\VST3\Plectrify.vst3"
 [Files]
 Source: "{#StageDir}\Plectrify.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\ui\*"; DestDir: "{app}\ui"; Flags: ignoreversion recursesubdirs createallsubdirs
-; The plugins Plectrify ships (packaging/bundled-plugins.json; none in this
-; fork): inside {app}, on the app's own scan path, and removed with it.
-Source: "{#StageDir}\plugins\*"; DestDir: "{app}\plugins"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Plectrify itself as a VST3, for DAWs. Self-contained: the bundle carries its
-; own ui/ and plugins/ under Contents/Resources (see moduleResourceDir() in
+; own ui/ under Contents/Resources (see moduleResourceDir() in
 ; Source/app/AppPaths.h), because a Release binary has no source-tree fallback
 ; and must not depend on {app} existing. {commoncf64}\VST3 is the standard
 ; machine-wide VST3 folder every host scans; PrivilegesRequired=admin already
@@ -98,59 +94,18 @@ Name: "{group}\Plectrify"; Filename: "{app}\Plectrify.exe"
 Filename: "{tmp}\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft WebView2 Runtime..."; Flags: waituntilterminated; Check: not WebView2RuntimeInstalled
 Filename: "{tmp}\VC_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ Runtime..."; Flags: waituntilterminated
 Filename: "{app}\Plectrify.exe"; Description: "Launch Plectrify"; Flags: nowait postinstall skipifsilent
-; The in-app update's relaunch (see [Code]). The entry above never fires under
-; /SILENT, and the app that started this Setup has quit by now, so this is the
-; only way the player gets Plectrify back. runasoriginaluser is what the
-; postinstall entry gets by default and this one must ask for: Setup is
-; elevated, and an elevated Plectrify would run WebView2 as administrator and
-; own every file it writes into the profile. Keyed on the parameter rather
-; than on WizardSilent, so a silent deployment nobody is sitting at does not
-; launch the app. RestartApplications cannot do this — it relaunches only
-; programs that registered with Restart Manager, which JUCE does not.
-Filename: "{app}\Plectrify.exe"; Flags: nowait runasoriginaluser; Check: LaunchedByApp
 
 [UninstallDelete]
 ; User data intentionally lives outside {app} and is preserved on uninstall.
 ; That includes plugins and tones an older version downloaded into
 ; {commonappdata}\Plectrify. Deleting the folder by hand removes them.
 Type: filesandordirs; Name: "{app}\ui"
-; Ours, unlike {commonappdata}\Plectrify\plugins above: shipped with the app,
-; never the user's own install, so it goes when the app goes.
-Type: filesandordirs; Name: "{app}\plugins"
-; The Plectrify VST3 is ours by the same rule — installed by this setup, never
-; the user's own build — so it goes with the app. Only the bundle: the shared
-; {commoncf64}\VST3 folder belongs to every vendor on the machine.
+; The Plectrify VST3 was installed by this setup, so it goes with the app.
+; Only the bundle: the shared {commoncf64}\VST3 folder belongs to every vendor
+; on the machine.
 Type: filesandordirs; Name: "{commoncf64}\VST3\Plectrify.vst3"
 
 [Code]
-{ The in-app update (Source/update/UpdateInstaller.h). Plectrify downloads this
-  Setup, verifies it and runs it with /SILENT and /PLECTRIFYRELAUNCH=1, and the
-  two halves of the handshake live here.
-
-  First, Setup says when it is through the UAC prompt. Setup.exe runs
-  as-invoker and re-spawns itself elevated, so the prompt is Setup's own and the
-  app cannot see it being declined — a declined prompt is exit code 2 and
-  nothing on screen. InitializeSetup runs only in the elevated child, so a mutex
-  created here is the app's signal that the installation is actually going to
-  happen and it may quit. Inno's CreateMutex uses a null DACL, which is what
-  lets the non-elevated app open it.
-
-  Second, Setup waits for the app to be gone before it touches a file. JUCE's
-  single-instance lock is a named mutex held for the app's lifetime and
-  released only after its last write (audio_settings.xml, window.json), which
-  is exactly when the files may be replaced. CheckForMutexes opens each name as
-  given, so both the Global and the session-local spelling JUCE may have ended
-  up with are named. A standard user elevating with another account's password
-  cannot open the user's mutex, so there the wait falls through at once and
-  Setup's ordinary file-in-use handling is the fallback.
-
-  An ordinary interactive install — no parameter — does none of this. }
-
-function LaunchedByApp: Boolean;
-begin
-  Result := ExpandConstant('{param:PLECTRIFYRELAUNCH|0}') = '1';
-end;
-
 { Whether the WebView2 Runtime is installed, read the way Microsoft documents
   it: the Edge Update client key, per machine (in the 32-bit view, on every
   Windows) or per user, holding a version in `pv` other than 0.0.0.0. The
@@ -163,32 +118,4 @@ begin
   if RegQueryStringValue(HKLM32, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version)
      or RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) then
     Result := (Version <> '') and (Version <> '0.0.0.0');
-end;
-
-function InitializeSetup: Boolean;
-var
-  Waited: Integer;
-begin
-  Result := True;
-  if not LaunchedByApp then
-    Exit;
-
-  CreateMutex('Global\PlectrifyUpdateInProgress');
-
-  { Up to a minute: a quit is a second or two, and a plugin editor that will
-    not close is the only thing that makes it longer. Past that, racing the
-    exit would end on Inno's file-in-use box with the app already half gone,
-    so say what is happening and stop instead. }
-  Waited := 0;
-  while CheckForMutexes('Global\juceAppLock_Plectrify,Local\juceAppLock_Plectrify') and (Waited < 600) do
-  begin
-    Sleep(100);
-    Waited := Waited + 1;
-  end;
-
-  if CheckForMutexes('Global\juceAppLock_Plectrify,Local\juceAppLock_Plectrify') then
-  begin
-    SuppressibleMsgBox('Plectrify is still running. Close it, then run the update again.', mbError, MB_OK, IDOK);
-    Result := False;
-  end;
 end;

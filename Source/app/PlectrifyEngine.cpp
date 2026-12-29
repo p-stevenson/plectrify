@@ -131,7 +131,7 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
     const auto caps = host.capabilities();
     rack.setToolAvailability ({ caps.looper, caps.metronome, caps.outputLimiter });
 
-    // Before the first scan (the bundled one below): the standalone loads the
+    // Before the first scan: the standalone loads the
     // plugins a scan finds in a worker process, a DAW-hosted instance in its
     // own — see PluginScanWorker.h.
     pluginManager.setScanWorkerExecutable (host.pluginScanWorkerExecutable());
@@ -149,10 +149,6 @@ PlectrifyEngine::PlectrifyEngine (plectrify::HostServices& hostServices)
             juce::Logger::writeToLog ("Picture capture: " + who->name
                                       + " was open when Plectrify last closed unexpectedly; skipped from now on");
         }
-
-    // The shipped plugin has to be in the list on first launch: it is part of
-    // the installation, and nothing about it is the user's to opt into.
-    scanBundledPluginsIfNeeded();
 
     standby.setCallbacks ({
         [this] { enterLightStandby(); },
@@ -380,9 +376,6 @@ juce::WebBrowserComponent::Options PlectrifyEngine::registerEventListeners (juce
         // like the backup trio: the plugin declines the capability and drops
         // the work. The download itself is covered by the host's
         // blocksAutoStandby().
-        .withEventListener ("installUpdate",       onActivity ([this] (juce::var v) { if (host.capabilities().selfUpdate) host.handleInstallUpdate (v); }))
-        .withEventListener ("cancelUpdateInstall", onActivity ([this] (juce::var)   { if (host.capabilities().selfUpdate) host.handleCancelUpdateInstall(); }))
-        .withEventListener ("requestUpdateInstallState", [this] (juce::var) { host.handleRequestUpdateInstallState(); })
         // The setup wizard's own view of the audio stack. Asked for when it
         // opens and by its Refresh button; `rescan` re-enumerates the driver
         // families, which loads every ASIO driver on the machine and is far too
@@ -710,7 +703,6 @@ juce::var PlectrifyEngine::buildCapabilitiesState() const
     capabilities->setProperty ("metronome", caps.metronome);
     capabilities->setProperty ("outputLimiter", caps.outputLimiter);
     capabilities->setProperty ("backup", caps.backup);
-    capabilities->setProperty ("selfUpdate", caps.selfUpdate);
     capabilities->setProperty ("thumbnailBatch", caps.thumbnailBatch);
     return juce::var (capabilities);
 }
@@ -1857,18 +1849,6 @@ void PlectrifyEngine::handleCaptureModuleState (const juce::var& payload)
     emit ("moduleStateCaptured", juce::var (result));
 }
 
-juce::String PlectrifyEngine::findNamPluginId()
-{
-    const auto squashed = [] (juce::String name)
-    { return name.removeCharacters (" \t-_").toLowerCase(); };
-
-    for (const auto& type : pluginManager.getKnownPluginList().getTypes())
-        if (squashed (type.name) == "neuralampmodeler")
-            return type.createIdentifierString();
-
-    return {};
-}
-
 void PlectrifyEngine::handleApplyModuleState (const juce::var& payload)
 {
     // Fire-and-forget, like setParam: the truth comes back on the next
@@ -2716,45 +2696,6 @@ void PlectrifyEngine::addPluginFromDescription (const juce::PluginDescription& d
             // with it — so the window would only be in the way.
             if (openEditor)
                 safe->openEditorFor (nodeID);
-        });
-}
-
-void PlectrifyEngine::scanBundledPluginsIfNeeded()
-{
-    const auto bundled = PluginManager::getBundledPluginDirectory();
-
-    if (! bundled.isDirectory() || bundled.findChildFiles (juce::File::findFilesAndDirectories, false, "*.vst3").isEmpty())
-        return;
-
-    // Already in the cache: nothing to do, which is every launch but the first
-    // after an install or an update.
-    if (findNamPluginId().isNotEmpty())
-        return;
-
-    juce::FileSearchPath path;
-    path.add (bundled);
-
-    juce::WeakReference<PlectrifyEngine> safe (this);
-    pluginManager.scanAndAddPluginsAsync (
-        path,
-        [] (bool) {},
-        [safe]
-        {
-            juce::MessageManager::callAsync ([safe]
-            {
-                if (safe == nullptr)
-                    return;
-
-                safe->emitPluginsChanged();
-                safe->emitPluginScanChanged ("complete");
-                safe->emitAppInfo();
-
-                // The first-launch scan starts before the page can ask for
-                // anything, so a folder added while it ran was
-                // queued behind it — and only this hands the
-                // queue on.
-                safe->runQueuedScan();
-            });
         });
 }
 

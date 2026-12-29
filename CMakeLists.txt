@@ -395,9 +395,8 @@ if(APPLE)
 endif()
 
 # Deliberately not in PLECTRIFY_ENGINE_SOURCES: backing up and resetting the
-# per-user data root (HostCapabilities::backup) and installing an update from
-# inside the app (HostCapabilities::selfUpdate) are standalone-only features,
-# so the plugin neither offers nor compiles them.
+# per-user data root (HostCapabilities::backup) is a standalone-only feature, so
+# the plugin neither offers nor compiles it.
 target_sources(Plectrify PRIVATE
     ${PLECTRIFY_ENGINE_SOURCES}
     Source/app/Main.cpp
@@ -405,9 +404,7 @@ target_sources(Plectrify PRIVATE
     Source/app/WindowLookAndFeel.cpp
     Source/backup/AppReset.cpp
     Source/backup/BackupArchive.cpp
-    Source/backup/SafetyCopies.cpp
-    Source/update/UpdateInstaller.cpp
-    Source/update/UpdateManifest.cpp)
+    Source/backup/SafetyCopies.cpp)
 
 # ---------------------------------------------------------------------------
 # Build provenance for the About dialog's diagnostics: commit, dirty flag and
@@ -467,7 +464,6 @@ function(plectrify_configure_target target)
         Source/captures
         Source/plugins
         Source/rackui
-        Source/update
         "${PLECTRIFY_BUILD_INFO_DIR}")
 
     # Windows-only build switches. None of these may leak onto other
@@ -527,13 +523,6 @@ function(plectrify_configure_target target)
         # (scripts/run.macos.ts stages it). The same fallback is what lets a
         # Debug plugin build run with no staging at all.
         $<$<CONFIG:Debug>:PLECTRIFY_UI_DIST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/dist">
-        # Debug-only: where the shipped plugins would be. A release stages them
-        # beside the executable (inside the bundle on macOS); a Debug build has no
-        # such layout, so it looks here instead — drop NeuralAmpModeler.vst3 into
-        # third_party/plugins/ to exercise what a shipped install actually has.
-        # Gitignored like the rest of third_party/, and simply absent otherwise, in
-        # which case the dev loop finds whatever is installed on the machine.
-        $<$<CONFIG:Debug>:PLECTRIFY_BUNDLED_PLUGIN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/third_party/plugins">
         JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:${target},JUCE_PRODUCT_NAME>"
         JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:${target},JUCE_VERSION>")
 
@@ -542,7 +531,6 @@ function(plectrify_configure_target target)
         juce::juce_audio_processors      # plugin hosting + AudioProcessorGraph
         juce::juce_audio_devices
         juce::juce_gui_extra
-        juce::juce_cryptography          # SHA256 for asset pins, RSAKey for manifest signatures
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -678,131 +666,6 @@ plectrify_configure_target(PlectrifyPlugin)
 # on exactly that.
 if (WIN32)
     target_link_options(PlectrifyPlugin_VST3 PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
-endif()
-
-# ---------------------------------------------------------------------------
-# Neural Amp Modeler for Linux (Source/namplugin/). Upstream's plugin is built on
-# iPlug2, which has no Linux target, so on Linux the same DSP is wrapped in a JUCE VST3
-# of our own. It is a separate plugin with no engine sources, built
-# here only so one configure produces everything a Linux release stages.
-#
-# The DSP is fetched at exactly the commits NAM v0.7.15 pins as submodules, as
-# hash-checked archives (no submodule recursion, nothing floating). SOURCE_SUBDIR
-# names a directory that does not exist so FetchContent only unpacks: their own
-# CMakeLists build test tools we have no use for.
-#
-# PRODUCT_NAME is upstream's PLUG_NAME on purpose: patches and the drawer find
-# NAM by name, so this is the name that makes both work unchanged. Manufacturer and class id are ours.
-# ---------------------------------------------------------------------------
-if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    FetchContent_Declare(NeuralAmpModelerCore
-        URL      https://github.com/sdatkinson/NeuralAmpModelerCore/archive/9c7b185de346fe0725dea537bcee4bc38b5bb6d6.tar.gz
-        URL_HASH SHA256=e10ab1f1bb3b28623508c26cd143c8f10bdd5571b3cf725c56c70dc67cde3398
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-        SOURCE_SUBDIR plectrify-unpack-only)
-    FetchContent_Declare(AudioDSPTools
-        URL      https://github.com/sdatkinson/AudioDSPTools/archive/0827c6c2fc0deced568536142ea86f189e0b98a1.tar.gz
-        URL_HASH SHA256=2557d2ee58481b1bafa63e528b9c6f2b2ae67adb2f55e2c1d13c90ea99b420d5
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-        SOURCE_SUBDIR plectrify-unpack-only)
-    FetchContent_Declare(Eigen
-        URL      https://gitlab.com/libeigen/eigen/-/archive/ed8cda3ce4cb9d12640f9236fed968655a93b604/eigen-ed8cda3ce4cb9d12640f9236fed968655a93b604.tar.gz
-        URL_HASH SHA256=64a7514025aafeaa8c613870f3cd395fb98b8687fe3d2b64b1392fba59c4d9e2
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-        SOURCE_SUBDIR plectrify-unpack-only)
-    FetchContent_MakeAvailable(NeuralAmpModelerCore AudioDSPTools Eigen)
-
-    juce_add_plugin(PlectrifyNam
-        PRODUCT_NAME "NeuralAmpModeler"
-        COMPANY_NAME "60 Cycle"
-        BUNDLE_ID io.github.60cycle.plectrify.nam
-        VERSION      "0.7.15"
-        FORMATS VST3
-        PLUGIN_MANUFACTURER_CODE Plct
-        PLUGIN_CODE Pnam
-        VST3_CATEGORIES Fx Distortion
-        IS_SYNTH FALSE
-        NEEDS_MIDI_INPUT FALSE
-        NEEDS_MIDI_OUTPUT FALSE
-        IS_MIDI_EFFECT FALSE
-        COPY_PLUGIN_AFTER_BUILD FALSE
-        VST3_AUTO_MANIFEST FALSE)
-    juce_generate_juce_header(PlectrifyNam)
-
-    # NAM's own DSP as an OBJECT library whose objects go straight into the
-    # VST3 module. Not merely into PlectrifyNam: that is JUCE's shared-code
-    # *static* library, and NAM registers its model architectures (WaveNet,
-    # LSTM, ...) from static initialisers nothing references — so the linker
-    # drops them from an archive and every capture then fails to load with
-    # "No config parser registered for architecture".
-    file(GLOB PLECTRIFY_NAM_CORE_SOURCES CONFIGURE_DEPENDS
-        "${neuralampmodelercore_SOURCE_DIR}/NAM/*.cpp"
-        "${neuralampmodelercore_SOURCE_DIR}/NAM/wavenet/*.cpp")
-    add_library(PlectrifyNamDsp OBJECT
-        Source/namplugin/ToneStack.cpp
-        ${PLECTRIFY_NAM_CORE_SOURCES}
-        "${audiodsptools_SOURCE_DIR}/dsp/dsp.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/ImpulseResponse.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/NoiseGate.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/RecursiveLinearFilter.cpp"
-        "${audiodsptools_SOURCE_DIR}/dsp/wav.cpp")
-    set_target_properties(PlectrifyNamDsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-    # NeuralAmpModelerCore is C++20; none of these targets shares sources with
-    # the C++17 engine, so they can simply have their own standard. That has to
-    # include JUCE's VST3 wrapper target: it compiles JUCE headers into the same
-    # module, and std::atomic<float> is a different type under C++17 and C++20,
-    # which made every JUCE parameter class an ODR violation at link time.
-    target_compile_features(PlectrifyNam_VST3 PRIVATE cxx_std_20)
-
-    # No STB_GNU_UNIQUE symbols, so two copies of this module can share a
-    # process. GCC marks every function-local static of an inline function
-    # (NAM's ConfigParserRegistry::instance(), JUCE's singletons) as unique,
-    # and the dynamic loader then binds every loaded copy of the library to the
-    # *first* copy's object. A second NeuralAmpModeler.so — another
-    # installation's bundled copy, which the shared scan cache can name
-    # (the .deb's /opt one beside a dev tree's, or the standalone's beside
-    # the DAW plugin's) — then registered its architectures into the first
-    # copy's registry, whose duplicate check throws from a static
-    # initialiser: an uncaught exception inside dlopen, and the host aborts.
-    # Only a copy built with this flag is safe beside another, so two builds
-    # predating it still collide. GCC only; Clang emits none.
-    foreach(nam_target PlectrifyNam PlectrifyNamDsp PlectrifyNam_VST3)
-        target_compile_options(${nam_target} PRIVATE $<$<CXX_COMPILER_ID:GNU>:-fno-gnu-unique>)
-    endforeach()
-
-    foreach(nam_target PlectrifyNam PlectrifyNamDsp)
-        target_compile_features(${nam_target} PRIVATE cxx_std_20)
-        target_include_directories(${nam_target} PRIVATE Source/namplugin)
-        # Third-party headers: SYSTEM, so our warning flags do not judge them.
-        target_include_directories(${nam_target} SYSTEM PRIVATE
-            "${neuralampmodelercore_SOURCE_DIR}"
-            "${audiodsptools_SOURCE_DIR}"
-            "${neuralampmodelercore_SOURCE_DIR}/Dependencies/nlohmann"
-            "${eigen_SOURCE_DIR}")
-        # Upstream's own build switch (NeuralAmpModeler-win.props).
-        target_compile_definitions(${nam_target} PRIVATE NAM_ENABLE_A2_FAST)
-        # Optimised in every configuration. A model is Eigen maths that is many
-        # times slower at -O0 with Eigen's asserts on, so a Debug NAM — which
-        # is what the dev loop stages — crackled at any playable buffer size.
-        # This is third-party DSP nobody steps through; Debug is for our code.
-        target_compile_options(${nam_target} PRIVATE $<$<CONFIG:Debug>:-O2>)
-        target_compile_definitions(${nam_target} PRIVATE $<$<CONFIG:Debug>:EIGEN_NO_DEBUG>)
-    endforeach()
-
-    target_sources(PlectrifyNam PRIVATE
-        Source/namplugin/NamPluginProcessor.cpp
-        Source/namplugin/NamPluginEditor.cpp)
-    target_sources(PlectrifyNam_VST3 PRIVATE $<TARGET_OBJECTS:PlectrifyNamDsp>)
-    target_compile_definitions(PlectrifyNam PRIVATE
-        JUCE_USE_CURL=0
-        JUCE_WEB_BROWSER=0
-        JUCE_VST3_CAN_REPLACE_VST2=0)
-    target_link_libraries(PlectrifyNam PRIVATE
-        juce::juce_audio_utils
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags)
 endif()
 
 # Focused synthetic-signal coverage for the tuner DSP. This remains a separate
@@ -1202,24 +1065,4 @@ if (BUILD_TESTING)
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.BackgroundImages COMMAND PlectrifyBackgroundTests)
 
-    # The rules behind installing an update from inside the app: what a release
-    # manifest must say before its installer is downloaded, which version
-    # counts as newer, and the command line the installer is run with. Pure
-    # functions — the network, the disk and the process live in
-    # UpdateInstaller, which is not under test here.
-    juce_add_console_app(PlectrifyUpdateManifestTests PRODUCT_NAME "Plectrify Update Manifest Tests")
-    juce_generate_juce_header(PlectrifyUpdateManifestTests)
-    target_sources(PlectrifyUpdateManifestTests PRIVATE
-        Source/update/UpdateManifest.cpp
-        Tests/update/UpdateManifestTests.cpp)
-    target_include_directories(PlectrifyUpdateManifestTests PRIVATE Source/update)
-    target_compile_definitions(PlectrifyUpdateManifestTests PRIVATE
-        JUCE_USE_CURL=0
-        JUCE_WEB_BROWSER=0)
-    target_link_libraries(PlectrifyUpdateManifestTests PRIVATE
-        juce::juce_core
-        PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags)
-    add_test(NAME Plectrify.UpdateManifest COMMAND PlectrifyUpdateManifestTests)
 endif()

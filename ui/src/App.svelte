@@ -431,11 +431,15 @@
   <SetupWizard {engine} {status} {appInfo} onDone={closeSetup} />
 {/if}
 
-<StandbyOverlay {status} onWake={() => engine.standbyCommand('wake')} onReport={openInfoPanel} />
+<StandbyOverlay
+  {status}
+  onWake={() => engine.standbyCommand('wake')}
+  onShowDetails={openInfoPanel}
+/>
 
 <!-- App level: every writer goes through the same engine, so one notice covers
      rigs, patches, settings and the session autosave alike. -->
-<PersistenceNotice {status} onReport={openInfoPanel} />
+<PersistenceNotice {status} onShowDetails={openInfoPanel} />
 
 <!-- App level: auto level acts on the whole chain at once, and says so once. -->
 {#if autoLevel.result}
@@ -452,7 +456,6 @@
      that float over everything. -->
 <UpdateNotice
   {engine}
-  capabilities={caps}
   dismissedVersion={appSettings.updateDismissedVersion}
   onDismiss={(version) => engine.setAppSettings({ updateDismissedVersion: version })}
 />

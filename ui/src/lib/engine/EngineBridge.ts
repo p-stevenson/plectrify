@@ -23,7 +23,6 @@ import type {
 import type { BackupState, SafetyCopy } from './backup';
 import type { PluginThumbnailState, ThumbnailFailure } from './pluginThumbnails';
 import type { PluginFormat } from './legacyPlugins';
-import type { UpdateInstallState } from './updateInstall';
 
 import type { LookChange, UnusedCardPictures } from './moduleAppearance';
 import type { BackgroundImagesEvent, CustomBackground, SpectrumFrame } from './rackBackground';
@@ -410,9 +409,6 @@ export interface EngineBridge {
       scan was interrupted while loading them). Replays the last known list.
       Returns an unsubscribe function. */
   subscribeBlacklistedPlugins(listener: (entries: BlacklistedPlugin[]) => void): () => void;
-  /** Ask the engine to re-push the blacklist — same dropped-while-occluded
-      reasoning as refreshAppInfo. */
-  refreshBlacklistedPlugins(): void;
   /** Clear `paths` from the blacklist — the whole list when omitted — and
       rescan, so the plugins are retried straight away. Refused (silently, with
       a corrective push of the unchanged list) while a scan is running. */
@@ -612,26 +608,6 @@ export interface EngineBridge {
   /** Subscribe to the progress and outcome of the three calls above. Returns
       an unsubscribe function. */
   subscribeBackup(listener: (state: BackupState) => void): () => void;
-
-  /** Download the newest release's installer, verify it against the release
-      manifest, run it silently and quit so it can replace the files; the
-      installer relaunches the new version when it is done.
-
-      Windows and macOS standalone only (HostCapabilities.selfUpdate). Fire-and-forget
-      rather than a promise, like the backups: a download runs for a minute
-      or more, far past the bridge's request deadline, so the run reports on
-      subscribeUpdateInstall instead. The engine refuses while a Plectrify
-      plugin runs in another app (which holds the files the update replaces);
-      a declined UAC prompt comes
-      back as `idle`, not as a failure. Ignored while a run is in flight. */
-  installUpdate(): void;
-  /** Stop a download in progress; the state returns to idle. Nothing to cancel
-      once the installer has been started. */
-  cancelUpdateInstall(): void;
-  /** Subscribe to the run's state. Replays the last known state, so a page
-      reloaded mid-download picks it up where it stands. Returns an
-      unsubscribe function. */
-  subscribeUpdateInstall(listener: (state: UpdateInstallState) => void): () => void;
 
   /** Update application preferences. These are persisted independently of
       rigs and the working session. */

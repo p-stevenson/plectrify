@@ -69,14 +69,14 @@
  */
 import { createHash } from 'node:crypto';
 import {
-  chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
+  copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail,
-  fstCommitOf, pinnedDependencyCommit, pnpm, run, sha256File,
+  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, capture, fail,
+  fstCommitOf, pinnedDependencyCommit, pnpm, run,
 } from './shared.ts';
 import {
   appPath,
@@ -346,62 +346,6 @@ function signArgs(): string[] {
     : ['--force', '--options', 'runtime', '--timestamp', '--sign', identity];
 }
 
-/** Stage the plugins Plectrify ships (packaging/bundled-plugins.json) into
-    Contents/Resources/plugins — inside the bundle, and therefore inside the
-    signature seal, which is why it happens before codesign like everything else
-    staged here.
-
-    Downloaded and hash-checked rather than rebuilt. Extraction keeps the bundle's permission bits and symlinks —
-    ditto rather than `unzip`, since a mac VST3's Mach-O has to stay executable
-    and a framework's Versions/Current has to stay a link, or the plugin hashes
-    fine and refuses to load. */
-function stageBundledPlugins(destination: string): void {
-  const plugins = bundledPluginsFor('macos-arm64');
-  if (plugins.length === 0) return;
-
-  // Same cache the Windows release uses, and gitignored for the same reason:
-  // a pinned download is worth keeping between runs and worth nobody's commit.
-  const cacheRoot = join(ROOT, '.release-cache');
-  mkdirSync(destination, { recursive: true });
-  mkdirSync(cacheRoot, { recursive: true });
-
-  for (const plugin of plugins) {
-    console.log(`==> Staging ${plugin.name} ${plugin.version}`);
-    const archive = join(cacheRoot, `${plugin.id}-${plugin.version}-macos-arm64.zip`);
-    if (!existsSync(archive)) run('download plugin', 'curl', ['-fsSL', '-o', archive, plugin.asset.url]);
-
-    const actual = sha256File(archive);
-    if (actual !== plugin.asset.sha256.toLowerCase()) {
-      fail(
-        `SHA-256 mismatch for ${plugin.name}. Expected ${plugin.asset.sha256}, got ${actual}. ` +
-          'If the build legitimately changed, update packaging/bundled-plugins.json.',
-      );
-    }
-
-    run('extract plugin', 'ditto', ['-x', '-k', archive, destination]);
-
-    const bundle = join(destination, plugin.bundleName);
-    if (!existsSync(bundle))
-      fail(`${plugin.name}'s archive did not contain ${plugin.bundleName}.`);
-
-    // The pinned archive records no Unix modes at all, so ditto extracts the
-    // Mach-O 0644. dyld will dlopen a bundle without +x today, but nothing
-    // shipped should lean on that leniency — and whatever sits under
-    // Contents/MacOS is executable by definition, so the bit is restored from
-    // that knowledge rather than from metadata the archive failed to carry.
-    const machODir = join(bundle, 'Contents/MacOS');
-    if (existsSync(machODir))
-      for (const binary of readdirSync(machODir)) chmodSync(join(machODir, binary), 0o755);
-
-    // Signed as part of the app: a nested bundle has to be sealed before its
-    // container, and the deep sign the app gets below does not reach an
-    // unsigned one that arrived after it. Ad-hoc is enough for loading, so in
-    // --ad-hoc mode that is exactly what it gets; a notarized build carries the
-    // same identity as its container.
-    run('Codesigning ' + plugin.name, 'codesign', [...signArgs(), bundle]);
-  }
-}
-
 // --- Stage the bundle's documents, then the UI (all before signing) ----------
 const resources = join(app, 'Contents/Resources');
 const sourceArchiveName = `Plectrify-${version}-source.zip`;
@@ -447,7 +391,6 @@ Corresponding source: ${sourceArchiveName}
 `,
 );
 stageUiIntoBundle(CONFIG);
-stageBundledPlugins(join(resources, 'plugins'));
 
 // --- Sign, package, notarize, staple ----------------------------------------
 // Everything staged above sits inside the seal; nothing may touch the bundle
@@ -463,10 +406,9 @@ const outputDir = join(ROOT, 'artifacts');
 mkdirSync(outputDir, { recursive: true });
 
 // --- The plugins, made self-contained and sealed on their own ----------------
-// A Release binary has no source-tree fallback (the PLECTRIFY_UI_DIST_DIR /
-// PLECTRIFY_BUNDLED_PLUGIN_DIR compile symbols are Debug-only), so each
-// bundle carries its own copy of the UI and the shipped plugins under
-// Contents/Resources — the layout moduleResourceDir() resolves. Same rule as
+// A Release binary has no source-tree fallback (the PLECTRIFY_UI_DIST_DIR
+// compile symbol is Debug-only), so each bundle carries its own copy of the UI
+// under Contents/Resources — the layout moduleResourceDir() resolves. Same rule as
 // the Windows installer's vst3 staging: a plugin loaded by a DAW must not
 // depend on where, or whether, the standalone is installed.
 //
@@ -487,7 +429,6 @@ for (const plugin of [
   mkdirSync(join(pkgStage, plugin.root), { recursive: true });
   run(`Staging ${plugin.bundle}`, 'ditto', [plugin.built, staged]);
   cpSync(join(uiDir, 'dist'), join(staged, 'Contents/Resources/ui'), { recursive: true });
-  stageBundledPlugins(join(staged, 'Contents/Resources/plugins'));
   run(`Codesigning ${plugin.bundle}`, 'codesign', [
     '--entitlements', join(ROOT, 'cmake/Plectrify.entitlements'),
     ...signArgs(),

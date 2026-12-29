@@ -27,8 +27,8 @@ namespace plectrify
        #endif
     }
 
-    /** Where this build's read-only resources are staged — the served ui/ and
-        the bundled plugins/ — resolved from the running module, so the same
+    /** Where this build's read-only resources are staged — the served ui/ —
+        resolved from the running module, so the same
         expression serves the standalone app and a VST3 plugin build.
 
         macOS: <bundle>/Contents/Resources. currentApplicationFile walks up

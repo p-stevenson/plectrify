@@ -13,7 +13,7 @@
 # directly rather than through `pnpm release`, which would add --pre-release on
 # Windows. So nothing is tagged, nothing reaches the GitHub release or the APT
 # repository, and no secret is needed. A CI build would not do instead: it is
-# Debug, which serves its UI and bundled plugins from the runner's source tree.
+# Debug, which serves its UI from the runner's source tree.
 #
 # --skip-tests because ci.yml runs the full gate on the same pull request; this
 # workflow only turns the commit into something that can be installed. The

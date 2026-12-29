@@ -219,12 +219,6 @@ plectrify::HostCapabilities PlectrifyAudioProcessor::capabilities() const
     // one instance and one session: the standalone.
     caps.backup = false;
 
-    // The in-app update: it ends by quitting the process to let the installer
-    // replace the files, and the process here is the DAW — which also has the
-    // very bundle the installer would replace loaded. The notice keeps its
-    // "Download" button, which opens the release page in the browser.
-    caps.selfUpdate = false;
-
     // Capturing every plugin's picture opens editors one after another inside
     // this process, and a plugin whose editor crashes takes the DAW and the
     // unsaved session with it. A picture a user takes by opening an editor

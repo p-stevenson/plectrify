@@ -89,11 +89,6 @@ import {
   type PluginThumbnailState,
   type ThumbnailFailure,
 } from './pluginThumbnails';
-import {
-  IDLE_UPDATE_INSTALL,
-  reduceUpdateInstallState,
-  type UpdateInstallState,
-} from './updateInstall';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
@@ -572,10 +567,6 @@ export class JuceEngine implements EngineBridge {
       and after every restore. */
   private safetyCopies: SafetyCopy[] = [];
   private safetyCopyListeners = new Set<(copies: SafetyCopy[]) => void>();
-  // The in-app update's stream, same shape: a download outlives a page reload,
-  // so the last state replays to a late subscriber and is asked for on boot.
-  private updateInstall: UpdateInstallState = { ...IDLE_UPDATE_INSTALL };
-  private updateInstallListeners = new Set<(state: UpdateInstallState) => void>();
   /** Set the moment a restore is asked for and never cleared: from here on the
       files under this page belong to the archive, and everything it holds in
       memory is the *previous* installation. Both persistence paths check it. */
@@ -906,7 +897,6 @@ export class JuceEngine implements EngineBridge {
       this.safetyCopies = parseSafetyCopies(data);
       for (const listener of this.safetyCopyListeners) listener(this.safetyCopies);
     });
-    b?.addEventListener('updateInstallState', (data) => this.onUpdateInstallState(data));
     b?.addEventListener('looperSessionSaved', (data) => this.onLooperSessionSaved(data));
     b?.addEventListener('looperSessionLoaded', (data) => this.resolvePending(data));
 
@@ -923,10 +913,6 @@ export class JuceEngine implements EngineBridge {
     // Anything the backupState stream owes a page that was not there to hear
     // it: a reset the launch could not finish.
     b?.emitEvent('requestBackupState', {});
-    // Likewise an update download this page was not there for — a reload mid-
-    // download (dev HMR, a WebView recovery) must come back to its progress
-    // bar, not to the offer that started it.
-    b?.emitEvent('requestUpdateInstallState', {});
     // The input probe lives in the engine and outlives this document, so a page
     // reloaded (dev HMR, a WebView recovery) while the wizard's input step was
     // open would leave it metering every channel for nobody. Nothing here ever
@@ -2315,10 +2301,6 @@ export class JuceEngine implements EngineBridge {
     return () => this.blacklistListeners.delete(listener);
   }
 
-  refreshBlacklistedPlugins(): void {
-    backend()?.emitEvent('requestPluginBlacklist', {});
-  }
-
   retryBlacklistedPlugins(paths?: string[]): void {
     // No optimistic clear: the engine answers with the list it actually holds,
     // which is the unchanged one when a running scan refuses the retry.
@@ -2647,27 +2629,6 @@ export class JuceEngine implements EngineBridge {
     this.backupListeners.add(listener);
     listener(this.backup);
     return () => this.backupListeners.delete(listener);
-  }
-
-  installUpdate(): void {
-    // Flush the working session first: the run ends with the engine quitting
-    // the app, and an autosave still on its debounce would be lost with it.
-    void this.flushSessionSave().then(() => backend()?.emitEvent('installUpdate', {}));
-  }
-
-  cancelUpdateInstall(): void {
-    backend()?.emitEvent('cancelUpdateInstall', {});
-  }
-
-  subscribeUpdateInstall(listener: (state: UpdateInstallState) => void): () => void {
-    this.updateInstallListeners.add(listener);
-    listener(this.updateInstall);
-    return () => this.updateInstallListeners.delete(listener);
-  }
-
-  private onUpdateInstallState(data: unknown): void {
-    this.updateInstall = reduceUpdateInstallState(this.updateInstall, data);
-    for (const listener of this.updateInstallListeners) listener(this.updateInstall);
   }
 
   private onBackupState(data: unknown): void {

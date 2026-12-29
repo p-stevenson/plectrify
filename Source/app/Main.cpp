@@ -28,8 +28,7 @@ public:
     // it that instance's window and exit, so it waits for the other to be
     // gone instead (waitForResettingInstance()) — and a plugin-scan worker,
     // which exists precisely because the app is running.
-    // The same holds for the relaunch after a Linux update (UpdateInstaller.h).
-    bool moreThanOneInstanceAllowed() override          { return isRelaunchAfterReset() || isRelaunchAfterUpdate() || isScanWorker(); }
+    bool moreThanOneInstanceAllowed() override          { return isRelaunchAfterReset() || isScanWorker(); }
 
     void initialise (const juce::String& commandLine) override
     {
@@ -47,15 +46,6 @@ public:
             "Plectrify " + getApplicationVersion() + " starting"));
         juce::Logger::setCurrentLogger (logger.get());
         plectrify::installCrashHandler();
-
-        // The old version is still up after half a minute: it did not quit
-        // after its update after all, so there is nothing to take over from.
-        if (isRelaunchAfterUpdate() && ! waitForResettingInstance())
-        {
-            juce::Logger::writeToLog ("Update: the previous instance did not quit; not starting a second one");
-            quit();
-            return;
-        }
 
         if (isRelaunchAfterReset() && ! waitForResettingInstance())
         {
@@ -300,11 +290,6 @@ private:
     static bool isRelaunchAfterReset()
     {
         return getCommandLineParameterArray().contains (plectrify::reset::relaunchFlag);
-    }
-
-    static bool isRelaunchAfterUpdate()
-    {
-        return getCommandLineParameterArray().contains (plectrify::update::linuxRelaunchFlag);
     }
 
     static bool isScanWorker()

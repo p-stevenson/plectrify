@@ -3,18 +3,14 @@ description: Something in Plectrify is broken or behaves unexpectedly.
 title: '[Bug]: '
 labels: ['bug']
 
-# Field ids are also the query-parameter names Plectrify uses to prefill this form
-# (see ui/src/features/about/issueReport.ts). Renaming an id silently breaks the
-# prefill — the parameter is simply ignored, with no error anywhere.
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for taking the time to report this.
 
-        If you got here from **Setup → About & feedback → Report a bug**, the
-        Diagnostics box below is already filled in. Otherwise please paste it —
-        it is the difference between a report we can act on and one we cannot.
+        Copy the Diagnostics report from **Info & stats** in the app and paste it
+        below.
 
   - type: textarea
     id: what

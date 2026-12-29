@@ -1,4 +1,0 @@
-{
-  "_note": "PLUGINS PLECTRIFY SHIPS, as opposed to ones it offers. This fork ships none: Neural Amp Modeler, the one plugin upstream bundles as a prebuilt download, is left out, and is installed by hand when wanted. An empty list means the dev loop and the release scripts fetch and stage nothing.",
-  "plugins": []
-}

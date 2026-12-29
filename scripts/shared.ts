@@ -6,7 +6,7 @@
  */
 import { spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEV_SERVER_URL } from './devServer.ts';
@@ -306,104 +306,4 @@ export const TEST_TARGETS = [
   'PlectrifyStaleScanEntriesTests',
   'PlectrifyPluginThumbnailTests',
   'PlectrifyBackgroundTests',
-  'PlectrifyUpdateManifestTests',
 ] as const;
-
-/** A plugin Plectrify ships inside the installer (packaging/bundled-plugins.json). */
-export interface BundledPlugin {
-  id: string;
-  name: string;
-  version: string;
-  licenseId: string;
-  licenseUrl: string;
-  projectUrl: string;
-  sourceUrl: string;
-  builtFromSource?: boolean;
-  /** The .vst3 the archive is expected to contain, checked after extraction. */
-  bundleName: string;
-  assets: Record<string, { url: string; sha256: string; downloadBytes?: number }>;
-}
-
-function readBundledPlugins(): BundledPlugin[] {
-  const path = join(ROOT, 'packaging', 'bundled-plugins.json');
-  return (JSON.parse(readFileSync(path, 'utf8')) as { plugins?: BundledPlugin[] }).plugins ?? [];
-}
-
-/** The shipped plugins that have no build for a platform yet. The dev loop asks
-    this so it can say what is missing and carry on, where a release must refuse
-    (see bundledPluginsFor). Linux is the case it exists for: Neural Amp
-    Modeler's iPlug2 source has no Linux VST3 target. */
-export function bundledPluginsMissingFor(platformSlug: string): BundledPlugin[] {
-  return readBundledPlugins().filter((plugin) => !plugin.assets?.[platformSlug]?.url);
-}
-
-/** The shipped-plugin manifest, for the platform a release is being built on.
-
-    These are part of the application, and the only thing a release script needs
-    is a pinned URL and hash to stage from. */
-export function bundledPluginsFor(
-  platformSlug: string,
-  /** Ids the caller stages some other way (Linux builds Neural Amp Modeler
-      in-tree) or has already decided to do without. */
-  exclude: readonly string[] = [],
-): (BundledPlugin & {
-  asset: { url: string; sha256: string; downloadBytes?: number };
-})[] {
-  const wanted = readBundledPlugins().filter((plugin) => !exclude.includes(plugin.id));
-  return wanted.map((plugin) => {
-    const asset = plugin.assets?.[platformSlug];
-    // A shipped plugin with no build for this platform is not a smaller
-    // release, it is a broken one: the app assumes it is there. Refuse rather
-    // than produce an installer that looks complete.
-    if (!asset?.url || !asset.sha256)
-      fail(`${plugin.id} has no ${platformSlug} asset in packaging/bundled-plugins.json.`);
-    return { ...plugin, asset };
-  });
-}
-
-/** Download and verify the shipped plugins' archives for a platform, returning
-    each with the local path of its (hash-checked) archive.
-
-    Shared by the release scripts and the dev loops on purpose: a Debug tree has
-    no installer to stage from. Staging the same pinned archive
-    the installer uses is what makes the dev loop match a shipped install.
-
-    Extraction is left to the caller: the two platforms need different tools
-    (tar.exe on Windows; ditto on macOS, which preserves the permission bits and
-    symlinks a signed bundle cannot survive without). */
-export function fetchBundledPluginArchives(
-  platformSlug: string,
-  exclude: readonly string[] = [],
-): {
-  plugin: ReturnType<typeof bundledPluginsFor>[number];
-  archive: string;
-}[] {
-  const plugins = bundledPluginsFor(platformSlug, exclude);
-  if (plugins.length === 0) return [];
-
-  const cacheRoot = join(ROOT, '.release-cache');
-  mkdirSync(cacheRoot, { recursive: true });
-
-  return plugins.map((plugin) => {
-    const archive = join(cacheRoot, `${plugin.id}-${plugin.version}-${platformSlug}.zip`);
-
-    if (!existsSync(archive)) {
-      console.log(`==> Downloading ${plugin.name} ${plugin.version}`);
-      run('download plugin', 'curl', ['-fsSL', '-o', archive, plugin.asset.url]);
-    }
-
-    const actual = sha256File(archive);
-    if (actual !== plugin.asset.sha256.toLowerCase()) {
-      // Never silently re-fetch: the pin is what makes a downloaded binary
-      // equivalent to one we built, and a mismatch is the case it exists for.
-      rmSync(archive, { force: true });
-      fail(
-        `SHA-256 mismatch for ${plugin.name}. Expected ${plugin.asset.sha256}, got ${actual}. ` +
-          'The cached copy has been discarded; if the build legitimately changed, update ' +
-          'packaging/bundled-plugins.json.',
-      );
-    }
-
-    return { plugin, archive };
-  });
-}

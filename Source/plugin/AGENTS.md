@@ -44,7 +44,7 @@ host for a *size* and nothing more, so a left or top drag could not hold the
 opposite edge still — with the corner the one visible affordance. The plugin's
 WebView2 profile is `WebView2-Plugin`, never the app's — two processes must
 not share a profile lock. `moduleResourceDir()` in `AppPaths.h` is what lets
-`provideUiResource` and the bundled-plugin directory resolve inside either the
+`provideUiResource` resolve inside either the
 exe's folder or a plugin bundle's `Contents/Resources` (`.vst3` and
 `.component` alike).
 
@@ -83,10 +83,7 @@ a DAW session's rack rides its project document instead — so Back up would
 archive rigs and settings this instance is not playing, and Restore would
 replace them under every other Plectrify in the session at once, mid-render,
 with no way to tell the other editors what happened. It belongs where there is
-one instance and one session. And the **in-app update** (`selfUpdate`), because
-it ends by quitting the process to let the installer replace the files, and
-the process is the DAW — which also has the very bundle the installer replaces
-loaded; the notice keeps its browser "Download" button there. The tuner remains.
+one instance and one session. The tuner remains.
 
 Declining a tool takes its **node out of the chain**, not just its panel off the
 screen: `RackProcessor::setToolAvailability` is called from the engine's
@@ -100,8 +97,8 @@ a panic control every host owes the player.
 
 ## Packaging and what is still to come
 
-Both release pipelines ship the plugin self-contained (`ui/` + the bundled NAM
-in `Contents/Resources`): the Windows installer behind a default-on task into
+Both release pipelines ship the plugin self-contained (`ui/` in
+`Contents/Resources`): the Windows installer behind a default-on task into
 `{commoncf64}\VST3`, the mac artifact as one installer pkg that always
 installs every build — app to `/Applications`, sealed `Plectrify.vst3` to the
 machine-wide `/Library/Audio/Plug-Ins/VST3`, sealed `Plectrify.component` to

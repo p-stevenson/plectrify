@@ -29,12 +29,7 @@
 
 <!-- The hero shot: full width and flush left, like everything else on this
      page. A centred hero would put the one centred element directly under a
-     left-aligned masthead.
-
-     One image, not a <picture> pair. The app has a light theme too, but the
-     shot is of the dark one and a <source media="(prefers-color-scheme: light)">
-     needs a second file to point at; add Assets/screenshot-rack-light.png and
-     the two <source> lines together if that shot is ever taken. -->
+     left-aligned masthead. -->
 
 <img src="Assets/screenshot-rack.png" alt="The Plectrify rack: a wah into two parallel amp lanes, then a multi-effect and a reverb, with the module drawer open below" width="100%">
 
@@ -122,10 +117,9 @@ The [docs](https://plectrify.com/docs) go into more detail.
 
 ## Feedback and bugs
 
-Open an [issue](https://github.com/60cycle/plectrify/issues) or say hi on
-[Discord](https://discord.gg/dxQBanJr2X). For bugs the fastest route is in the
-app: **Report a bug** opens GitHub's form pre-filled with an environment report
-(build, machine, audio device, plugin chain, never rig names or file paths).
+For the original Plectrify, open an [issue](https://github.com/60cycle/plectrify/issues) or say hi
+on [Discord](https://discord.gg/dxQBanJr2X). Don't report a problem from this fork there without
+checking that the original has it too.
 
 ## For developers
 

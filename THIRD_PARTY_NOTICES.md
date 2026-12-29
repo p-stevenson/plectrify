@@ -77,25 +77,6 @@ does not permit us to pass on to you. AGPLv3 and GPLv3 are explicitly compatible
 (see the FSF's GPL FAQ, "AGPLGPL"), so the headers and the rest of Plectrify
 combine cleanly.
 
-## Neural Amp Modeler
-
-This fork ships no third-party plugin and downloads none. On Linux the source
-tree can still build its own JUCE VST3 of Neural Amp Modeler's processing
-(`Source/namplugin/`, part of Plectrify's source under `LICENSE`). Third-party
-code compiled into it, each at the exact commit Neural Amp Modeler v0.7.15 pins
-(see `CMakeLists.txt`):
-
-- NeuralAmpModelerCore, MIT, Copyright (c) 2023 Steven Atkinson —
-  https://github.com/sdatkinson/NeuralAmpModelerCore
-- AudioDSPTools, MIT, Copyright (c) 2023 Steven Atkinson —
-  https://github.com/sdatkinson/AudioDSPTools (its resampler derives from
-  iPlug2, zlib-style licence)
-- The tone stack and resampling wrapper of NeuralAmpModelerPlugin, MIT,
-  Copyright (c) 2023 Steven Atkinson, copied into `Source/namplugin/`
-- nlohmann/json, MIT, Copyright (c) 2013-2022 Niels Lohmann
-- Eigen, MPL-2.0 — https://gitlab.com/libeigen/eigen (source for the exact
-  commit is linked from `CMakeLists.txt`; Eigen is header-only and unmodified)
-
 ## Fonts
 
 Plectrify distributes three typefaces, all under the SIL Open Font License 1.1

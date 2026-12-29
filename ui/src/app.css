@@ -112,7 +112,6 @@
   --edge: color-mix(in srgb, var(--color-ink) calc(16% * var(--ink-k)), transparent);
   --edge-hover: color-mix(in srgb, var(--color-ink) calc(30% * var(--ink-k)), transparent);
   --edge-toolbar: color-mix(in srgb, var(--color-ink) calc(24% * var(--ink-k)), transparent);
-  --edge-toolbar-hover: color-mix(in srgb, var(--color-ink) calc(42% * var(--ink-k)), transparent);
 
   /* Fills. Not veil-scaled: a fill reads correctly at the same alpha in both
      themes, which is why --ink-k is applied to lines and labels only. */
@@ -238,7 +237,6 @@
   /* Mono control type. */
   --ctl-text-xs: 0.62rem; /* chips, counts, captions */
   --ctl-text-sm: 0.68rem; /* tab labels, hints */
-  --ctl-text-md: 0.7rem; /* pill label */
   --ctl-text: 0.72rem; /* transport label, editor input */
   --ctl-text-lg: 0.9rem; /* the maximized-panel step */
 }
@@ -250,14 +248,11 @@
   --color-control-edge-hair: var(--edge-hair);
   --color-control-edge-soft: var(--edge-soft);
   --color-control-edge: var(--edge);
-  --color-control-edge-hover: var(--edge-hover);
   --color-control-edge-toolbar: var(--edge-toolbar);
-  --color-control-edge-toolbar-hover: var(--edge-toolbar-hover);
   --color-control-rest: var(--fill-rest);
   --color-control-hover: var(--fill-hover);
   --color-control-on: var(--fill-on);
   --color-control-body: var(--ink-body);
-  --color-control-quiet: var(--ink-quiet);
   --color-control-hint: var(--ink-hint);
   --color-control-off: var(--ink-off);
 
@@ -271,13 +266,6 @@
      a light that keeps blinking after the eye has landed on it stops being an
      answer and becomes an alarm. */
   --animate-reveal-pulse: reveal-pulse 0.6s ease-in-out 2;
-  /* The same pulse turned inward, for a row that fills its container edge to
-     edge. A Card clips (overflow-hidden, so its rounded corners hold), so an
-     outward ring on a full-bleed row keeps its top and bottom — those spill
-     into the neighbouring rows, still inside the card — and loses its left and
-     right sides to the clip. Drawn inside, nothing is cut off and the row needs
-     no inset of its own, which would shift it sideways as the pulse starts. */
-  --animate-reveal-pulse-inset: reveal-pulse-inset 0.6s ease-in-out 2;
 }
 
 @keyframes learn-pulse {
@@ -302,20 +290,6 @@
 
   50% {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
-  }
-}
-
-/* The inward twin. Same colours and timing, so the two read as one treatment;
-   only the direction differs, and which one an element wants is decided by
-   whether its container clips its edges. */
-@keyframes reveal-pulse-inset {
-  0%,
-  100% {
-    box-shadow: inset 0 0 0 0 color-mix(in srgb, var(--color-accent) 0%, transparent);
-  }
-
-  50% {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent) 70%, transparent);
   }
 }
 

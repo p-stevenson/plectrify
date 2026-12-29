@@ -54,6 +54,11 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Removed
 
+- **Report a bug** and **Suggest an idea** in the Info panel. They opened the original project's
+  issue form. The diagnostics report is still there to copy.
+  ([#14](https://github.com/p-stevenson/plectrify/pull/14))
+- **The Neural Amp Modeler plugin built for Linux.** Loading captures into Neural Amp Modeler or
+  Gateway is unchanged. ([#14](https://github.com/p-stevenson/plectrify/pull/14))
 - **TONE3000.** The browser window, account, downloads, drawer tab, tone photos and "starting
   knobs" are gone. Rigs and patches that already use a downloaded tone still load it from where it
   was saved. Load captures and impulse responses in the plugin's own editor instead.
@@ -63,8 +68,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
   patches from its packs are no longer listed. The drawer's Patches tab is now one A–Z list.
   ([#9](https://github.com/p-stevenson/plectrify/pull/9))
 - **Installing updates from inside the app.** The app still says when the original Plectrify has a
-  new release, and links to its release notes.
-  ([#8](https://github.com/p-stevenson/plectrify/pull/8))
+  new release, and links to its release notes. The unused installer code is gone too.
+  ([#8](https://github.com/p-stevenson/plectrify/pull/8),
+  [#14](https://github.com/p-stevenson/plectrify/pull/14))
 - **The light theme.** Anyone who had it on moves to Plectrify Dark. A custom theme can still have
   a light background. ([#4](https://github.com/p-stevenson/plectrify/pull/4))
 - **The bundled Neural Amp Modeler plugin**, a prebuilt download on Windows and macOS. Install it

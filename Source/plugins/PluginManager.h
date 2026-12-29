@@ -49,20 +49,9 @@ public:
         covers anyway, so this is a null File there. */
     static juce::File getOldPackagesDirectory();
 
-    /** The plugins Plectrify **ships**, beside the executable (Windows) or inside
-        the app bundle (macOS).
-
-        Part of the application: read-only, and gone when the app is. This fork
-        ships none (packaging/bundled-plugins.json).
-
-        Empty in a plain Debug build unless PLECTRIFY_BUNDLED_PLUGIN_DIR points
-        somewhere (see CMakeLists.txt); the dev loop otherwise finds whatever is
-        already installed on the machine. */
-    static juce::File getBundledPluginDirectory();
-
     /** Default search paths for the registered formats (e.g. the system VST3
-        folders), plus getOldPackagesDirectory(), getBundledPluginDirectory()
-        and every folder the user added (getUserFolders()). */
+        folders), plus getOldPackagesDirectory() and every folder the user added
+        (getUserFolders()). */
     juce::FileSearchPath getDefaultSearchPaths() const;
 
     /** Folders the user added to the search path, in the order they were added.
@@ -152,9 +141,7 @@ public:
 
         A description whose file no longer exists is re-resolved against the
         scan cache by plugin identity before instantiation: a saved rig bakes
-        the absolute path it was loaded from, which may belong to another
-        build's copy of the same plugin (the bundled plugin's path is per-build
-        by construction). A Linux module path inside a bundle is mapped back to
+        the absolute path it was loaded from, and a reinstall can move the plugin. A Linux module path inside a bundle is mapped back to
         the bundle first (see describeInstance), so documents written before
         that existed still load. */
     void createInstanceAsync (
@@ -183,8 +170,7 @@ private:
     void recordUnloadablePlugins (const std::vector<juce::StringArray>& scannedFiles);
 
     /** Where `format` belongs: its own default locations, every user folder,
-        and — for VST3, the only format either can hold — the old packages and
-        bundled directories. Message thread (reads userFolders). */
+        and, for VST3 alone, the old packages directory. Message thread (reads userFolders). */
     juce::FileSearchPath ownLocations (juce::AudioPluginFormat& format) const;
 
     /** The part of `paths` that `format` should walk: each path inside one of

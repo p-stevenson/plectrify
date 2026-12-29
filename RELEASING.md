@@ -8,8 +8,8 @@ nothing.
 ## Steps
 
 **1. Prepare.** Set `VERSION` (`MAJOR.MINOR.PATCH`), commit, and get it onto
-`main` with CI green. The GitHub release is the changelog; there is no
-CHANGELOG in the repo.
+`main` with CI green. `CHANGELOG.md` lists how this fork differs from the
+original.
 
 **2. Run the Release workflow** (Actions → Release → Run workflow, on `main`,
 with the version from `VERSION`):
@@ -53,7 +53,7 @@ One sentence on what matters most to someone playing guitar.
 - **Change:** name the OS if it only applies to one.
 
 **Download:** <https://plectrify.com>
-**Update:** click **Install update** in the notice Plectrify shows when it starts. On Linux, Software Updater works too.
+**Update:** download and run the new installer. On Linux, Software Updater works too.
 **On a Mac:** opening it takes an extra step: <https://plectrify.com/docs/opening-on-macos>
 ```
 

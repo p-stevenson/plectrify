@@ -93,15 +93,17 @@ those presses are ignored. Pressing the rig that is already loaded does nothing,
 cannot drop your sound while the chain rebuilds. Song switching (previous and next song) follows
 the same rule. See [scenes and songs](/docs/scenes-and-songs) for what those switch.
 
-## The tuner, the mute and the noise gate
+## The tuner, the mute, the noise gate and Hold
 
-These three are learned where they live, in the status bar, rather than in Settings. Hover the
+These four are learned where they live, in the status bar, rather than in Settings. Hover the
 control to slide its panel out:
 
 - **Tuner**: next to **Full size**, the piano-keys button learns a switch. Its tooltip shows the binding;
   click it again to clear it.
 - **MUTE**: the panel holds a **MIDI learn** button.
 - **GATE**: the **MIDI learn** button is in the panel's **Expert** view.
+- **Hold**, on the IN and OUT meters: point at either meter and click **MIDI learn**. See
+  [levels](/docs/levels).
 
 The mute is the panic switch, so its press is always obeyed, whatever is on screen, in both
 directions.

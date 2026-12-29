@@ -92,7 +92,6 @@ and two of each would fight:
 | **Auto Standby**                           | Pausing and freezing tracks is the DAW's job.                                                                                    |
 | The output limiter and its **LIMIT** pill  | Whatever comes after Plectrify on the track is up to you, and a hidden limiter is not.                                           |
 | **Backup** and **Reset**                   | They act on everything Plectrify keeps on this computer, under every other instance in the session at once. Use them in the app. |
-| **Install update**                         | Installing quits the program, and here the program is your DAW. The update notice offers **Download** instead.                   |
 | Taking every plugin's picture in one run   | It opens editors one after another, and a plugin whose editor crashes takes the DAW with it.                                     |
 
 The metronome and the looper are not just hidden: they are taken out of the plug-in's signal
@@ -163,6 +162,6 @@ all draw on the same saved rigs and patches. Each one runs its own copy of
 every plugin in its rack, so the cost in processing power and memory is that of the plugins,
 once per track.
 
-While a DAW has Plectrify loaded, the standalone app holds off on the two things that would pull
-the floor out from under it. **Reset Plectrify…** and **Install update** both stop with a
-message that a Plectrify plugin is open in another app; close the DAW and try again.
+While a DAW has Plectrify loaded, the standalone app holds off on the one thing that would pull
+the floor out from under it: **Reset Plectrify…** stops with a message that a Plectrify plugin
+is open in another app. Close the DAW and try again.

@@ -29,23 +29,19 @@ import { parseArgs } from 'node:util';
 import {
   ROOT,
   TEST_TARGETS,
-  bundledPluginsMissingFor,
   capture,
   devServerStatus,
   fail,
-  fetchBundledPluginArchives,
   pnpm,
   run,
 } from './shared.ts';
 import { DEV_SERVER_PORT, DEV_SERVER_URL } from './devServer.ts';
 import {
-  IN_TREE_PLUGINS,
   appBinary,
   assertLinux,
   buildDir,
   buildTarget,
   configure,
-  inTreePluginBundle,
   pluginBundle,
   stageUiBesideBinary,
   startApp,
@@ -53,8 +49,6 @@ import {
 } from './linux.ts';
 
 assertLinux('run.linux.ts');
-
-const PLATFORM = 'linux-x64';
 
 const { values } = parseArgs({
   options: {
@@ -91,45 +85,6 @@ function installUiDependencies(): void {
   pnpm('Installing UI dependencies', ['install', '--frozen-lockfile'], { cwd: uiDir });
 }
 
-/** Put the plugins Plectrify ships where a Debug build looks for them
-    (third_party/plugins). The ones Linux builds in-tree are built and copied
-    (always, so the dev build never runs a stale one); the rest come from their
-    pinned archives. A shipped plugin with neither is reported and skipped: the
-    dev loop still runs, it just lacks what that plugin enables. Needs the tree
-    configured. */
-function stageBundledPlugins(): void {
-  const destination = join(ROOT, 'third_party', 'plugins');
-
-  for (const { target, bundle } of Object.values(IN_TREE_PLUGINS)) {
-    buildTarget(config, target);
-    const staged = join(destination, bundle);
-    mkdirSync(destination, { recursive: true });
-    rmSync(staged, { recursive: true, force: true });
-    cpSync(inTreePluginBundle(config, bundle), staged, { recursive: true, verbatimSymlinks: true });
-  }
-
-  const missing = bundledPluginsMissingFor(PLATFORM).filter((p) => !(p.id in IN_TREE_PLUGINS));
-  for (const plugin of missing) {
-    console.warn(
-      `warning: ${plugin.name} has no ${PLATFORM} build in packaging/bundled-plugins.json; ` +
-        'the dev build runs without it.',
-    );
-  }
-  const skip = [...Object.keys(IN_TREE_PLUGINS), ...missing.map((p) => p.id)];
-  for (const { plugin, archive } of fetchBundledPluginArchives(PLATFORM, skip)) {
-    if (existsSync(join(destination, plugin.bundleName))) continue;
-
-    mkdirSync(destination, { recursive: true });
-    console.log(`==> Staging ${plugin.name} ${plugin.version} for the dev build`);
-    // unzip keeps the mode bits the reproducible archiver records, so the
-    // shared object stays loadable.
-    run('stage plugin', 'unzip', ['-q', '-o', archive, '-d', destination]);
-
-    if (!existsSync(join(destination, plugin.bundleName)))
-      fail(`${plugin.name}'s archive did not contain ${plugin.bundleName}.`);
-  }
-}
-
 function devPortOwner(): string {
   const owner = capture('ss', ['-ltnp', `sport = :${DEV_SERVER_PORT}`]).trim();
   return owner === '' ? 'unknown process' : owner;
@@ -164,7 +119,6 @@ if (values.dist) {
   }
 
   configure(config);
-  stageBundledPlugins();
   await stopApp();
   buildTarget(config, 'Plectrify', values.clean);
 
@@ -219,8 +173,6 @@ if (status === 'free') {
 }
 
 configure(config);
-stageBundledPlugins();
-
 if (values.plugin) {
   buildTarget(config, 'PlectrifyPlugin_VST3', values.clean);
   installPluginForHosts();

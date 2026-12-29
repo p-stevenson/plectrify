@@ -49,23 +49,11 @@ struct HostCapabilities
     // and a limiter hidden inside a plugin is not ours to add there.
     bool outputLimiter = true;  ///< the output limiter and its LIMIT pill
 
-    // Installing a newer Plectrify from inside the app: download the
-    // installer, verify it, run it silently, quit, come back as the new
-    // version (Source/update/UpdateInstaller.h). The Windows and macOS
-    // standalone only. The plugin cannot quit the DAW, and the installer
-    // replaces the very bundle the DAW has loaded. On Linux the standalone
-    // switches it on itself where it can run APT (MainComponent::capabilities).
     // Capturing every plugin's editor for the drawer in one run: it loads and
     // opens editors the user never opened, one at a time, and one that
     // crashes takes the process with it. Declined by the plugin, where that
     // process is the DAW and the session in it.
     bool thumbnailBatch = true; ///< Settings → Plugin pictures
-
-   #if JUCE_WINDOWS || JUCE_MAC
-    bool selfUpdate = true;     ///< the update notice's Install button
-   #else
-    bool selfUpdate = false;
-   #endif
 };
 
 class HostServices
@@ -176,13 +164,6 @@ public:
     // it: a reset the previous launch could not finish is reported here, since
     // the push that would have said so predates the page.
     virtual void handleRequestBackupState() {}
-    // The in-app update (HostCapabilities::selfUpdate): start the download-
-    // verify-install run, call a download off, and replay the stream's last
-    // state to a page that has just (re)loaded — a download outlives a page
-    // reload, and the push that said where it stood predates the new page.
-    virtual void handleInstallUpdate (const juce::var&) {}
-    virtual void handleCancelUpdateInstall() {}
-    virtual void handleRequestUpdateInstallState() {}
     virtual void handleSetWindowTheme (const juce::var&) {}
     // The inverse gate of the two above: served by the plugin, no-op in the
     // standalone (whose window the OS resizes). AUv2 gives a host no way to
