@@ -75,11 +75,11 @@ If a plugin still misbehaves, closing and reopening its editor window is usually
 consistently wrong, it is worth reporting, with the plugin name and version, since the fix
 depends on which framework it was built with.
 
-## Reporting a bug
+## Getting diagnostics
 
 **Info & stats**, in the sidebar, shows a full environment report under **Diagnostics**: build
 provenance, machine, audio device and latency, and the plugin chain, copyable with **Copy**.
-**Report a bug** opens the issue form with that report already pasted in.
+Include it when you ask anyone for help.
 
 The report deliberately carries **no rig, scene or module names you typed, and no file paths**.
 It describes the machine and the software, not you.

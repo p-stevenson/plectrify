@@ -89,7 +89,6 @@ Source/               # C++ — vertical slices, each folder is on the include p
                       #   PluginEditor (the shared web view in a DAW's window)
   captures/           # CaptureLibrary (the user's capture folders), NamStateCodec
   plugins/            # PluginManager (plugin scan / cache / async instantiation)
-  namplugin/          # Linux only: our JUCE build of Neural Amp Modeler (see Linux below)
   rackui/             # PluginEditorWindow (hosts a plugin's own editor)
 ui/                   # Svelte front-end
   src/lib/engine/     # EngineBridge.ts (contract), JuceEngine.ts, MockEngine.ts, types.ts
@@ -135,8 +134,7 @@ pnpm app --plugin    # build the Debug VST3 and install it for this user's DAWs
                      #   like the default loop; launch the DAW with
                      #   PLECTRIFY_DEV_URL=http://localhost:5273 in its
                      #   environment for live HMR. A Debug .vst3 needs no
-                     #   staging — UI and bundled plugins resolve
-                     #   from the source tree. Note the copy step fails while a
+                     #   staging — the UI resolves from the source tree. Note the copy step fails while a
                      #   DAW holds the bundle open: close the DAW first —
                      #   nothing can release a loaded .vst3 the way stopApp()
                      #   releases the exe. --plugin refuses --dist/--ui-only:
@@ -162,9 +160,7 @@ maps from the `.vst3`'s `Contents/x86_64-linux`.
 [`Source/app/AGENTS.md`](Source/app/AGENTS.md). The rules that hold everywhere:
 Linux is the third target, with data root `~/.config/Plectrify` and plugins in
 `~/.vst3`; "JACK" there means PipeWire's JACK, loaded by full path
-(`Source/app/PipeWireJack.h`); Neural Amp Modeler is our own JUCE build in
-`Source/namplugin/`, which keeps upstream's name, parameter order and state
-layout — keep it in step; and Linux updates come through APT from a signed
+(`Source/app/PipeWireJack.h`); and Linux updates come through APT from a signed
 repository the release uploads, so promotion is the switch there too. Windows
 draws Plectrify's own title bar, macOS and Linux use the native one: do not
 port the custom bar to macOS.
@@ -239,8 +235,7 @@ and the human runbook [`site/README.md`](site/README.md).
 ### Plugins
 
 Users install their own plugins and choose them from the drawer after a scan.
-Plectrify offers, downloads and bundles none (`packaging/bundled-plugins.json` is
-an empty list). On Windows a scan still includes `%PROGRAMDATA%\Plectrify\plugins`
+Plectrify offers, downloads and bundles none. On Windows a scan still includes `%PROGRAMDATA%\Plectrify\plugins`
 when it exists, because older versions installed plugins there
 (`PluginManager::getOldPackagesDirectory`).
 
@@ -349,8 +344,8 @@ VST3 everywhere plus AU on macOS) shares `PLECTRIFY_ENGINE_SOURCES` and
 persists one JSON document as host-saved state
 (`PlectrifyEngine::currentHostState()`), keeps the page's session there instead
 of in `working-rack.json`, and on restore *adopts* that session without
-re-applying the rack. It declines five things through `HostCapabilities` — Auto
-Standby, the metronome, the looper, backup and restore, and the in-app update — and a declined tool's node is taken out of the chain
+re-applying the rack. It declines four things through `HostCapabilities` — Auto
+Standby, the metronome, the looper, and backup and restore — and a declined tool's node is taken out of the chain
 (`RackProcessor::setToolAvailability`), not merely hidden; the MUTE pill is
 never gated. Its WebView2 profile is `WebView2-Plugin`, never the app's.
 Editor resizing, MIDI, latency, the AU's `aufx` type and packaging are in
@@ -742,23 +737,11 @@ reset's relaunch hand-over are in
 
 ### Updating
 
-**In this fork nothing installs an update.** `MainComponent::capabilities`
-declines `selfUpdate`, so the engine ignores `installUpdate`, and the notice and
-the About panel only report a new release of the original project
+**Nothing installs an update.** The page checks GitHub once per launch, and the
+notice and the About panel only report a new release of the original project
 (`60cycle/plectrify`) and link to its release notes. To take one, merge it from
-upstream. The install code below is kept unused so those merges stay easy. The
-rest of this section describes the original.
-
-The page checks GitHub once per launch for a newer release and the start-up
-notice says so. On Linux it points at Software Updater (the .deb installs an
-APT source, see *Build and run*); on Windows and macOS the standalone installs
-the update itself (`HostCapabilities::selfUpdate`, `Source/update/`): it fetches
-the platform's release manifest from `/releases/latest/download/` (so promotion
-is the switch, as for the download buttons), downloads the installer, verifies
-the SHA-256 the manifest pins, starts it and quits. The plugin build never
-offers it — the process is the DAW. The Windows mutex handshake, the macOS root
-job and why each step is shaped as it is are in
-[`Source/update/AGENTS.md`](Source/update/AGENTS.md).
+upstream, leaving out `Source/update/`, `Source/namplugin/` and the bundled-plugin
+code, which this fork removed.
 
 ### Legacy plugins
 
@@ -925,7 +908,6 @@ when working there. The folders that have one:
 - [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
 - [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
 - [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins
-- [`Source/update/`](Source/update/AGENTS.md) — the in-app update
 - [`ui/src/features/drawer/`](ui/src/features/drawer/AGENTS.md) — tags, hiding, plugin pictures, card covers
 - [`ui/src/features/jamtracks/`](ui/src/features/jamtracks/AGENTS.md) — jam tracks: the list, its source and its limits
 - [`ui/src/features/rack/background/`](ui/src/features/rack/background/AGENTS.md) — the rack background

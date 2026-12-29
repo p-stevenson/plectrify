@@ -4,8 +4,7 @@
  *
  * The app ships as installers attached to a GitHub release (built by the
  * Release workflow, see RELEASING.md), so "the newest version" is exactly the
- * newest published release's tag. Installing it is the engine's job on
- * Windows (`EngineBridge.installUpdate`); here is only the question.
+ * newest published release's tag.
  */
 import { LATEST_RELEASE_API_URL } from '../../lib/links';
 

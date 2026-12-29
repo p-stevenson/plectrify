@@ -7,7 +7,6 @@
 #include "InputProbe.h"
 #include "MidiInputManager.h"
 #include "PlectrifyEngine.h"
-#include "UpdateInstaller.h"
 #include "WindowLookAndFeel.h"
 
 #include <functional>
@@ -45,13 +44,7 @@ public:
     std::function<void (const WindowLookAndFeel::Theme&)> onWindowThemeChanged;
 
     // --- HostServices -----------------------------------------------------
-    plectrify::HostCapabilities capabilities() const override
-    {
-        plectrify::HostCapabilities caps;
-        // The published installer is the original project's, not this fork's.
-        caps.selfUpdate = false;
-        return caps;
-    }
+    plectrify::HostCapabilities capabilities() const override { return {}; }
     /** Sample rate + block size of the current device, or sensible defaults. */
     std::pair<double, int> currentRateAndBlock() const override;
     double cpuLoad() const override { return deviceManager.getCpuUsage(); }
@@ -110,16 +103,6 @@ public:
     // list of safety copies, and the targets a reset performed at launch could
     // not remove, if any.
     void handleRequestBackupState() override;
-    // Installing a newer Plectrify from inside the app (Source/update/
-    // UpdateInstaller.h): download, verify, run the installer silently and
-    // quit once it is past the UAC (macOS: password) prompt; the installer
-    // relaunches the new version. Standalone-only like backup, and Windows
-    // and macOS only on top (HostCapabilities::selfUpdate). Reported on the updateInstallState
-    // stream. Refused while a Plectrify plugin in some DAW holds the data root
-    // — the installer would find the bundle it replaces in use.
-    void handleInstallUpdate (const juce::var& payload) override;
-    void handleCancelUpdateInstall() override;
-    void handleRequestUpdateInstallState() override;
 
     /** What the reset this launch performed left behind (Main.cpp), to be
         reported to the page once it asks — the push cannot be made before the
@@ -135,8 +118,6 @@ private:
     void restoreFrom (const juce::File& source);
     /** One safetyCopies push: every copy, newest first (see backup.ts). */
     void emitSafetyCopies();
-    /** One updateInstallState push (see ui/src/lib/engine/updateInstall.ts). */
-    void emitUpdateInstallState (const plectrify::UpdateInstaller::State& state);
     // The device manager broadcasts a change when the audio setup is edited
     // (buffer size, driver, device); the About block would otherwise keep
     // reporting the device that was open at boot.
@@ -198,10 +179,6 @@ private:
     // Constructed before the web view (its event listeners go into the view's
     // options) and destroyed before it.
     std::unique_ptr<PlectrifyEngine> engine;
-
-    // After the engine, whose emit() its state callback reaches, so it is
-    // destroyed first — and its destructor joins the download thread.
-    std::unique_ptr<plectrify::UpdateInstaller> updater;
 
     // Created after the web view (its callbacks emit bridge events); reset
     // first in the destructor so no MIDI callback can fire into teardown.

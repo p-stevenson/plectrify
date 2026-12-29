@@ -29,9 +29,8 @@
  *                               (%LOCALAPPDATA%\Programs\Common\VST3). Starts
  *                               Vite like the default loop; launch the DAW
  *                               with PLECTRIFY_DEV_URL set for live HMR. A
- *                               Debug .vst3 needs no staging at all — UI
- *                               and bundled plugins resolve from
- *                               the source tree. Release staging for the
+ *                               Debug .vst3 needs no staging at all — the
+ *                               UI resolves from the source tree. Release staging for the
  *                               plugin is release plumbing, not built yet, so
  *                               --plugin refuses --dist and --ui-only.
  *
@@ -44,12 +43,11 @@ import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  ROOT, TEST_TARGETS, devServerStatus, fail, fetchBundledPluginArchives, pnpm, run,
+  ROOT, TEST_TARGETS, devServerStatus, fail, pnpm, run,
 } from './shared.ts';
 import { DEV_SERVER_PORT, DEV_SERVER_URL } from './devServer.ts';
 import {
-  BSDTAR,
-  assertWindows,
+    assertWindows,
   clearBuildMarker,
   copyUiBesideExe,
   devPortOwner,
@@ -108,26 +106,6 @@ function nativeBuild(cmake: string, target: string): void {
 /** Locked, reproducible UI install. Rewriting the lockfile must be an explicit
     action (it would later trip the release script's clean-tree gate), never a
     build side effect. */
-/** Put the plugins Plectrify *ships* where a Debug build looks for them
-    (third_party/plugins, wired as PLECTRIFY_BUNDLED_PLUGIN_DIR in CMakeLists).
-
-    A release stages these into the installation; a dev tree has no
-    installation, so without this the dev loop runs an app that is missing a
-    plugin it assumes is present. Same pinned,
-    hash-checked archive the installer uses, cached in .release-cache, so this
-    costs one download ever. */
-function stageBundledPlugins(): void {
-  const destination = join(ROOT, 'third_party', 'plugins');
-
-  for (const { plugin, archive } of fetchBundledPluginArchives('windows-x64')) {
-    if (existsSync(join(destination, plugin.bundleName))) continue;
-
-    mkdirSync(destination, { recursive: true });
-    console.log(`==> Staging ${plugin.name} ${plugin.version} for the dev build`);
-    run('stage plugin', BSDTAR, ['-xf', archive, '-C', destination]);
-  }
-}
-
 function installUiDependencies(): void {
   pnpm('Installing UI dependencies', ['install', '--frozen-lockfile'], { cwd: uiDir });
 }
@@ -189,7 +167,6 @@ if (values.dist) {
     pnpm('Building UI', ['build'], { cwd: uiDir });
   }
 
-  stageBundledPlugins();
   run('Configuring', cmake, ['-B', join(ROOT, 'build'), '-S', ROOT]);
   stopApp();
   nativeBuild(cmake, 'Plectrify');
@@ -248,8 +225,6 @@ if (status === 'free') {
 } else {
   console.log(`==> Plectrify Vite dev server already running on :${DEV_SERVER_PORT}`);
 }
-
-stageBundledPlugins();
 
 const cmake = findCMake();
 run('Configuring', cmake, ['-B', join(ROOT, 'build'), '-S', ROOT]);

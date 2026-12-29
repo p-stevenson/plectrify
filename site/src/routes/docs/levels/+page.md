@@ -18,23 +18,42 @@ The **GATE** pill beside the IN meter is the noise gate, covered in step 5 of
 
 ## The IN and OUT meters
 
-Each side is a peak meter with a gain marker on the same track.
+Each side is a level meter with a gain marker on the same track. The solid part of the bar is the
+average level, the fainter part ahead of it is the peak, and a small tick marks the average over
+the last three seconds. **IN** is always one bar, because a guitar is mono. **OUT** splits into two
+when the sound is stereo.
 
 - **IN** shows the guitar after Plectrify's input gain, before the noise gate and the first
   module. It is the level the chain is fed.
 - **OUT** shows what actually leaves for your speakers: after the master gain, the mute and the
   limiter. While the output is muted, it reads nothing.
 
-The meter runs from −60 dB up to full scale. It turns amber from −3 dB, red at full scale, and
+The meter runs from −60 dB up to full scale. It turns amber from −12 dB and red from −3 dB, and
 the number beside it is the current peak in dB. When a side clips, the number is replaced by a
 red **CLIP** badge that stays for two seconds after the last clip, so you can see it even if you
 were looking at the guitar. Click the badge to clear it sooner.
+
+### The numbers, and Hold
+
+Point at either meter and a panel shows both sides in figures:
+
+| Row          | What it is                                                          |
+| ------------ | ------------------------------------------------------------------- |
+| **Peak**     | The highest peak so far. **Reset peaks** starts it again.           |
+| **Avg 3 s**  | The average level over the last three seconds.                      |
+| **LUFS 3 s** | Loudness over the last three seconds, closer to how loud it sounds. |
+| **Gain**     | That side's gain in dB.                                             |
+
+**Hold** remembers the levels you are playing at now, and shows how far the live ones move from
+them, so you can match two sounds: play one, press **Hold**, switch to the other and trim until the
+difference is near zero. **Clear hold** forgets them. Click **MIDI learn** beside it to put Hold on
+a footswitch.
 
 ### Setting gain
 
 The thin vertical marker on each track is that side's gain, from −24 to +24 dB:
 
-- **Drag** the marker to change it. Hovering or dragging shows the value.
+- **Drag** the marker to change it. The panel above the meter shows the value.
 - **Scroll** over it to move it in half-dB steps.
 - **Double-click** it, or click it without dragging, to put it back to 0 dB.
 
@@ -122,31 +141,34 @@ button beside **Show** learns one. Press the same switch again to close it.
 
 ## Module levels and trim
 
-Every module has a level stage of its own, right after its plugin. Hover a module and its
-**level bar** appears above the card: a meter of what the module puts out, and a marker for
-its **trim**, from −24 to +12 dB.
+Every module has a level stage of its own, right after its plugin. The
+**level meter** at the bottom of its card shows what the module puts out, read like the IN and OUT
+meters, with a marker for its **trim**, from −24 to +12 dB. A card with no controls on it has no
+room for the meter, so there it appears above the card when you point at it.
 
 - Drag the marker, or scroll over it, to set the trim in half-dB steps; double-click it for
   0 dB.
-- The label on the left says **OUT**, or **AUTO** in the accent colour when auto level set the
-  trim. Setting it by hand makes it yours again.
-- The figure on the right is the trim in dB.
+- **PEAK** on the left is the current peak in dB.
+- **TRIM** on the right is the trim in dB. It says **AUTO** in the accent colour when auto level set
+  it. Setting it by hand makes it yours again.
+- Point at the meter for the same figures as IN and OUT, with a **Hold** for that module alone.
+  Compare a pedal on and off this way: hold it off, then switch it on.
 
 Trim is how you even out a chain without touching a plugin's own controls: a fuzz that jumps
 10 dB when you switch it on, a reverb that comes out quieter than it goes in. It sits after the
 plugin, so turning a module down here does not change how hard that plugin is driven, only how
 hard it drives the next one. The trim is saved with the rig. While a module is bypassed its trim
-waits, dimmed on the bar, and the signal passes untouched.
+waits, dimmed on the meter, and the signal passes untouched.
 
 ### CLIP on a card
 
 A module that goes over full scale shows a red **CLIP** badge in its header, and it stays there
 until you deal with it, so a clip in the middle of a song is still visible after it. Click it:
-the badge clears and the level bar opens, because that is where the fix is. Setting the trim by
+the badge clears and the module's figures open, because that is where the fix is. Setting the trim by
 hand clears it too.
 
-To see every module's level at once rather than one at a time, switch on **Show all levels** in
-the **LEVEL RIG** pill's panel.
+To keep the meter showing on cards without controls too, switch on **Show all levels** in the
+**LEVEL RIG** pill's panel.
 
 ## Auto level
 
@@ -169,7 +191,7 @@ When it has heard enough, it sets every module at once:
 - Nothing is left clipping.
 - The **OUT** level is set to a comfortable playing volume.
 
-While it listens and for a few seconds after, every card shows its level bar, and each module
+While it listens and for a few seconds after, every card shows its meter, and each module
 it changed is highlighted with the change it made. A message at the bottom lists what moved,
 **Levels set: …**, with **Undo** to put it all back. If nothing needed changing, it says
 **Levels are fine — nothing to change**.

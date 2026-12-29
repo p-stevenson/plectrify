@@ -85,12 +85,6 @@ the exact contents of its build, so every new version looks like a new app and a
 microphone access again. Grant it: Plectrify needs it to hear your guitar, and it records
 nothing. A notarized build would keep the permission across updates.
 
-**Updates skip this page** (from version 0.1.13). When the notice in the corner offers **Install update**, Plectrify
-downloads the new version itself, checks it against the release's checksum and installs it
-after you enter your Mac's administrator password. A file the app downloaded was never
-flagged by a browser, so there is nothing to open anyway. Updating from a browser download
-instead brings the detour back.
-
 **Nothing else changes.** Plugins, rigs, patches and your audio settings are unaffected by any
 of this. It is a one-time gate on opening the app, not a limitation on running it.
 

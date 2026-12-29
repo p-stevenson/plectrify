@@ -244,24 +244,6 @@ private:
     juce::String captureStateOf (const juce::String& moduleId,
                                  juce::String* pluginName = nullptr,
                                  juce::String* pluginVersion = nullptr) const;
-    /** The scanned Neural Amp Modeler's plugin id, or empty if no scan has
-        found one yet. Matched on the plugin's own name the same loose way the
-        UI does — it reports itself as "NeuralAmpModeler" and is written
-        "Neural Amp Modeler" nearly everywhere else, and spacing is not
-        identity. Tells scanBundledPluginsIfNeeded whether the shipped copy is
-        already known. */
-    juce::String findNamPluginId();
-    /** Scan the shipped plugin directory alone, and only when what it contains
-        is not in the cache yet.
-
-        Plugin scanning is user-triggered everywhere else, deliberately: it
-        loads third-party code the user chose to put on their machine. This one
-        is different in both halves — it is our own binary, in our own folder,
-        put there by our own installer — and it has to be known on first launch
-        without anyone being told to press Rescan, because the app assumes it is
-        there. Scoped to that directory, so it is not a user-wide scan wearing
-        a different name. */
-    void scanBundledPluginsIfNeeded();
     /** Every live slot serialised in applyRigEntries' own shape (clientId,
         laneId, description, state, bypassed), so a rig capture and a standby
         park share one serialiser. */

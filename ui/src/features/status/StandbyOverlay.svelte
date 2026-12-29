@@ -8,10 +8,10 @@
     onWake: () => void;
     /** Opens About & feedback, which is where reporting lives — it holds the
         environment report, and these failures are already a row in it. */
-    onReport: () => void;
+    onShowDetails: () => void;
   }
 
-  let { status, onWake, onReport }: Props = $props();
+  let { status, onWake, onShowDetails }: Props = $props();
 
   // 'waking' is deliberately absent: the rebuild already raises the engine's own
   // progress dialog, and stacking a second overlay on it would just cover it.
@@ -73,13 +73,11 @@
           <li>{failure.name}: {failure.error}</li>
         {/each}
       </ul>
-      <!-- The one moment the app already knows something went wrong. Sends the
-           user to About rather than straight to GitHub so the report goes with
-           the diagnostics — these failures are one of its rows. -->
+      <!-- Opens the Info panel: these failures are one of its diagnostics rows. -->
       <button
         type="button"
         class="mt-[.4rem] cursor-pointer rounded-control-xs text-ink/60 underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        onclick={onReport}>Report this</button
+        onclick={onShowDetails}>Show details</button
       >
     </div>
   </div>

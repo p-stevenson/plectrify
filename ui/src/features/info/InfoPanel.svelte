@@ -5,7 +5,6 @@
   import {
     CHANGELOG_URL,
     DISCORD_URL,
-    LATEST_RELEASE_URL,
     NOTICES_URL,
     ORG_URL,
     REPO_URL,
@@ -17,15 +16,9 @@
   import EngineStats from '../status/EngineStats.svelte';
   import SixtyCycleLogo from './SixtyCycleLogo.svelte';
   import { collectBrowserFacts, type BrowserFacts } from './browserFacts';
-  import { abridgedDiagnostics, formatDiagnostics, type DiagReport } from './diagnostics';
-  import { buildBugReportUrl, buildIdeaUrl } from './issueReport';
-  import {
-    describeUpdateInstallError,
-    describeUpdateInstallPhase,
-    isUpdateInstallBusy,
-  } from '../../lib/engine/updateInstall';
+  import { formatDiagnostics, type DiagReport } from './diagnostics';
   import { hasUpdate, parseVersion } from './updateCheck';
-  import { checkForUpdate, latestVersion, updateInstall, updatePhase } from './updateStore.svelte';
+  import { checkForUpdate, latestVersion, updatePhase } from './updateStore.svelte';
 
   interface Props {
     info: AppInfo;
@@ -43,23 +36,9 @@
         counts — and a push can be dropped while the window is occluded, so the
         panel asks again instead of reporting a device that is no longer open. */
     onRefresh: () => void;
-    /** Whether the engine can install the update itself
-        (HostCapabilities.selfUpdate — the standalone, on Linux only from the .deb). Then the row
-        installs instead of opening the release page. */
-    selfUpdate?: boolean;
-    /** Starts the in-app install; progress arrives through the update store. */
-    onInstallUpdate?: () => void;
   }
 
-  let {
-    info,
-    getReport,
-    status,
-    onOpenUrl,
-    onRefresh,
-    selfUpdate = false,
-    onInstallUpdate,
-  }: Props = $props();
+  let { info, getReport, status, onOpenUrl, onRefresh }: Props = $props();
 
   onMount(() => onRefresh());
 
@@ -84,14 +63,7 @@
   // answer even for a release they told the start-up notice to stop mentioning.
   const updateAvailable = $derived(updatePhase() === 'checked' && hasUpdate(info.version, latest));
 
-  // The in-app install, where the engine offers it. While it runs the status
-  // line follows it; a failure stays on the line beside the row to try again.
-  const install = $derived(updateInstall());
-  const installing = $derived(isUpdateInstallBusy(install));
-
   const updateMessage = $derived.by(() => {
-    if (installing) return describeUpdateInstallPhase(install, info.platform);
-    if (install.phase === 'failed') return describeUpdateInstallError(install.error, info.platform);
     if (checking) return 'Checking for updates…';
     if (updatePhase() === 'failed') return "Couldn't reach GitHub. Check your connection.";
     if (updateAvailable) return `The original Plectrify has released ${latest}.`;
@@ -108,37 +80,6 @@
     { label: "What's new", url: CHANGELOG_URL },
     { label: 'Licence & third-party notices', url: NOTICES_URL },
   ];
-
-  // The bug form's Diagnostics field is required, so on the rare report too long
-  // to ride along in the URL even abridged, the user has to paste it by hand.
-  // Put it on their clipboard and say so — they are about to leave this panel
-  // for the browser, and telling them afterwards to come back and find Copy is
-  // no help.
-  let reportNote = $state('');
-  let reportNoteTimer: ReturnType<typeof setTimeout> | undefined;
-
-  async function reportBug() {
-    const diagnostics = formatDiagnostics(report);
-    // Fullest version that fits the URL: a large plugin library is cut down to
-    // vendor counts before the report is given up on.
-    const { url, overflowed } = buildBugReportUrl(
-      abridgedDiagnostics(report).map(formatDiagnostics),
-    );
-    if (overflowed) {
-      clearTimeout(reportNoteTimer);
-      try {
-        await navigator.clipboard.writeText(diagnostics);
-        reportNote =
-          'Report too long to prefill — copied to your clipboard, paste it into the form.';
-      } catch {
-        reportNote = 'Report too long to prefill — copy the diagnostics above and paste them in.';
-      }
-      // Longer than the Copy button's 2s: the user is leaving for the browser
-      // and reads this on the way back.
-      reportNoteTimer = setTimeout(() => (reportNote = ''), 10000);
-    }
-    onOpenUrl(url);
-  }
 
   // The clipboard can be refused (no permission, no secure context). The report
   // is on screen and selectable either way, so a refusal is recoverable by
@@ -160,18 +101,14 @@
     copyResetTimer = setTimeout(() => (copyState = 'idle'), 2000);
   }
 
-  onDestroy(() => {
-    clearTimeout(copyResetTimer);
-    clearTimeout(reportNoteTimer);
-  });
+  onDestroy(() => clearTimeout(copyResetTimer));
 </script>
 
 <!-- Cards, not ruled sections — the same language as the settings and looper
      panels: one surface per group, the card's border doing the separating.
      Order follows what a player reaches for: which build am I on and is there
-     a newer one, is the engine healthy, then the report and the ways of
-     reaching someone, and last the links that only matter once something is
-     wrong. -->
+     a newer one, is the engine healthy, then the report, the community and the
+     project's links. -->
 {#snippet cardHeader(title: string, action?: Snippet)}
   <div class="flex items-center justify-between gap-2 px-[.6rem] pt-[.35rem] pb-[.1rem]">
     <span class="text-[.625rem] font-semibold tracking-[.14em] text-muted uppercase">{title}</span>
@@ -204,25 +141,7 @@
         {checking ? 'Checking…' : 'Check now'}
       </Button>
     </div>
-    {#if updateAvailable && selfUpdate && onInstallUpdate}
-      <RowButton
-        class="gap-2 rounded-none text-[.8rem]"
-        onclick={onInstallUpdate}
-        disabled={installing}
-      >
-        {installing ? `Installing ${latest}…` : `Install ${latest}`}
-      </RowButton>
-      {#if install.phase === 'failed'}
-        <!-- The browser is the way forward whatever went wrong in here. -->
-        <RowButton
-          class="gap-2 rounded-none text-[.8rem]"
-          onclick={() => onOpenUrl(LATEST_RELEASE_URL)}
-        >
-          Download {latest} in the browser
-          <ArrowSquareOutIcon size={12} class="ml-auto opacity-55" />
-        </RowButton>
-      {/if}
-    {:else if updateAvailable}
+    {#if updateAvailable}
       <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={() => onOpenUrl(CHANGELOG_URL)}>
         See what changed
         <ArrowSquareOutIcon size={12} class="ml-auto opacity-55" />
@@ -260,28 +179,6 @@
       {/each}
     </div>
   </Card>
-
-  <!-- Two entries rather than one "report a problem or idea": the bug form
-       carries the diagnostics and demands steps to reproduce, neither of
-       which an idea needs. Sending both through one form is how a required
-       field turns into something people paste past. -->
-  <Card>
-    {@render cardHeader('Feedback')}
-    <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={reportBug}>
-      Report a bug
-      <ArrowSquareOutIcon size={12} class="ml-auto opacity-55" />
-    </RowButton>
-    <RowButton class="gap-2 rounded-none text-[.8rem]" onclick={() => onOpenUrl(buildIdeaUrl())}>
-      Suggest an idea
-      <ArrowSquareOutIcon size={12} class="ml-auto opacity-55" />
-    </RowButton>
-  </Card>
-
-  {#if reportNote}
-    <p class="px-[.6rem] text-xs leading-5 text-muted" role="status" aria-live="polite">
-      {reportNote}
-    </p>
-  {/if}
 
   <!-- Its own card rather than a fourth About row: About is where the licence
        and the changelog live, which is not where anyone looks for people. -->

@@ -4,12 +4,11 @@
 
   interface Props {
     status: StatusState;
-    /** Opens About & feedback, which is where reporting lives — it holds the
-        environment report a disk problem needs to be diagnosed from. */
-    onReport: () => void;
+    /** Opens the Info panel, whose diagnostics help explain a disk problem. */
+    onShowDetails: () => void;
   }
 
-  let { status, onReport }: Props = $props();
+  let { status, onShowDetails }: Props = $props();
 </script>
 
 {#if status.persistenceError}
@@ -30,7 +29,7 @@
       <button
         type="button"
         class="mt-[.4rem] cursor-pointer rounded-control-xs text-ink/60 underline hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        onclick={onReport}>Report this</button
+        onclick={onShowDetails}>Show details</button
       >
     </div>
   </div>

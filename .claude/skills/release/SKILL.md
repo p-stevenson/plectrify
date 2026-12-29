@@ -22,8 +22,8 @@ to the next. Never merge a PR yourself, as with `implement-issue`.
 |---|---|---|---|
 | 1 Prepare | `VERSION` bump PR → merged, CI green on `main` | you open the PR, user merges | yes |
 | 2 Release workflow | tag `vX.Y.Z` + GitHub **pre-release** with all three platforms' assets | you dispatch after a yes; user approves the `apt-signing` gate | rebuildable while pre-release (re-run deletes tag + release, **hand-edited notes are lost**) |
-| 3 Verify | notes rewritten, pre-release Discord post, `verify-live`, user installs and plays each build | user tests, you write notes and the post | yes |
-| 4 Promote | flips the release to **latest**: download buttons, in-app update and APT move to it | you dispatch after an explicit yes | **no**: a promoted version is immutable |
+| 3 Verify | notes rewritten, pre-release Discord post, user installs and plays each build | user tests, you write notes and the post | yes |
+| 4 Promote | flips the release to **latest**: download buttons and APT move to it | you dispatch after an explicit yes | **no**: a promoted version is immutable |
 | 5 Announce | Discord post | you post it through the webhook once Promote has finished | no: it is public |
 
 ## Discord drafts, on every run

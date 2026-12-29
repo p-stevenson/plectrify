@@ -13,19 +13,14 @@ Grab the build for your machine from the [download section](/#download).
   rig, running on a track inside your DAW, sharing your rigs and patches with the standalone.
   The build is not code-signed yet, so SmartScreen may warn about the installer, and
   Smart App Control, if it is on, blocks the app. See
-  [Running it on Windows](/docs/opening-on-windows) for both. From version 0.1.9, updates install from inside the app: when a newer version is out, the
-  notice in the corner offers **Install update**, Plectrify downloads and verifies it, Windows
-  asks once for permission, and the new version reopens by itself.
+  [Running it on Windows](/docs/opening-on-windows) for both.
 - **macOS** (Apple Silicon, 13.3 or newer): run the installer. It installs the app to
   Applications and **Plectrify as a plug-in** — VST3 to `/Library/Audio/Plug-Ins/VST3` and
   Audio Unit to `/Library/Audio/Plug-Ins/Components`, for Logic and GarageBand — the same
   rig, running on a track inside your DAW, sharing your rigs and patches with the
   standalone. The build is not notarized, so macOS refuses to open the installer at first:
   see [Opening it on macOS](/docs/opening-on-macos), which is a two-minute detour you do
-  once. From version 0.1.13, updates install from inside the app: when a newer version is out, the
-  notice in the corner offers **Install update**, Plectrify downloads and verifies it, asks
-  for your Mac's administrator password, and the new version reopens by itself — no second
-  detour.
+  once.
 - **Linux** (x86-64; Ubuntu 24.04, Debian 13 or newer; from version 0.1.1): install the `.deb`, for example with
   `sudo apt install ./Plectrify-linux-x64.deb`. It installs the app (launch it from
   your app menu, or run `plectrify`), and **Plectrify as a VST3 plug-in** in `/usr/lib/vst3`,
@@ -38,6 +33,9 @@ Grab the build for your machine from the [download section](/#download).
 
 Plectrify is a host, not a plugin collection: you bring the amp sims and effects, and it runs
 them. Install your plugins as you would for any DAW, and choose them from the drawer.
+
+When the original project has a new release, a notice in the corner says so and links to its
+release notes. This fork never downloads or installs an update itself.
 
 ## 2. Choose an audio device
 

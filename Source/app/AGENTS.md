@@ -23,14 +23,7 @@ creates its types, `MainComponent` loads PipeWire's library by full path when
 PipeWire's socket exists; glibc then resolves JUCE's lookup by soname to the
 copy already loaded. Only while PipeWire runs: a machine running a real
 `jackd` keeps its own JACK. The paths and the rule are pure and pinned in
-`Plectrify.AudioSetupRules`. Upstream Neural Amp
-Modeler is iPlug2 with no Linux target, so `Source/namplugin/` is our own JUCE
-VST3 around NeuralAmpModelerCore and AudioDSPTools (pinned in
-`CMakeLists.txt`), built in-tree as `PlectrifyNam` rather than fetched through
-`bundled-plugins.json`. It is deliberately named `NeuralAmpModeler` and keeps
-upstream's parameter order and iPlug2 state layout, so every patch and rig works unchanged — keep both in step with
-upstream. The core is C++20 and compiled as an OBJECT library, because its
-architecture registry lives in static initialisers a static archive drops.
+`Plectrify.AudioSetupRules`.
 The release is a .deb (`scripts/release.linux.ts`, which explains why not an
 AppImage), asset slug `linux-x64`. **Updates come through APT, not by
 re-downloading**: Ubuntu's App Center opens a newer local .deb and shows
@@ -41,9 +34,7 @@ beside the .deb (`Packages`, `Release`, `InRelease` at
 users exactly as for the download buttons, and refuses a release without those
 files. The signing key is the `APT_SIGNING_KEY` secret of the `apt-signing`
 environment; `scripts/aptRepository.ts` and RELEASING.md carry the reasoning
-and the rotation rule. The update notice tells Linux users to use Software
-Updater instead of offering a download; on Windows and macOS it installs the
-update itself (see [`Source/update/AGENTS.md`](../update/AGENTS.md)).
+and the rotation rule.
 
 ## Window chrome
 

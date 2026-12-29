@@ -28,10 +28,10 @@ import {
   copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsFor, capture, fail,
+  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, capture, fail,
   fstCommitOf, pinnedDependencyCommit, pnpm, probe, run, sha256File,
 } from './shared.ts';
 import { BSDTAR, assertWindows, findCMake, findCTest, powershell } from './windows.ts';
@@ -297,47 +297,6 @@ function getDependency(overridePath: string | undefined, propertyName: string): 
   return resolved;
 }
 
-/** Stage the plugins Plectrify ships (packaging/bundled-plugins.json) into the
-    installer's `plugins` folder, which lands beside the executable and is on
-    the app's scan path.
-
-    Downloaded rather than rebuilt, and pinned by hash: re-compiling here would
-    put a toolchain dependency in the release path for a binary that already
-    exists. */
-function stageBundledPlugins(destination: string): void {
-  const plugins = bundledPluginsFor('windows-x64');
-  if (plugins.length === 0) return;
-
-  mkdirSync(destination, { recursive: true });
-  mkdirSync(cacheRoot, { recursive: true });
-
-  for (const plugin of plugins) {
-    console.log(`==> Staging ${plugin.name} ${plugin.version}`);
-    const archive = join(cacheRoot, `${plugin.id}-${plugin.version}-win-x64.zip`);
-    if (!existsSync(archive)) download(plugin.asset.url, archive);
-
-    const actual = sha256File(archive);
-    if (actual !== plugin.asset.sha256.toLowerCase()) {
-      // Never "re-download and hope": a mismatch here would put an
-      // unaccounted-for binary inside the installer, which is exactly what the
-      // pin exists to prevent.
-      fail(
-        `SHA-256 mismatch for ${plugin.name}. Expected ${plugin.asset.sha256}, got ${actual}. ` +
-          'If the build legitimately changed, update packaging/bundled-plugins.json.',
-      );
-    }
-
-    // tar.exe (bsdtar) reads zip, and is the same extractor the source archive
-    // step uses — no PowerShell in the release path.
-    run('stage plugin', BSDTAR, ['-xf', archive, '-C', destination]);
-
-    // The archive is a package payload, so what it contains is a claim rather
-    // than a certainty. The app looks for this bundle by name.
-    if (!existsSync(join(destination, plugin.bundleName)))
-      fail(`${plugin.name}'s archive did not contain ${plugin.bundleName}.`);
-  }
-}
-
 // --- Licence gate ---------------------------------------------------------------
 // Byte-exact canonical AGPLv3: refuse to package a stub or accidentally
 // replaced licence. Same pin as release.macos.ts.
@@ -469,19 +428,16 @@ cpSync(join(ROOT, 'ui', 'dist'), join(stagePath, 'ui'), { recursive: true });
 copyFileSync(join(ROOT, 'LICENSE'), join(stagePath, 'LICENSE'));
 copyFileSync(join(juceSourcePath, 'LICENSE.md'), join(stagePath, 'JUCE_LICENSE.md'));
 copyFileSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(stagePath, 'THIRD_PARTY_NOTICES.md'));
-stageBundledPlugins(join(stagePath, 'plugins'));
 
 // The VST3, made self-contained: a Release binary has no source-tree fallback
-// (the PLECTRIFY_UI_DIST_DIR / PLECTRIFY_BUNDLED_PLUGIN_DIR compile symbols
-// are Debug-only), so the bundle carries its own copies of ui/ and the
-// shipped plugins under Contents/Resources — the layout moduleResourceDir()
-// resolves. Duplicating them rather than pointing at {app} is deliberate: a
+// (the PLECTRIFY_UI_DIST_DIR compile symbol is Debug-only), so the bundle
+// carries its own copy of ui/ under Contents/Resources — the layout
+// moduleResourceDir() resolves. Duplicating it rather than pointing at {app} is deliberate: a
 // plugin loaded by a DAW must not depend on where, or whether, the standalone
 // is installed.
 const vst3StagePath = join(stagePath, 'vst3', 'Plectrify.vst3');
 cpSync(vst3BundlePath, vst3StagePath, { recursive: true });
 cpSync(join(ROOT, 'ui', 'dist'), join(vst3StagePath, 'Contents', 'Resources', 'ui'), { recursive: true });
-stageBundledPlugins(join(vst3StagePath, 'Contents', 'Resources', 'plugins'));
 
 // --- Corresponding source ---------------------------------------------------------------
 // Built from the committed Plectrify tree and the exact, already-patched JUCE

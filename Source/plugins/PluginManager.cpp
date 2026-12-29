@@ -52,21 +52,6 @@ juce::File PluginManager::getOldPackagesDirectory()
    #endif
 }
 
-juce::File PluginManager::getBundledPluginDirectory()
-{
-   #if JUCE_DEBUG && defined (PLECTRIFY_BUNDLED_PLUGIN_DIR)
-    // The dev loop's copy, if one has been staged there. Checked first so a
-    // developer can test the shipped layout without building an installer.
-    if (const juce::File fromSourceTree { PLECTRIFY_BUNDLED_PLUGIN_DIR }; fromSourceTree.isDirectory())
-        return fromSourceTree;
-   #endif
-
-    // Under the same resource root the UI is served from (beside the exe on
-    // Windows, Contents/Resources on macOS — inside the signature seal there),
-    // resolved from the running module so a VST3 build finds its own copy.
-    return plectrify::moduleResourceDir().getChildFile ("plugins");
-}
-
 juce::FileSearchPath PluginManager::getDefaultSearchPaths() const
 {
     juce::FileSearchPath paths;
@@ -74,9 +59,8 @@ juce::FileSearchPath PluginManager::getDefaultSearchPaths() const
     for (auto* format : formatManager.getFormats())
         paths.addPath (format->getDefaultLocationsToSearch());
 
-    for (const auto& folder : { getOldPackagesDirectory(), getBundledPluginDirectory() })
-        if (folder.isDirectory())
-            paths.addIfNotAlreadyThere (folder);
+    if (const auto folder = getOldPackagesDirectory(); folder.isDirectory())
+        paths.addIfNotAlreadyThere (folder);
 
     loadUserFolders(); // another instance may have changed the list
     // The user's own folders. One that has gone (an unplugged drive) is simply
@@ -341,11 +325,8 @@ juce::FileSearchPath PluginManager::ownLocations (juce::AudioPluginFormat& forma
     auto own = format.getDefaultLocationsToSearch();
 
     if (format.getName() == "VST3")
-    {
-        for (const auto& folder : { getOldPackagesDirectory(), getBundledPluginDirectory() })
-            if (folder.isDirectory())
-                own.addIfNotAlreadyThere (folder);
-    }
+        if (const auto folder = getOldPackagesDirectory(); folder.isDirectory())
+            own.addIfNotAlreadyThere (folder);
 
     // The user named these without saying which format lives there — that is
     // the point of adding a folder — so every format searches them.
@@ -412,7 +393,7 @@ juce::StringArray PluginManager::filesToScan (juce::AudioPluginFormat& format,
     // The older format's search is recursive and takes every .so (.dll) it
     // finds, so on Linux it descended into each VST3 bundle and offered the
     // VST3's own binary as a plugin of its kind — loading it a second time,
-    // under another format's entry point. The bundled NAM inside an installed
+    // under another format's entry point. A plugin inside an installed
     // Plectrify.vst3 is what crashed a scan and landed on the blacklist. A
     // binary inside a .vst3 (or AU .component) bundle belongs to that bundle.
     if (format.getName() != "VST3")
@@ -558,9 +539,8 @@ void PluginManager::createInstanceAsync (
 {
     // A description out of a saved document (rig, working rack, host-saved
     // state) bakes the absolute path the plugin was loaded from, and that path
-    // can rot while the plugin itself is still on the machine: the bundled
-    // plugin lives at a different path per build (installed app, dev tree,
-    // plugin bundle), and an uninstall or reinstall moves it. JUCE answers a
+    // can rot while the plugin itself is still on the machine, moved by a
+    // reinstall. JUCE answers a
     // dead path with the misleading "no compatible plug-in format exists", so
     // when the named file is gone, fall back to the scan cache's entry for the
     // same plugin — matched by format and uid, never by path (deliberately not

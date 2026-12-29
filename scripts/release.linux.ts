@@ -10,12 +10,12 @@
  *
  * WHAT THE PACKAGE INSTALLS
  *
- *   /opt/plectrify/              the app: Plectrify, ui/, plugins/ (Neural Amp
- *                                Modeler), the licence, notices and source offer
+ *   /opt/plectrify/              the app: Plectrify, ui/, the licence, notices
+ *                                and source offer
  *   /usr/bin/plectrify           a link to it
  *   /usr/share/applications/     the desktop entry
  *   /usr/share/icons/hicolor/    the icon
- *   /usr/lib/vst3/Plectrify.vst3 the plugin, self-contained (ui/ and NAM under
+ *   /usr/lib/vst3/Plectrify.vst3 the plugin, self-contained (ui/ under
  *                                Contents/Resources, the layout moduleResourceDir
  *                                resolves) — the machine-wide VST3 folder every
  *                                Linux host searches
@@ -29,10 +29,6 @@
  * A .deb rather than an AppImage or a tarball for the same reason the Mac ships
  * a pkg rather than a DMG: something has to write outside the user's
  * home, the machine-wide VST3 folder, and only an installer running as root can.
- *
- * Neural Amp Modeler is not downloaded here as on the other platforms: Linux
- * builds its own (Source/namplugin, target PlectrifyNam_VST3) in this same
- * configure, so the bundled copy is always this commit's.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -46,17 +42,15 @@ import {
   signAptRelease, writeAptIndex,
 } from './aptRepository.ts';
 import {
-  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, bundledPluginsMissingFor, capture, fail,
+  JUCE_PATCHED_FILES, JUCE_PATCHES, ROOT, TEST_TARGETS, capture, fail,
   fstCommitOf, pinnedDependencyCommit, pnpm, run,
 } from './shared.ts';
 import {
-  IN_TREE_PLUGINS,
   appBinary,
   assertLinux,
   buildDir,
   buildTarget,
   configure,
-  inTreePluginBundle,
   pluginBundle,
   writeHicolorIcons,
 } from './linux.ts';
@@ -113,13 +107,6 @@ if (
   || licenseHash !== '0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0'
 ) {
   fail('LICENSE is not the complete canonical 34,523-byte GNU AGPLv3 document.');
-}
-
-// A shipped plugin this platform neither downloads nor builds would leave the
-// app without something it assumes is there.
-const unshippable = bundledPluginsMissingFor(PLATFORM).filter((p) => !(p.id in IN_TREE_PLUGINS));
-if (unshippable.length > 0) {
-  fail(`no ${PLATFORM} build of ${unshippable.map((p) => p.name).join(', ')} (packaging/bundled-plugins.json).`);
 }
 
 // --- The tag must exist and name this commit --------------------------------
@@ -181,7 +168,6 @@ rmSync(buildDir(CONFIG), { recursive: true, force: true });
 configure(CONFIG);
 buildTarget(CONFIG, 'Plectrify');
 buildTarget(CONFIG, 'PlectrifyPlugin_VST3');
-for (const { target } of Object.values(IN_TREE_PLUGINS)) buildTarget(CONFIG, target);
 if (!values['skip-tests']) {
   for (const target of TEST_TARGETS) buildTarget(CONFIG, target);
   run('Running native tests', 'ctest', ['--test-dir', buildDir(CONFIG), '--output-on-failure']);
@@ -228,17 +214,11 @@ mkdirSync(optDir, { recursive: true });
 copyFileSync(app, join(optDir, 'Plectrify'));
 chmodSync(join(optDir, 'Plectrify'), 0o755);
 
-/** What the app and the plugin each carry as read-only resources: the UI, the
-    bundled plugins, and the documents that travel with a binary. */
+/** What the app and the plugin each carry as read-only resources: the UI
+    and the documents that travel with a binary. */
 function stageResources(resources: string): void {
   mkdirSync(resources, { recursive: true });
   cpSync(join(ROOT, 'ui/dist'), join(resources, 'ui'), { recursive: true });
-  for (const { bundle } of Object.values(IN_TREE_PLUGINS)) {
-    cpSync(inTreePluginBundle(CONFIG, bundle), join(resources, 'plugins', bundle), {
-      recursive: true,
-      verbatimSymlinks: true,
-    });
-  }
   copyFileSync(join(ROOT, 'LICENSE'), join(resources, 'LICENSE'));
   copyFileSync(join(juceSource, 'LICENSE.md'), join(resources, 'JUCE_LICENSE.md'));
   copyFileSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(resources, 'THIRD_PARTY_NOTICES.md'));
@@ -263,11 +243,6 @@ JUCE, which Plectrify uses under the SDK's GPLv3 option, and against FST (Free
 Studio Technology, IEM Graz, GPLv3-or-later), the header-only interface through
 which older single-file plugins are hosted; FST's source is in the archive above
 under fst/. See THIRD_PARTY_NOTICES.md.
-
-The Neural Amp Modeler this package ships is Plectrify's own Linux build of that
-project's MIT-licensed DSP; its source is part of the archive above
-(Source/namplugin) together with the exact third-party commits it compiles,
-recorded in CMakeLists.txt and THIRD_PARTY_NOTICES.md.
 `;
 }
 

@@ -31,7 +31,7 @@ it is empty.
       last-writer-wins. `scan_in_progress.txt` sits in the shared root while
       `PluginManager` is a per-engine member, so on a machine with no cache yet,
       a second engine reads the first's *live* pedal as a previous crash,
-      blacklists the bundled NAM into the shared cache, and deletes the pedal
+      blacklists whatever that scan is loading into the shared cache, and deletes the pedal
       the first scan is still relying on. Wants owner-specific pedal/temp paths
       or a real interprocess lock; the page's own writes were given per-engine
       temp names for the same reason (`PlectrifyEngine::handleWriteFile`).
@@ -39,11 +39,6 @@ it is empty.
       padding can truncate a delay or reverb tail. `AudioProcessorGraph` returns
       0 too, so there is nothing to delegate to — it needs a real per-path
       aggregation over the rack's nodes.
-- [ ] The starter-install gate re-reads `settings.json` immediately before
-      deciding, which closes the hours-long window where two instances both
-      saw `starterInstallAttempted: false`. Two pages booting within the same
-      few milliseconds can still both decide to install; a durable answer wants
-      the decision made once in C++ rather than per page.
 - [ ] macOS debug symbols: the Release build emits no dSYM for the app or the
       plugin (no symbolication equivalent of the archived Windows PDBs) —
       add `-g` + dsymutil to the Release build and archive the dSYMs beside

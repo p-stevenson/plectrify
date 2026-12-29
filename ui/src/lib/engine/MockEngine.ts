@@ -78,7 +78,6 @@ import {
   type ThumbnailFailure,
   type PluginThumbnailState,
 } from './pluginThumbnails';
-import { IDLE_UPDATE_INSTALL, type UpdateInstallState } from './updateInstall';
 import { nextRigName } from './rigNames';
 import { captureScene, isSceneArray, reconcileScenes, remapSceneIds } from './scenes';
 import { uid } from './ids';
@@ -656,7 +655,6 @@ const MOCK_APP_INFO: AppInfo = {
           metronome: false,
           outputLimiter: false,
           backup: false,
-          selfUpdate: false,
           thumbnailBatch: false,
         }
       : {
@@ -668,7 +666,6 @@ const MOCK_APP_INFO: AppInfo = {
           metronome: true,
           outputLimiter: true,
           backup: true,
-          selfUpdate: false,
           thumbnailBatch: true,
         },
   juceVersion: '—',
@@ -1369,81 +1366,6 @@ export class MockEngine implements EngineBridge {
   // so a hidden file input stands in for it — the technique exportView.ts uses.
   private backup: BackupState = { ...IDLE_BACKUP };
   private backupListeners = new Set<(state: BackupState) => void>();
-
-  // The in-app update, simulated: a download that takes a few seconds, a
-  // verify, the installer waiting on its prompt, then the moment the real app
-  // quits — which here is a console line and a return to idle, since a
-  // browser tab has nothing to relaunch. Cancel is honoured mid-download.
-  private updateInstall: UpdateInstallState = { ...IDLE_UPDATE_INSTALL };
-  private updateInstallListeners = new Set<(state: UpdateInstallState) => void>();
-  private updateInstallTimer: ReturnType<typeof setTimeout> | undefined;
-
-  private setUpdateInstallState(next: Partial<UpdateInstallState>): void {
-    this.updateInstall = { ...this.updateInstall, ...next };
-    for (const listener of this.updateInstallListeners) listener(this.updateInstall);
-  }
-
-  installUpdate(): void {
-    if (this.updateInstall.phase !== 'idle' && this.updateInstall.phase !== 'failed') return;
-
-    const total = 37_574_188;
-    const version = '9.9.9';
-
-    // Linux downloads nothing: apt runs behind the password dialog.
-    if (MOCK_APP_INFO.platform === 'linux') {
-      this.setUpdateInstallState({ phase: 'launching', version: '', error: undefined });
-      this.updateInstallTimer = setTimeout(() => {
-        this.setUpdateInstallState({ phase: 'installing' });
-        this.updateInstallTimer = setTimeout(() => {
-          console.info('[MockEngine] the real app would reopen here as the new version');
-          this.setUpdateInstallState({ ...IDLE_UPDATE_INSTALL });
-        }, 2500);
-      }, 1500);
-      return;
-    }
-    this.setUpdateInstallState({
-      phase: 'downloading',
-      version,
-      receivedBytes: 0,
-      totalBytes: total,
-      error: undefined,
-    });
-
-    let received = 0;
-    const step = () => {
-      received = Math.min(total, received + total / 24);
-      if (received < total) {
-        this.setUpdateInstallState({ receivedBytes: received });
-        this.updateInstallTimer = setTimeout(step, 120);
-        return;
-      }
-      this.setUpdateInstallState({ phase: 'verifying', receivedBytes: total });
-      this.updateInstallTimer = setTimeout(() => {
-        this.setUpdateInstallState({ phase: 'launching' });
-        this.updateInstallTimer = setTimeout(() => {
-          this.setUpdateInstallState({ phase: 'installing' });
-          this.updateInstallTimer = setTimeout(() => {
-            console.info('[MockEngine] the real app would quit here and come back as', version);
-            this.setUpdateInstallState({ ...IDLE_UPDATE_INSTALL });
-          }, 1500);
-        }, 1500);
-      }, 700);
-    };
-    this.updateInstallTimer = setTimeout(step, 120);
-  }
-
-  cancelUpdateInstall(): void {
-    if (this.updateInstall.phase !== 'downloading' && this.updateInstall.phase !== 'verifying')
-      return;
-    clearTimeout(this.updateInstallTimer);
-    this.setUpdateInstallState({ ...IDLE_UPDATE_INSTALL });
-  }
-
-  subscribeUpdateInstall(listener: (state: UpdateInstallState) => void): () => void {
-    this.updateInstallListeners.add(listener);
-    listener(this.updateInstall);
-    return () => this.updateInstallListeners.delete(listener);
-  }
 
   private setBackupState(next: Partial<BackupState>): void {
     this.backup = { ...this.backup, ...next };
@@ -2738,10 +2660,6 @@ export class MockEngine implements EngineBridge {
     this.blacklistListeners.add(listener);
     listener(this.blacklistedPlugins);
     return () => this.blacklistListeners.delete(listener);
-  }
-
-  refreshBlacklistedPlugins(): void {
-    // Nothing to re-ask: the mock's list is held right here and already replayed.
   }
 
   retryBlacklistedPlugins(paths?: string[]): void {

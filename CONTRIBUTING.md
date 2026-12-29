@@ -42,7 +42,7 @@ fastest loop for pure UI work:
 ```sh
 cd ui
 pnpm install
-pnpm dev      # http://localhost:5173 — no native build needed
+pnpm dev      # http://localhost:5273 — no native build needed
 ```
 
 ## Architecture in one paragraph
@@ -53,7 +53,7 @@ browser) and `JuceEngine` (inside the host, events over `window.__JUCE__`).
 The UI never imports JUCE and never changes when moving from mock to real
 audio — keep it that way. When adding a UI↔engine capability: extend
 `EngineBridge`, implement it in **both** engines, and wire the matching event
-handler in `Source/app/MainComponent.cpp`. Details in
+handler in `Source/app/PlectrifyEngine.cpp`. Details in
 [AGENTS.md](AGENTS.md#architecture).
 
 ## Testing

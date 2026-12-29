@@ -88,15 +88,6 @@ beside the installer. Download `Plectrify-win-x64-setup.exe.sha256` from the
 Compare the hex string it prints with the one in the `.sha256` file, ignoring upper and
 lower case. If they match, the file you have is byte-for-byte the file that was published.
 
-## Afterwards
-
-**Updates skip the SmartScreen warning** (from version 0.1.9). When the notice in the corner
-offers **Install update**, Plectrify downloads the new version itself and checks it against
-the release's checksum. A file the app downloads was never marked by a browser, so
-SmartScreen has nothing to warn about. Windows still asks for permission to install, and that
-prompt reads "Unknown publisher" for the same reason as above. Smart App Control, if it is
-on, blocks every version alike.
-
 ## When this goes away
 
 Once the Windows build is code-signed, Smart App Control and SmartScreen will recognise the
