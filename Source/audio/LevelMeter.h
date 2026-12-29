@@ -173,10 +173,11 @@ private:
         float peak = 0.0f;
     };
 
-    /** One bad sample would otherwise stay in the filters for good. */
+    /** One bad sample would otherwise stay in the filters for good. The brackets
+        keep the Windows headers' max macro out. */
     static float finite (float x) noexcept
     {
-        return std::abs (x) <= std::numeric_limits<float>::max() ? x : 0.0f;
+        return std::abs (x) <= (std::numeric_limits<float>::max)() ? x : 0.0f;
     }
 
     static Sums measure (Channel& channel, const float* input, int count) noexcept
