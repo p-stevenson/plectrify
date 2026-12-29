@@ -95,17 +95,18 @@
         const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const splash = document.createElement('div');
         splash.id = 'splash';
-        // #020305 is the picture's own background: both files are lossless,
-        // so it decodes to exactly that and shows no box.
+        // The theme's background, painted on <html> by the script above.
+        // splash.ts recolours the picture to match when it starts it.
         splash.setAttribute('aria-hidden', 'true');
         splash.style.cssText =
           'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;' +
-          'background:#020305;transition:opacity 280ms ease';
+          'transition:opacity 280ms ease';
+        splash.style.backgroundColor = document.documentElement.style.backgroundColor;
         const img = document.createElement('img');
         img.alt = '';
         img.decoding = 'sync';
-        // Its edges are feathered into the page all the same, so a future
-        // export that misses the colour by a step still shows no box.
+        // Feathered edges, so a colour that rounds a step away from the
+        // backdrop's shows no box.
         const feather =
           'linear-gradient(to right,transparent,#000 10%,#000 90%,transparent),' +
           'linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent)';

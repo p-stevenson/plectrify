@@ -31,6 +31,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Changed
 
+- **The splash screen follows the theme.** Its background, pick and lettering use the colours of the
+  theme and accent you had on when you last closed the app, instead of always black and mint.
+  ([#15](https://github.com/p-stevenson/plectrify/pull/15))
 - **A level meter on every card with knobs.** It sits below the knobs and switches with the module's
   trim on it, where the level bar used to appear only when you pointed at a card, and shows what the
   IN and OUT meters do: peak, average and loudness, one or two bars, and Hold for that module alone.

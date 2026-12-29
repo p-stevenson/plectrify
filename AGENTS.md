@@ -602,7 +602,8 @@ and `windowColors` (the Windows title bar's colours, read by
 `WindowLookAndFeel`) are derived from the palette on every read, never set.
 Square corners are `data-corners` on `<html>`, which zeroes the card-sized
 radius tokens: give a new card, tile or panel one of those, not a literal
-radius.
+radius. The start-up splash is recoloured to the theme as it plays
+(`ui/src/lib/splash.ts`).
 
 ### Rack background
 
