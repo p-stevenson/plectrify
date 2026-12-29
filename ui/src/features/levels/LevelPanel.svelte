@@ -12,7 +12,7 @@
     /** The automatic pass after a chain change: on or off. */
     autoLevel: boolean;
     onAutoLevel: (on: boolean) => void;
-    /** Every card's level bar shown at all times, not only on hover. */
+    /** Cards without knobs show their meter at all times, not only on hover. */
     showAll: boolean;
     onShowAll: (on: boolean) => void;
     /** The output limiter is this host's (standalone only). */
@@ -56,7 +56,10 @@
     <span class={name}>Show all levels</span>
     <ToggleSwitch label="Show all levels" checked={showAll} onChange={onShowAll} />
   </div>
-  <p class={hint}>A level bar above every module, not only the one you point at.</p>
+  <p class={hint}>
+    Cards with knobs always show their level. This shows it above the others too, not only when you
+    point at them.
+  </p>
 
   {#if limiter}
     <p class={hint}>

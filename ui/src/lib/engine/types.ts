@@ -151,11 +151,11 @@ export interface RackModule {
   midi?: MidiTrigger;
 }
 
-/** One module's live output level, as the engine reports it at the status
-    rate: the post-trim peak (linear, 1 = full scale) and whether any sample
-    went over full scale, both since the previous report. */
+/** One module's live output level after its trim, as the engine reports it at
+    the status rate, and whether any sample went over full scale since the
+    previous report. */
 export interface ModuleLevel {
-  peak: number;
+  meter: MeterReading;
   clipped: boolean;
 }
 

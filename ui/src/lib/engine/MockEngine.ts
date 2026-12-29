@@ -41,7 +41,7 @@ import type {
 } from './types';
 import { looperSessionName, normalizeLooperSessions, pruneLooperSessions } from './looperSessions';
 import { DEFAULT_STATUS_STATE } from './types';
-import type { ModuleLevels } from './types';
+import type { ModuleLevel, ModuleLevels } from './types';
 import type { LevelCaptureResult, LevelStats } from './autoLevel';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
 import { knobMeterPatch } from './contentMidi';
@@ -818,6 +818,7 @@ export class MockEngine implements EngineBridge {
   private startedAtMs = performance.now();
   private inputMeter = new MockMeter();
   private outputMeter = new MockMeter();
+  private moduleMeters = new Map<string, MockMeter>();
   private statusListeners = new Set<(status: StatusState) => void>();
   private moduleLevelListeners = new Set<(levels: ModuleLevels) => void>();
   /** The simulated auto-level capture: armed, playing time heard, and the
@@ -957,7 +958,13 @@ export class MockEngine implements EngineBridge {
       module levels, the auto-level capture and the OUT meter. */
   private tickModuleLevels(inputPeak: number): { outputPeak: number; limiterReductionDb: number } {
     const dbToGain = (db: number) => Math.pow(10, db / 20);
-    const levels: Record<string, { peak: number; clipped: boolean }> = {};
+    const levels: Record<string, ModuleLevel> = {};
+    const report = (id: string, peak: number, stereo: boolean) => {
+      let meter = this.moduleMeters.get(id);
+      if (!meter) this.moduleMeters.set(id, (meter = new MockMeter()));
+      levels[id] = { meter: meter.next(peak, stereo), clipped: peak > 1 };
+    };
+    let stereo = false;
     let signal = inputPeak;
     const capture = this.levelCapture;
     const playing = inputPeak > 0.01;
@@ -967,14 +974,16 @@ export class MockEngine implements EngineBridge {
     }
     for (const m of this.rack) {
       if (m.bypassed || m.missing) {
-        levels[m.id] = { peak: signal, clipped: signal > 1 };
+        report(m.id, signal, stereo);
         continue;
       }
       const pre = signal * dbToGain(mockModuleGainDb(m.id));
       if (capture && playing)
         capture.modules.set(m.id, Math.max(capture.modules.get(m.id) ?? 0, pre));
       signal = pre * dbToGain(m.trimDb ?? 0);
-      levels[m.id] = { peak: signal, clipped: signal > 1 };
+      // From the second module on, so the stand-in shows both kinds of bar.
+      stereo ||= m !== this.rack[0];
+      report(m.id, signal, stereo);
     }
     if (capture && playing) capture.outputPeak = Math.max(capture.outputPeak, signal);
     for (const listener of this.moduleLevelListeners) listener(levels);

@@ -167,12 +167,12 @@ public:
         Unknown ids and no-ops return false. Message thread. */
     bool setTrimDb (const juce::String& clientId, float db);
 
-    /** One module's live output level, for the card: the post-trim peak and
-        whether it went over full scale, both since the last call. */
+    /** One module's live output level, for the card: the post-trim levels, and
+        whether it went over full scale since the last call. */
     struct ModuleLevelReading
     {
         juce::String clientId;
-        float peak = 0.0f;
+        LevelMeter::Reading meter;
         bool clipped = false;
     };
     /** Consumes every slot's reading, in slot order, each naming its module.

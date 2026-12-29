@@ -14,9 +14,12 @@
   interface Props {
     reading: MeterReading;
     held?: HeldLevels | null;
+    /** Glide between readings. Costs a repaint on every frame, too much for a
+        meter on every card. */
+    smooth?: boolean;
   }
 
-  let { reading, held = null }: Props = $props();
+  let { reading, held = null, smooth = false }: Props = $props();
 
   const channels = $derived(reading.stereo ? [0, 1] : [0]);
   const averageDb = $derived(combinedDb(reading.averageDb));
@@ -24,10 +27,8 @@
 </script>
 
 {#snippet fill(db: number, className: string)}
-  <!-- Slid rather than resized: a transform animates on the compositor, while a
-       width transition would run layout on every frame. The colours slide back
-       by the same amount, so each stays at its own level. -->
-  <span class={['fill', className]} style:--level={meterPosition(db)}><span></span></span>
+  <span class={['fill', smooth && 'fill-smooth', className]} style:--level={meterPosition(db)}
+  ></span>
 {/snippet}
 
 {#snippet tick(db: number, className: string)}
@@ -56,24 +57,20 @@
 </div>
 
 <style>
-  .fill,
-  .fill > span {
+  /* Clipped rather than resized, so each colour stays at its own level and no
+     reading costs a layout. */
+  .fill {
     position: absolute;
     inset: 0;
-    transition: transform 70ms linear;
-    will-change: transform;
-  }
-  .fill {
-    overflow: hidden;
-    transform: translateX(calc((var(--level) - 1) * 100%));
-  }
-  .fill > span {
     background: linear-gradient(
       90deg,
       var(--color-meter-ok) 0 var(--warm),
       var(--color-meter-warm) var(--warm) var(--over),
       var(--color-meter-over) var(--over)
     );
-    transform: translateX(calc((1 - var(--level)) * 100%));
+    clip-path: inset(0 calc((1 - var(--level)) * 100%) 0 0);
+  }
+  .fill-smooth {
+    transition: clip-path 70ms linear;
   }
 </style>

@@ -677,7 +677,7 @@ std::vector<RackProcessor::ModuleLevelReading> RackProcessor::consumeModuleLevel
         reading.clientId = slot.clientId;
         if (auto* level = levelProcessorOf (slot))
         {
-            reading.peak = level->consumePeak();
+            reading.meter = level->readMeter();
             reading.clipped = level->consumeClipped();
         }
         readings.push_back (reading);
