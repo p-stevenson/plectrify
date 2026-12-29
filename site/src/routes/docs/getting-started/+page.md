@@ -1,35 +1,19 @@
 ---
 title: Getting started
-description: Install Plectrify, choose an audio device, scan your plugins and get a sound out of it. About five minutes, most of it waiting for the plugin scan.
+description: Build Plectrify, choose an audio device, scan your plugins and get a sound out of it. About five minutes, most of it waiting for the plugin scan.
 ---
 
-## 1. Install
+## 1. Build it
 
-Grab the build for your machine from the [download section](/#download).
+This fork has no installer: you build it from its source, which takes four commands. The
+[README](https://github.com/p-stevenson/plectrify#build-it) lists what to install first and the
+commands to run. `pnpm app` builds Plectrify and opens it, and is also how you open it next time.
 
-- **Windows**: run the installer. It bundles the WebView2 runtime and the Visual C++
-  redistributable, so there is nothing else to set up. It also offers **Plectrify as a VST3
-  plug-in** (checked by default), installed to `C:\Program Files\Common Files\VST3` — the same
-  rig, running on a track inside your DAW, sharing your rigs and patches with the standalone.
-  The build is not code-signed yet, so SmartScreen may warn about the installer, and
-  Smart App Control, if it is on, blocks the app. See
-  [Running it on Windows](/docs/opening-on-windows) for both.
-- **macOS** (Apple Silicon, 13.3 or newer): run the installer. It installs the app to
-  Applications and **Plectrify as a plug-in** — VST3 to `/Library/Audio/Plug-Ins/VST3` and
-  Audio Unit to `/Library/Audio/Plug-Ins/Components`, for Logic and GarageBand — the same
-  rig, running on a track inside your DAW, sharing your rigs and patches with the
-  standalone. The build is not notarized, so macOS refuses to open the installer at first:
-  see [Opening it on macOS](/docs/opening-on-macos), which is a two-minute detour you do
-  once.
-- **Linux** (x86-64; Ubuntu 24.04, Debian 13 or newer; from version 0.1.1): install the `.deb`, for example with
-  `sudo apt install ./Plectrify-linux-x64.deb`. It installs the app (launch it from
-  your app menu, or run `plectrify`), and **Plectrify as a VST3 plug-in** in `/usr/lib/vst3`,
-  where every Linux DAW looks. From version 0.1.7 the package also adds Plectrify's update
-  source, so later versions arrive through **Software Updater** (or `sudo apt upgrade`) like
-  the rest of your system — there is no need to download them again. Opening a newer `.deb`
-  from your browser does not work for upgrading: Ubuntu's App Center shows any installed
-  version as "Installed". If you are on 0.1.6 or older, install the newest `.deb` once with
-  `sudo apt install ./Plectrify-linux-x64.deb` and updates take care of themselves from then on.
+On Windows, Smart App Control can block an app you built yourself. See
+[Running it on Windows](/docs/opening-on-windows).
+
+To use the same rig on a track inside your DAW, build the plug-in as well: see
+[In your DAW](/docs/in-your-daw).
 
 Plectrify is a host, not a plugin collection: you bring the amp sims and effects, and it runs
 them. Install your plugins as you would for any DAW, and choose them from the drawer.

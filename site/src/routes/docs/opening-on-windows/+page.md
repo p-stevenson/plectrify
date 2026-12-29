@@ -1,52 +1,26 @@
 ---
 title: Running it on Windows
-description: Windows may warn about the Plectrify installer, or Smart App Control may block the app outright. Nothing is wrong with it; the build is not code-signed. Here is what that means and how to get past it.
+description: Smart App Control can block Plectrify, because the app you built is not code-signed. Here is what that means and how to get past it.
 ---
 
-## What you will see
+## What you may see
 
-The Windows build is not code-signed yet, and Windows treats unsigned software in one of
-two ways, depending on how your PC is set up:
+**"Smart App Control blocked an app that may be unsafe"**: a dark box naming `Plectrify.exe`, with no
+button to run the app anyway. If Smart App Control is off on your PC, you will not see it, and there
+is nothing to do here.
 
-- **"Windows protected your PC"** (Microsoft Defender SmartScreen). A blue box when you open
-  the downloaded installer. This is a warning, and it can be passed in two clicks.
-- **"Smart App Control blocked an app that may be unsafe"**. A dark box naming
-  `C:\Program Files\Plectrify\Plectrify.exe`, with only **Okay** and **Get apps from the
-  Store**. This is a block, and it has no button to run the app anyway.
-
-Neither means anything is wrong with the file. Both say the same thing: Windows cannot find
-a publisher signature on it, and Microsoft has not yet seen enough copies to build a
-reputation for it.
+The other Windows warning, **"Windows protected your PC"**, is about downloaded files. An app you
+built on your own PC was never downloaded, so it should not appear.
 
 ## Why
 
-To vouch for an app, Windows wants it signed with a code-signing certificate from an
-authority Microsoft trusts. That costs money every year, and Plectrify is written by one
-person and given away under the AGPL, so the Windows build is not signed yet.
+Windows wants a publisher's signature on an app, or a reputation built from many copies. A program
+you just built has neither. It does not mean that anything is wrong with it.
 
-You can decide for yourself whether to trust it. Two things help more than our say-so: the
-[complete source](https://github.com/60cycle/plectrify) is published for every release, and
-every download comes with a SHA-256 checksum you can verify (below).
+## Getting past it
 
-## "Windows protected your PC"
-
-1. Click **More info**.
-2. Click **Run anyway**.
-3. The installer opens; click through it. Windows will not ask again for this file.
-
-Or remove the "downloaded from the internet" mark before opening it. In PowerShell:
-
-```powershell
-Unblock-File "$HOME\Downloads\Plectrify-win-x64-setup.exe"
-```
-
-There is no output, and that means it worked. It changes nothing inside the installer.
-
-## "Smart App Control blocked an app"
-
-Smart App Control checks every program each time it starts, not just downloads, and it has
-no per-app exception. `Unblock-File` does not help here, and neither does reinstalling.
-As long as it is on, it will block Plectrify. The only way past it is to turn it off:
+Smart App Control checks every program each time it starts, and it has no per-app exception.
+Rebuilding does not help. The only way past it is to turn it off:
 
 1. Open **Settings → Privacy & security → Windows Security → App & browser control**.
 2. Under **Smart App Control**, click **Smart App Control settings**.
@@ -73,22 +47,4 @@ If `CiTool.exe` is not found on your Windows version, restart the PC instead.
 
 **Plugins are checked too.** Smart App Control also blocks unsigned plugin files (`.vst3`,
 `.dll`), and many free amp sims and effects are unsigned. On a PC where it stays on, those
-plugins would be refused even once Plectrify itself is signed.
-
-## Verifying your download first
-
-If you would rather check the file before running it, every release publishes a checksum
-beside the installer. Download `Plectrify-win-x64-setup.exe.sha256` from the
-[releases page](https://github.com/60cycle/plectrify/releases), then run in PowerShell:
-
-```powershell
-(Get-FileHash "$HOME\Downloads\Plectrify-win-x64-setup.exe" -Algorithm SHA256).Hash
-```
-
-Compare the hex string it prints with the one in the `.sha256` file, ignoring upper and
-lower case. If they match, the file you have is byte-for-byte the file that was published.
-
-## When this goes away
-
-Once the Windows build is code-signed, Smart App Control and SmartScreen will recognise the
-publisher, and this page will no longer apply.
+plugins would be refused even if Plectrify itself opened.

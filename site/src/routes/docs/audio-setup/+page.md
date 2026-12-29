@@ -162,11 +162,10 @@ Clicking, typing or scrolling in Plectrify counts as activity, so editing a rig 
 never sends it to sleep. Standby also waits while any of these is going on:
 
 - a plugin's editor window is open,
-- a plugin scan, a package install or a rig load is running,
+- a plugin scan or a rig load is running,
 - a dialog such as the audio settings is open,
 - the looper is playing or the metronome is running,
 - the setup wizard is listening for your guitar,
-- an update is downloading,
 - no audio device is open.
 
 An empty rack never goes into standby: there is nothing to save.

@@ -13,7 +13,7 @@ Plectrify's answer is that **a module starts empty**. Nothing is surfaced until 
 
 ## Mapping a knob
 
-Switch the toolbar to **Edit**, open the module's menu (the ⋯ on its card) and choose
+Switch the toolbar to **Edit**, open the module's menu (the ⋮ on its card) and choose
 **Controls**. The card unfolds into its control editor, with a **+** in each empty cell. Click
 one, pick a parameter from the plugin (type to filter a long list), and it becomes a control on
 the card. What kind of control follows from the parameter:
@@ -49,8 +49,9 @@ Once a layout is good, save it as a **patch**. A patch holds:
 1. Its **name**.
 2. The **plugin it was built for**.
 3. The **knob mapping**: which parameters, as which control type, under which labels.
-4. The **module's look**: its title, colour, style, icon, texture and whether it shows its
-   picture, because those are half of what makes a module recognisable.
+4. The **module's look**: its title, colour, style, icon and texture, whether it shows its picture,
+   and the picture itself if you took one for that card. Those are half of what makes a module
+   recognisable.
 5. The **plugin's own full tone**, captured as that plugin's state.
 
 Apply a patch to any module hosting the same plugin and you get all of it back: the layout _and_
@@ -62,7 +63,7 @@ your favourite amp sim, re-usable across a dozen different sounds.
 
 ## Finding patches in the drawer
 
-The module drawer has tabs for **Patches** and **Plugins**, and a **Favourites** tab
+The module drawer has tabs for **Patches**, **Plugins** and **Captures**, and a **Favourites** tab
 as soon as you have starred anything, beside its search. Patches are listed by name, and plugins
 under their maker. A search looks in the open tab, and the other tabs show how many
 matches they have. **Rescan** and the list of skipped plugins sit beside the Plugins tab. The view
@@ -99,7 +100,11 @@ subfolders like any other, or search all of them at once.
 Double-click a file to load it. It goes into the Gateway or Neural Amp Modeler card you touched
 last, and that card's other settings stay as they are. With no such card in the rack, one is added
 at the end of the chain. You can also drag a file onto a card, or into a gap to add a new one. One
-of the two plugins has to be installed.
+of the two plugins has to be installed. Dropping a file on a card that hosts another plugin replaces
+that plugin.
+
+Press **Rescan** after adding files to a folder. Impulse responses over 5 MB are not listed, because
+a file that size is usually a recording.
 
 Plectrify does not copy the files, so a rig stops finding one that you move or rename.
 

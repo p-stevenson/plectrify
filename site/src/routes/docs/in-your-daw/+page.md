@@ -1,6 +1,6 @@
 ---
 title: Plectrify in your DAW
-description: The same rig as a plug-in on a track in your DAW: where it is installed, what it shares with the standalone app, what it leaves to the DAW, and what to know before you scan plugins from inside it.
+description: The same rig as a plug-in on a track in your DAW: how to build it, what it shares with the standalone app, what it leaves to the DAW, and what to know before you scan plugins from inside it.
 ---
 
 Plectrify is also a plug-in. Put it on a guitar track and you get the same rack, the same
@@ -10,23 +10,25 @@ same in both.
 
 ## Where it is installed
 
-The installer puts the plug-in in the folder every DAW already searches, so a rescan in your
-DAW is all it takes to find it.
+Run `pnpm app --dist` in the project's folder if you never have, which builds the interface the
+plug-in shows. Then run `pnpm app --plugin`. It builds the plug-in and copies it to the folder
+DAWs search for your user account, so a rescan in your DAW is all it takes to find it. Close the DAW
+first if it already has Plectrify loaded.
 
-| System  | Format     | Folder                               |
-| ------- | ---------- | ------------------------------------ |
-| Windows | VST3       | `C:\Program Files\Common Files\VST3` |
-| macOS   | VST3       | `/Library/Audio/Plug-Ins/VST3`       |
-| macOS   | Audio Unit | `/Library/Audio/Plug-Ins/Components` |
-| Linux   | VST3       | `/usr/lib/vst3`                      |
+| System  | Format     | Folder                                |
+| ------- | ---------- | ------------------------------------- |
+| Windows | VST3       | `%LOCALAPPDATA%\Programs\Common\VST3` |
+| macOS   | VST3       | `~/Library/Audio/Plug-Ins/VST3`       |
+| macOS   | Audio Unit | `~/Library/Audio/Plug-Ins/Components` |
+| Linux   | VST3       | `~/.vst3`                             |
 
-On Windows the plug-in is an option in the installer, **Install the Plectrify VST3 plug-in
-(run the same rig inside your DAW)**, checked by default. On macOS and Linux it is always
-installed alongside the app. The Audio Unit exists for Logic and GarageBand, which load no
-other format; every other Mac DAW takes the VST3. There is no Audio Unit on Windows or Linux.
+Keep the project's folder where it is: this build of the plug-in loads its interface from there. The
+Audio Unit exists for Logic and GarageBand, which load no other format; every other Mac DAW takes the
+VST3. There is no Audio Unit on Windows or Linux.
 
-The plug-in is listed as **Plectrify** by **60 Cycle**, as an effect. It updates with the
-app: installing a new version replaces both.
+The plug-in is listed as **Plectrify** by **60 Cycle**, as an effect. It does not update with the
+app: after changing the source, run both
+commands again.
 
 ## Putting it on a track
 

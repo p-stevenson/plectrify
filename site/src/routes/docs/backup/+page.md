@@ -22,14 +22,14 @@ can show you what is inside.
 
 ## What is in it
 
-| In the backup                                   | Not in the backup                     |
-| ----------------------------------------------- | ------------------------------------- |
-| Your saved rigs                                 | Your plugins                          |
-| Your patches, with their knob mappings and tone | Captures and impulse responses        |
-| Songs, setlists and MIDI bindings               | Loop recordings                       |
-| Preferences — theme, zoom, standby, tuner       | This computer's audio device settings |
-| Your own rack background images                 |                                       |
-| Pictures taken for a single card                |                                       |
+| In the backup                                   | Not in the backup                                              |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| Your saved rigs                                 | Your plugins                                                   |
+| Your patches, with their knob mappings and tone | Captures, impulse responses and the folders you added for them |
+| Songs, setlists and MIDI bindings               | Loop recordings                                                |
+| Preferences — theme, zoom, standby, tuner       | This computer's audio device settings                          |
+| Your own rack background images                 |                                                                |
+| Pictures taken for a single card                |                                                                |
 
 The right-hand column is deliberate rather than an oversight.
 
@@ -74,7 +74,7 @@ backups do not count towards that and are never removed.
 **Reset Plectrify…**, at the bottom of **Settings**, puts the app back the way a fresh
 installation finds it. It erases every rig, patch, song and setting, deletes the loop recordings and
 forgets the audio setup, then restarts Plectrify, which greets you with
-the first-run setup again. Your plugins stay.
+the first-run setup again. Your plugins and captures stay, and so do the folders you added for them.
 
 Your rigs, patches, songs and settings are saved as a safety copy first, so a reset can be undone
 by putting that copy back. Loop recordings and the audio setup are not in it.
@@ -86,7 +86,8 @@ rigs and settings: close the DAW first.
 
 1. On the old machine: **Back up now**, then open the backups folder with the folder button and
    copy the newest file somewhere both machines can reach.
-2. On the new one: install Plectrify, then install the same plugins.
+2. On the new one: install Plectrify, then install the same plugins and add your
+   capture folders again.
 3. **Restore from file…** and pick that file.
 
 Do the plugins before the restore rather than after, and your rigs will have their plugins

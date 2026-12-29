@@ -54,6 +54,7 @@ Where that button lives depends on what you are mapping:
 | Scene 1 to 10, previous and next scene                  | **Settings → MIDI → Scenes**            | the app    |
 | The full-size tuner                                     | the tuner in the status bar             | the app    |
 | The output mute                                         | the **MUTE** pill in the status bar     | the app    |
+| Hold, on the IN and OUT meters                          | the panel above either meter            | the app    |
 | The noise gate on/off                                   | the **GATE** pill, in its Expert view   | the app    |
 | Looper: main switch, Stop, Clear, Undo, Maximize        | the **Looper** tool, in its Expert view | the app    |
 | Metronome: play, tap tempo, tempo down and up, Maximize | the **Metronome** tool, in Expert       | the app    |
