@@ -1116,8 +1116,7 @@ static void testUserMuteIsIndependent()
 
 static void testStandbyMeterIsIndependentOfTheStatusMeter()
 {
-    // consumeInputPeak() is a destructive exchange(0) owned by the status bar's
-    // meter. If the idle detector shared it, whichever consumer polled first
+    // readMeter() resets the peak it returns, for the status bar's meter. If the idle detector shared it, whichever consumer polled first
     // would starve the other of every block it read.
     InputRouterProcessor input;
     juce::AudioBuffer<float> buffer (2, 64);
@@ -1126,9 +1125,9 @@ static void testStandbyMeterIsIndependentOfTheStatusMeter()
         juce::FloatVectorOperations::fill (buffer.getWritePointer (ch), 0.5f, 64);
     input.processBlock (buffer, midi);
 
-    expect (input.consumePeak() > 0.49f, "the status meter sees the block");
+    expect (input.readMeter().peakDb[0] > -6.2f, "the status meter sees the block");
     expect (input.consumeStandbyPeak() > 0.49f, "the standby meter sees the same block");
-    expect (input.consumePeak() == 0.0f, "consuming the status meter resets it");
+    expect (input.readMeter().peakDb[0] <= LevelMeter::silenceDb, "reading the status meter resets its peak");
     expect (input.consumeStandbyPeak() == 0.0f, "consuming the standby meter resets it");
 }
 

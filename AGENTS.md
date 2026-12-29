@@ -448,7 +448,10 @@ page hides the surface behind `HostCapabilities`).
   and the shape codec in step with the header). Offered by both hosts and
   pinned by `Plectrify.NoiseGate`; the design reasoning is in
   [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
-- `OutputLevelProcessor` (same header) — fixed final node: master gain, meter,
+- `LevelMeter` (`Source/audio/LevelMeter.h`) — the IN and OUT meters' readings
+  (peak, RMS, 3-second average, LUFS, mono or stereo), decoded on the page by
+  `ui/src/lib/engine/levelMeter.ts`. See [`Source/audio/AGENTS.md`](Source/audio/AGENTS.md).
+- `OutputLevelProcessor` (`InputRouterProcessor.h`) — fixed final node: master gain, meter,
   and **four independent mute reasons** (MIDI tuner, rig load, standby, the
   user's own mute), each its own atomic so none clears another's. The user's
   mute is the status bar's `MUTE` pill and is never gated by a host.
@@ -857,6 +860,8 @@ out of scope** (no bridge), as are AU and CLAP hosting.
     temporary trees, the backups folder (undoing a restore from its own copy,
     the cap of 50 that spares the user's own backups, the legacy files), and
     what a scheduled reset removes and spares.
+  - `Plectrify.LevelMeter` — the IN and OUT meters' readings on synthetic
+    signals: levels, loudness, the 3-second window and stereo detection.
   - `Plectrify.RackProcessor` — headless graph topology: slot order,
     connection rebuilding, split-position arithmetic, using dummy in-memory
     plugins.
@@ -916,7 +921,7 @@ one-line `CLAUDE.md` (`@AGENTS.md`), as the root does, so Claude Code loads it
 when working there. The folders that have one:
 
 - [`Source/app/`](Source/app/AGENTS.md) — Linux specifics, window chrome, the app icon
-- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the output mute, module levels and auto level
+- [`Source/audio/`](Source/audio/AGENTS.md) — the noise gate, the IN and OUT meters, the output mute, module levels and auto level
 - [`Source/backup/`](Source/backup/AGENTS.md) — backup and restore, resetting the app
 - [`Source/plugin/`](Source/plugin/AGENTS.md) — the VST3/AU build
 - [`Source/plugins/`](Source/plugins/AGENTS.md) — the out-of-process scan, legacy plugins

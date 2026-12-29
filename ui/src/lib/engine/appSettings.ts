@@ -244,7 +244,7 @@ function stringList(value: unknown): string[] {
     selects plus the fixed verbs. Anything else in a persisted file is stale
     or hand-edited and is dropped. */
 const MIDI_ACTION_KEY =
-  /^(?:rig:\d+|scene:\d+|rigNext|rigPrev|sceneNext|scenePrev|tunerToggle|outputMute|noiseGateToggle|looperToggle|looperStop|looperClear|looperUndo|looperMaximize|metronomeToggle|metronomeTapTempo|metronomeTempoDown|metronomeTempoUp|metronomeMaximize|songNext|songPrev|songMaximize)$/;
+  /^(?:rig:\d+|scene:\d+|rigNext|rigPrev|sceneNext|scenePrev|tunerToggle|outputMute|noiseGateToggle|meterHold|looperToggle|looperStop|looperClear|looperUndo|looperMaximize|metronomeToggle|metronomeTapTempo|metronomeTempoDown|metronomeTempoUp|metronomeMaximize|songNext|songPrev|songMaximize)$/;
 
 /** Keep only well-formed action→trigger entries from a persisted binding map,
     re-built field by field so stray extra properties don't survive a load. */

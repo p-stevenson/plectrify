@@ -1286,9 +1286,9 @@ bool RackProcessor::isMetronomeRunning() const
     return metronome != nullptr && metronome->isRunning();
 }
 
-float RackProcessor::consumeInputPeak() noexcept { return inputRouter != nullptr ? inputRouter->consumePeak() : 0.0f; }
+LevelMeter::Reading RackProcessor::readInputMeter() noexcept { return inputRouter != nullptr ? inputRouter->readMeter() : LevelMeter::Reading {}; }
 float RackProcessor::consumeStandbyInputPeak() noexcept { return inputRouter != nullptr ? inputRouter->consumeStandbyPeak() : 0.0f; }
-float RackProcessor::consumeOutputPeak() noexcept { return outputLevel != nullptr ? outputLevel->consumePeak() : 0.0f; }
+LevelMeter::Reading RackProcessor::readOutputMeter() noexcept { return outputLevel != nullptr ? outputLevel->readMeter() : LevelMeter::Reading {}; }
 void RackProcessor::setSpectrumArmed (bool shouldArm) noexcept { if (outputLevel != nullptr) outputLevel->getSpectrumTap().setArmed (shouldArm); }
 bool RackProcessor::isSpectrumArmed() const noexcept { return outputLevel != nullptr && outputLevel->getSpectrumTap().isArmed(); }
 SpectrumTap::Bands RackProcessor::analyseSpectrum() { return outputLevel != nullptr ? outputLevel->getSpectrumTap().analyse() : SpectrumTap::Bands {}; }

@@ -166,6 +166,8 @@
         stage view: a foot on that switch means the player is about to look for
         the next song's name. */
     onSetlistMidiAction?: () => void;
+    /** The footswitch bound to the status bar meters' Hold. */
+    onMeterHold?: () => void;
     /** A pedal press on a tool's Maximize mapping. App toggles that tool's
         stage view — the same button the panel header offers, from the floor. */
     onToolMaximizeMidiAction?: (tool: 'looper' | 'metronome' | 'setlist') => void;
@@ -199,6 +201,7 @@
     onLooperMidiAction,
     onMetronomeMidiAction,
     onSetlistMidiAction,
+    onMeterHold,
     onToolMaximizeMidiAction,
   }: Props = $props();
   let scanDialogOpen = $state(false);
@@ -512,6 +515,11 @@
     // in Edit mode too, and obeys the modal/busy/learn guards above.
     if (action === 'noiseGateToggle') {
       engine.setStatus({ noiseGateEnabled: !status.noiseGateEnabled });
+      return;
+    }
+
+    if (action === 'meterHold') {
+      onMeterHold?.();
       return;
     }
 

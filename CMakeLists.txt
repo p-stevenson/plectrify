@@ -862,6 +862,20 @@ if (BUILD_TESTING)
         juce::juce_recommended_warning_flags)
     add_test(NAME Plectrify.NoiseGate COMMAND PlectrifyNoiseGateTests)
 
+    # The IN and OUT meters against synthetic signals: levels, loudness, the
+    # 3-second window, stereo detection and what a stopped rig reads.
+    juce_add_console_app(PlectrifyLevelMeterTests PRODUCT_NAME "Plectrify Level Meter Tests")
+    juce_generate_juce_header(PlectrifyLevelMeterTests)
+    target_sources(PlectrifyLevelMeterTests PRIVATE Tests/audio/LevelMeterTests.cpp)
+    target_include_directories(PlectrifyLevelMeterTests PRIVATE Source/audio)
+    target_compile_definitions(PlectrifyLevelMeterTests PRIVATE JUCE_USE_CURL=0)
+    target_link_libraries(PlectrifyLevelMeterTests PRIVATE
+        juce::juce_audio_basics
+        PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+    add_test(NAME Plectrify.LevelMeter COMMAND PlectrifyLevelMeterTests)
+
     # The looper's state machine and audio path: toggle cycle, record/playback
     # fidelity, overdub summing and the amortized undo snapshot — all against
     # the bare processor, no graph involved.

@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 
+#include "LevelMeter.h"
 #include "ModuleLevel.h"
 #include "NoiseGate.h"
 #include "PassthroughProcessor.h"
@@ -39,15 +40,16 @@ public:
     float getGainDb() const noexcept               { return gainDb.load(); }
     void setTunerEnabled (bool enabled) noexcept   { tunerDetector.setEnabled (enabled); }
     bool isTunerEnabled() const noexcept           { return tunerDetector.isEnabled(); }
-    float consumePeak() noexcept                    { return peak.consume(); }
+    /** Message thread: the IN meter. */
+    LevelMeter::Reading readMeter() noexcept        { return meter.read(); }
     TunerReading getTunerReading() const            { return tunerDetector.getReading(); }
     /** The gate's controls are its own atomics; see NoiseGate. */
     NoiseGate& getNoiseGate() noexcept              { return noiseGate; }
     const NoiseGate& getNoiseGate() const noexcept  { return noiseGate; }
 
     /** Message thread. A second, independent tap of the same level for the
-        auto-standby idle detector. consumePeak() is destructive and the status
-        meter owns it, so the two must not share one meter — a single consumer
+        auto-standby idle detector. readMeter() is destructive and the status
+        bar owns it, so the two must not share one meter — a single consumer
         would starve the other of every block it read first. */
     float consumeStandbyPeak() noexcept             { return standbyPeak.consume(); }
 
@@ -66,6 +68,7 @@ public:
         sampleRate = rate;
         tunerDetector.prepare (rate);
         noiseGate.prepare (rate);
+        meter.prepare (rate);
     }
     void releaseResources() override               { tunerDetector.release(); }
 
@@ -86,12 +89,12 @@ public:
         buffer.applyGain (juce::Decibels::decibelsToGain (gainDb.load()));
 
         // Both channels carry the same signal after the copy and a uniform
-        // gain, so one magnitude pass feeds both taps. Post-gain, so the
-        // standby threshold is expressed against the same number the status
-        // bar's input meter shows the user.
+        // gain, so one magnitude pass is enough. Post-gain, so the standby
+        // threshold is expressed against the same number the status bar's
+        // input meter shows the user.
         const float magnitude = buffer.getMagnitude (0, 0, numSamples);
-        peak.update (magnitude);
         standbyPeak.update (magnitude);
+        meter.process (buffer, numSamples);
 
         // Auto level's "is the guitar being played" decision for this block,
         // on the same post-gain level the IN meter shows. Made here, first in
@@ -109,7 +112,7 @@ public:
 
 private:
     std::atomic<float> gainDb { 0.0f };
-    PeakMeter peak;
+    LevelMeter meter;
     PeakMeter standbyPeak;
     std::atomic<bool> standby { false };
     TunerDetector tunerDetector;
@@ -121,7 +124,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InputRouterProcessor)
 };
 
-/** Fixed final stage: applies master output gain, exposes a peak meter, and
+/** Fixed final stage: applies master output gain, meters the result, and
     mutes only the device-bound signal. Its controls are atomics so UI changes
     never touch the audio thread's graph topology.
 
@@ -152,7 +155,8 @@ public:
     {
         return tunerMute.load() || loadMute.load() || standbyMute.load() || userMute.load();
     }
-    float consumePeak() noexcept { return peak.consume(); }
+    /** Message thread: the OUT meter. */
+    LevelMeter::Reading readMeter() noexcept { return meter.read(); }
 
     /** Message thread: what the whole chain put out, before master gain, while
         the guitar was played in the current level capture. */
@@ -178,6 +182,7 @@ public:
         snap = true;
         spectrum.prepare (rate);
         limiter.prepare (rate);
+        meter.prepare (rate);
     }
 
     void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -202,8 +207,7 @@ public:
 
         // Meter what actually leaves: zero while muted, and no stale reading
         // left behind when the mute lifts.
-        peak.update (buffer.getMagnitude (0, 0, numSamples));
-        peak.update (buffer.getMagnitude (1, 0, numSamples));
+        meter.process (buffer, numSamples);
         spectrum.push (buffer, numSamples);
     }
 
@@ -218,7 +222,7 @@ private:
     std::atomic<bool> standbyMute { false };
     std::atomic<bool> userMute { false };
     std::atomic<bool> limiterAvailable { true };
-    PeakMeter peak;
+    LevelMeter meter;
     SpectrumTap spectrum;
     LevelCapture capture;
     OutputLimiter limiter;

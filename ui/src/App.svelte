@@ -40,6 +40,7 @@
   import StandbyOverlay from './features/status/StandbyOverlay.svelte';
   import StatusBar from './features/status/StatusBar.svelte';
   import AutoLevelToast from './features/levels/AutoLevelToast.svelte';
+  import { StatusMeters } from './features/levels/meterHold.svelte';
   import { AutoLevelController } from './features/levels/autoLevelController.svelte';
   import EditorResizeHandles from './features/window/EditorResizeHandles.svelte';
   import WindowResizeHandles from './features/window/WindowResizeHandles.svelte';
@@ -110,6 +111,8 @@
   let muteMidiLearning = $state(false);
   // And for the noise gate's, armed from the GATE pill's slideout.
   let gateMidiLearning = $state(false);
+  let holdMidiLearning = $state(false);
+  const meters = new StatusMeters();
   // Same shape for the looper's main-switch learn (in the tools sidebar). The
   // rack sees these as one combined midiLearnActive flag below.
   let looperMidiLearning = $state(false);
@@ -186,6 +189,7 @@
       engine.subscribeToneDirty((d) => (toneDirty = d)),
       engine.subscribeStatus((state) => {
         status = state;
+        meters.track(state);
         autoLevel.statusTick();
       }),
       autoLevel.connect(),
@@ -315,13 +319,18 @@
     bind:metronomeMidiLearning
     bind:setlistMidiLearning
     bind:settingsMidiLearning
-    otherLearnActive={rackMidiLearning || tunerMidiLearning || muteMidiLearning || gateMidiLearning}
+    otherLearnActive={rackMidiLearning ||
+      tunerMidiLearning ||
+      muteMidiLearning ||
+      gateMidiLearning ||
+      holdMidiLearning}
     onMidiSettingsOpen={() => {
       // One armed learn app-wide: the MIDI view brings its own Learn buttons,
       // so a learn still listening elsewhere would capture the same press.
       tunerMidiLearning = false;
       muteMidiLearning = false;
       gateMidiLearning = false;
+      holdMidiLearning = false;
       looperMidiLearning = false;
       metronomeMidiLearning = false;
       setlistMidiLearning = false;
@@ -354,6 +363,7 @@
         else if (action === 'tempoDown') nudgeMetronomeBpm(-1);
         stagedTool = 'metronome';
       }}
+      onMeterHold={() => meters.toggleHold(status)}
       onSetlistMidiAction={() => (stagedTool = 'setlist')}
       toolStaged={stagedTool !== null}
       {engine}
@@ -381,6 +391,7 @@
       midiLearnActive={tunerMidiLearning ||
         muteMidiLearning ||
         gateMidiLearning ||
+        holdMidiLearning ||
         looperMidiLearning ||
         metronomeMidiLearning ||
         setlistMidiLearning ||
@@ -396,6 +407,7 @@
     onSetAppSettings={(settings) => engine.setAppSettings(settings)}
     capabilities={caps}
     {autoLevel}
+    {meters}
     otherLearnActive={rackMidiLearning ||
       looperMidiLearning ||
       metronomeMidiLearning ||
@@ -404,6 +416,7 @@
     bind:tunerMidiLearning
     bind:muteMidiLearning
     bind:gateMidiLearning
+    bind:holdMidiLearning
   />
 </div>
 
