@@ -38,6 +38,29 @@ A switch can read something better than on and off, too. Hover it while the edit
 to keep the plugin's own text. The text is saved with your rigs and patches. Pointing the switch
 at a different parameter clears it.
 
+### Matching the plugin's range
+
+The value above a knob is the plugin's own text, with its unit. The ring shows how far it is turned.
+On a knob that runs from minus to plus, such as dB, the ring fills from zero. If the text is
+missing or unhelpful, hover the knob while the editor is open, click the gear, and choose what it reads:
+
+- **Plugin**: the plugin's own text, the default. You can set the decimals and add a unit the
+  plugin leaves out.
+- **dB**, **%** or **0–10**: a ready-made range to adjust.
+- **Custom**: your own lowest and highest value, decimals and unit.
+
+**Step** makes dragging and the arrow keys move in even amounts, such as 0.5. Leave it blank for
+smooth movement. A knob whose positions the plugin fixes has no step to set.
+
+A range changes what the knob shows, not what the plugin does. It is spread evenly between the two
+ends, so where a plugin's own control is uneven, as frequency often is, only the ends will match.
+Use **Plugin** there. The settings are saved with your rigs and patches. Pointing the knob at a
+different parameter clears them.
+
+To set an exact value, fold the editor away, click the number above the knob and type.
+With the knob selected, Enter does the same. If a plugin doesn't give Plectrify enough to work out
+where a number belongs, the number says so when you point at it: give the knob a range first.
+
 Mapped knobs and the plugin's own editor stay in sync in both directions. Turn a dial in the
 plugin's window and your mapped knob follows it, because the app polls the plugin's parameters
 continuously rather than assuming it is the only one changing them.

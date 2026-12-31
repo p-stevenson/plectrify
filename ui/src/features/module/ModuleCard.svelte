@@ -18,11 +18,18 @@
     CameraIcon,
     ImageIcon,
     TextAaIcon,
+    GearSixIcon,
     CaretLeftIcon,
     DotsThreeVerticalIcon,
     WarningIcon,
   } from 'phosphor-svelte';
-  import type { Patch, RackModule, RackPictures, SwitchLabels } from '../../lib/engine/types';
+  import type {
+    KnobDisplay,
+    Patch,
+    RackModule,
+    RackPictures,
+    SwitchLabels,
+  } from '../../lib/engine/types';
   import {
     describeThumbnailFailure,
     pictureCopyFor,
@@ -51,7 +58,9 @@
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
   import SwitchLabelFields from '../knob/SwitchLabelFields.svelte';
+  import KnobSettings from '../knob/KnobSettings.svelte';
   import Meter from '../knob/Meter.svelte';
+  import { knobReadout } from '../../lib/engine/knobDisplay';
   import Select from '../../lib/components/Select.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import Popover from '../../lib/components/Popover.svelte';
@@ -99,6 +108,11 @@
     onSetKnobMeter: (knobId: string, isMeter: boolean) => void;
     onSetKnobMeterBipolar: (knobId: string, bipolar: boolean) => void;
     onSetSwitchLabels: (knobId: string, labels: SwitchLabels) => void;
+    onSetKnobDisplay: (knobId: string, display: KnobDisplay) => void;
+    /** The plugin's text for a parameter across its range. See `EngineBridge.paramTexts`. */
+    paramTexts: (paramIndex: number) => string[] | undefined;
+    /** Those texts no longer match what a plugin shows. */
+    onStaleTexts: () => void;
     onRenameModule: (name: string) => void;
     /** Apply a partial update to the card's look — colour, style variant,
         icon, texture. See `ModuleStyleUpdate` for the undefined/null rules. */
@@ -211,6 +225,9 @@
     onSetKnobMeter,
     onSetKnobMeterBipolar,
     onSetSwitchLabels,
+    onSetKnobDisplay,
+    paramTexts,
+    onStaleTexts,
     onRenameModule,
     onSetStyle,
     knobMidiLearningId = null,
@@ -362,8 +379,11 @@
   // True while the patch menu is open. Both keep the docks revealed after the
   // pointer leaves the card, so an open menu never floats over hidden controls.
   let patchMenuOpen = $state(false);
-  /** The switch whose text is being edited. */
-  let labellingKnobId = $state<string | null>(null);
+  /** Knobs carry their value above them, so everything beside one is drawn
+      that much lower to line up. */
+  const showsReadouts = $derived(module.params.some((p) => !p.isMeter && !p.isBoolean));
+  /** The knob whose settings, or the switch whose text, is being edited. */
+  let settingsKnobId = $state<string | null>(null);
   // Knob drag state (see the drag handlers below): the knob being dragged,
   // which drives the lifted visual and reveals the drop targets, and the cell
   // currently under it. Declared here because `expanded` reads them.
@@ -1068,6 +1088,7 @@
             <div
               class="grid min-h-(--ctl-cell) items-start justify-center gap-x-2 gap-y-2"
               style={`grid-template-columns: repeat(${cols}, var(--ctl-cell)); grid-template-rows: repeat(${rows}, auto)`}
+              style:--ctl-readout={showsReadouts ? '19px' : '0px'}
             >
               <!-- Empty cells double as drop targets (park a dragged knob here) and as
          "+" placeholders that open the param picker in place to add a knob. -->
@@ -1122,7 +1143,7 @@
                     <Meter
                       label={p.label}
                       value={p.value}
-                      text={p.text}
+                      text={knobReadout(p.value, p.text, p.display, p.unit)}
                       bipolar={p.meterBipolar}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />
@@ -1141,8 +1162,12 @@
                       value={p.value}
                       defaultValue={module.availableParams.find((ap) => ap.index === p.paramIndex)
                         ?.defaultValue ?? 0.5}
-                      text={p.text}
+                      text={knobReadout(p.value, p.text, p.display, p.unit)}
                       valueStrings={p.valueStrings}
+                      display={p.display}
+                      zero={p.zero}
+                      getTexts={() => paramTexts(p.paramIndex)}
+                      {onStaleTexts}
                       onChange={(v) => onParam(p.paramIndex, v)}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />
@@ -1174,7 +1199,7 @@
                   {#if editingKnobs && !draggingKnobId}
                     <!-- The two display options stack down the right edge, under the drag
                handle: the meter toggle, and directly below it the centred-meter
-               toggle (a meter) or the text editor (a switch). -->
+               toggle (a meter), the text editor (a switch) or the settings (a knob). -->
                     <button
                       class={[
                         'knob-hover-control knob-option-btn knob-option-mid absolute -right-7 z-50',
@@ -1207,8 +1232,8 @@
                     {:else if p.isBoolean}
                       <Popover
                         bind:open={
-                          () => labellingKnobId === p.knobId,
-                          (open) => (labellingKnobId = open ? p.knobId : null)
+                          () => settingsKnobId === p.knobId,
+                          (open) => (settingsKnobId = open ? p.knobId : null)
                         }
                         maxHeight={160}
                         gap={6}
@@ -1231,7 +1256,42 @@
                           label={p.label}
                           labels={p.switchLabels}
                           onChange={(labels) => onSetSwitchLabels(p.knobId, labels)}
-                          onDone={() => (labellingKnobId = null)}
+                          onDone={() => (settingsKnobId = null)}
+                        />
+                      </Popover>
+                    {:else}
+                      <Popover
+                        bind:open={
+                          () => settingsKnobId === p.knobId,
+                          (open) => (settingsKnobId = open ? p.knobId : null)
+                        }
+                        maxHeight={340}
+                        gap={6}
+                        ariaHasPopup="dialog"
+                      >
+                        {#snippet trigger(props)}
+                          <button
+                            {...props}
+                            class={[
+                              'knob-hover-control knob-option-btn knob-option-below absolute -right-7 z-50',
+                              { 'knob-option-active': !!p.display },
+                            ]}
+                            aria-label="{p.label} knob settings"
+                            {@attach tooltip('Knob settings', { placement: 'right' })}
+                          >
+                            <GearSixIcon size={15} weight="bold" aria-hidden="true" />
+                          </button>
+                        {/snippet}
+                        <KnobSettings
+                          label={p.label}
+                          value={p.value}
+                          text={p.text}
+                          unit={p.unit}
+                          display={p.display}
+                          discrete={!!p.valueStrings}
+                          getTexts={() => paramTexts(p.paramIndex)}
+                          onChange={(display) => onSetKnobDisplay(p.knobId, display)}
+                          onDone={() => (settingsKnobId = null)}
                         />
                       </Popover>
                     {/if}
@@ -2372,9 +2432,10 @@
 
   /* Centred on the control widget itself, not on the cell: Knob/Switch/Meter all
      render a fixed 44px widget at the top of their column with the label below,
-     so the widget's midline sits 22px down from the cell's top edge. */
+     so the widget's midline sits 22px down from the cell's top edge, or from the
+     row of knob values above it. */
   .knob-option-mid {
-    top: 22px;
+    top: calc(22px + var(--ctl-readout));
     transform: translateY(-50%);
   }
 
@@ -2679,7 +2740,7 @@
   /* Stacked under .knob-option-mid: that button's 28px box ends 14px past the
      midline, so this clears it by 4px. */
   .knob-option-below {
-    top: 40px;
+    top: calc(40px + var(--ctl-readout));
   }
 
   /* Hover controls fade normally with no delayed-hide grace period. */
@@ -2743,7 +2804,7 @@
   /* Empty cells are add controls at rest and drop targets during a drag. */
   .knob-slot {
     align-self: stretch;
-    min-height: var(--ctl-cell);
+    min-height: calc(var(--ctl-cell) + var(--ctl-readout));
     border: 1px dashed transparent;
     border-radius: 8px;
     transition: all 0.2s ease;
@@ -2752,7 +2813,7 @@
     display: flex;
     width: 100%;
     height: 100%;
-    min-height: var(--ctl-cell);
+    min-height: calc(var(--ctl-cell) + var(--ctl-readout));
     align-items: center;
     justify-content: center;
     border: 1px dashed color-mix(in srgb, var(--color-ink) 20%, transparent);

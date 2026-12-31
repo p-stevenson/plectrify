@@ -37,6 +37,7 @@ import type {
   Scene,
   SceneState,
   StatusState,
+  KnobDisplay,
   SwitchLabels,
 } from './types';
 import { looperSessionName, normalizeLooperSessions, pruneLooperSessions } from './looperSessions';
@@ -56,6 +57,7 @@ import {
   type CardPicture,
   type UnusedCardPictures,
 } from './moduleAppearance';
+import { asKnobDisplay, knobZero } from './knobDisplay';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import { moveModuleInRack, resolveInsert, swapModulesInRack } from './rackMove';
@@ -260,9 +262,14 @@ const isReadOnlyParam = (name: string) => MOCK_READONLY_PARAMS.has(name);
 const valueText = (name: string, v: number) => {
   if (isBooleanParam(name)) return v >= 0.5 ? 'On' : 'Off';
   if (/gain|master|level|drive|output/i.test(name)) return `${(v * 48 - 24).toFixed(1)} dB`;
+  if (/mix/i.test(name)) return (v * 100).toFixed(1);
   if (/decay/i.test(name)) return `${(0.1 + v * 9.9).toFixed(2)} s`;
   return `${(v * 10).toFixed(1)}`;
 };
+/** Mix reports its unit apart from its text, as many plugins do. */
+const mockUnit = (name: string) => (/mix/i.test(name) ? '%' : undefined);
+const mockTexts = (name: string) => Array.from({ length: 257 }, (_, i) => valueText(name, i / 256));
+const mockZero = (name: string) => knobZero(undefined, mockTexts(name));
 
 const NO_ROUTING: RoutingState = { groups: [] };
 
@@ -522,6 +529,9 @@ function knobsFromPatch(patch: StoredPatch): MappedParam[] {
       isMeter: k.isMeter,
       meterBipolar: k.meterBipolar,
       switchLabels: asSwitchLabels(k.switchLabels),
+      display: asKnobDisplay(k.display),
+      unit: mockUnit(k.label),
+      zero: mockZero(k.label),
       pos: k.pos,
     })),
   );
@@ -717,6 +727,7 @@ function makeModule(pluginId: string): RackModule {
     defaultValue: isBooleanParam(name) ? 0 : 0.5,
     isBoolean: isBooleanParam(name) || undefined,
     isReadOnly: isReadOnlyParam(name) || undefined,
+    unit: mockUnit(name),
   }));
 
   const plugin = MOCK_PLUGINS.find((p) => p.id === pluginId) ?? MOCK_PLUGINS[0];
@@ -1959,6 +1970,8 @@ export class MockEngine implements EngineBridge {
         value,
         text: valueText(ref.name, value),
         isBoolean: bool,
+        unit: ref.unit,
+        zero: mockZero(ref.name),
         // Read-only params (meters/readouts) default to a meter display.
         isMeter: isReadOnlyParam(ref.name) || undefined,
         pos: pos ?? firstFreePos(params.map((p) => p.pos!)),
@@ -1990,6 +2003,9 @@ export class MockEngine implements EngineBridge {
                 paramIndex,
                 label: ref.name,
                 switchLabels: undefined,
+                display: undefined,
+                unit: ref.unit,
+                zero: mockZero(ref.name),
                 value: isBooleanParam(ref.name) ? 0 : 0.5,
                 text: valueText(ref.name, isBooleanParam(ref.name) ? 0 : 0.5),
                 isBoolean: isBooleanParam(ref.name),
@@ -2063,6 +2079,27 @@ export class MockEngine implements EngineBridge {
     );
     this.emit();
   }
+
+  setKnobDisplay(moduleId: string, knobId: string, settings: KnobDisplay): void {
+    const display = asKnobDisplay(settings);
+    this.rack = this.rack.map((m) =>
+      m.id !== moduleId
+        ? m
+        : {
+            ...m,
+            params: m.params.map((p) => (p.knobId === knobId ? { ...p, display } : p)),
+          },
+    );
+    this.emit();
+  }
+
+  paramTexts(moduleId: string, paramIndex: number): string[] | undefined {
+    const module = this.rack.find((m) => m.id === moduleId);
+    const ref = module?.availableParams.find((p) => p.index === paramIndex);
+    return ref && mockTexts(ref.name);
+  }
+
+  refreshParamTexts(): void {}
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
     this.rack = this.rack.map((m) =>

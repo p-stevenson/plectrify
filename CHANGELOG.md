@@ -10,6 +10,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Added
 
+- **Knob settings.** A gear button in a card's Controls editor sets what a knob reads (the plugin's
+  own text, dB, %, 0–10 or your own range), its decimals, unit and step size. Click a knob's number
+  to type a value. ([#17](https://github.com/p-stevenson/plectrify/pull/17))
 - **The last touched card is highlighted** with a border in the accent colour. When it can play
   captures, it is the card a double-clicked capture loads into.
   ([#11](https://github.com/p-stevenson/plectrify/pull/11))
@@ -31,6 +34,11 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Changed
 
+- **Knobs always show their value**, with a ring around them for how far they are turned. The ring
+  fills from zero on knobs that have one, such as dB. Cards with knobs are a little taller.
+  ([#17](https://github.com/p-stevenson/plectrify/pull/17))
+- Knobs and meters show the plugin's unit, such as dB or %, when its text leaves it out.
+  ([#17](https://github.com/p-stevenson/plectrify/pull/17))
 - **The splash screen follows the theme.** Its background, pick and lettering use the colours of the
   theme and accent you had on when you last closed the app, instead of always black and mint.
   ([#15](https://github.com/p-stevenson/plectrify/pull/15))

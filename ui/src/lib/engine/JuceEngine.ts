@@ -32,6 +32,7 @@ import type {
   Scene,
   SceneState,
   StatusState,
+  KnobDisplay,
   SwitchLabels,
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
@@ -90,6 +91,7 @@ import {
   type ThumbnailFailure,
 } from './pluginThumbnails';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
+import { asKnobDisplay, knobZero } from './knobDisplay';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import {
@@ -233,6 +235,8 @@ interface KnobMeta {
   meterBipolar?: boolean;
   /** A switch's own text. See `MappedParam.switchLabels`. */
   switchLabels?: SwitchLabels;
+  /** A knob's readout and step. See `MappedParam.display`. */
+  display?: KnobDisplay;
   /** Column-major cell on the module's 2-row knob grid. See `knobLayout.ts`. */
   pos?: number;
   /** Learned MIDI trigger driving this knob's parameter. See `MappedParam.midi`. */
@@ -453,6 +457,8 @@ export function juceAvailable(): boolean {
 
 type ValueUpdate = { id: string; params: Array<{ paramIndex: number } & ParamValue> };
 
+const TEXTS_REFRESH_MS = 10_000;
+
 /** Value→text lookup tables pushed via `paramTexts` for every watched param. */
 type TextUpdate = { id: string; params: Array<{ paramIndex: number; texts: string[] }> };
 
@@ -502,6 +508,9 @@ export class JuceEngine implements EngineBridge {
   // Lets optimistic writes show the plugin's formatted value immediately
   // instead of a stale string that lags the knob until the next stream tick.
   private texts = new Map<string, Map<number, string[]>>();
+  private textsRefreshedAt = -Infinity;
+  /** Where each of those tables reads 0. See `MappedParam.zero`. */
+  private zeros = new Map<string, Map<number, number | undefined>>();
   // Guards the one-shot migration for racks created by older builds whose
   // page-local id counter could collide after a WebView reload.
   private repairingDuplicateNodeIds = false;
@@ -1118,7 +1127,9 @@ export class JuceEngine implements EngineBridge {
     const m = this.meta.get(moduleId);
     if (!m) return;
     m.knobs = m.knobs.map((k) =>
-      k.knobId === knobId ? { ...k, paramIndex, label: ap.name, switchLabels: undefined } : k,
+      k.knobId === knobId
+        ? { ...k, paramIndex, label: ap.name, switchLabels: undefined, display: undefined }
+        : k,
     );
     this.afterMetaChange(moduleId, true);
   }
@@ -1162,6 +1173,27 @@ export class JuceEngine implements EngineBridge {
     const switchLabels = asSwitchLabels(labels);
     m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, switchLabels } : k));
     this.afterMetaChange(moduleId, false);
+  }
+
+  setKnobDisplay(moduleId: string, knobId: string, settings: KnobDisplay): void {
+    const m = this.meta.get(moduleId);
+    if (!m) return;
+    const display = asKnobDisplay(settings);
+    m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, display } : k));
+    this.afterMetaChange(moduleId, false);
+  }
+
+  paramTexts(moduleId: string, paramIndex: number): string[] | undefined {
+    return this.texts.get(moduleId)?.get(paramIndex);
+  }
+
+  refreshParamTexts(): void {
+    // Every watched parameter is sampled again, so a plugin that never agrees
+    // with its own table must not cause it on each hover.
+    const now = performance.now();
+    if (now - this.textsRefreshedAt < TEXTS_REFRESH_MS) return;
+    this.textsRefreshedAt = now;
+    this.emitWatch();
   }
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
@@ -1390,6 +1422,7 @@ export class JuceEngine implements EngineBridge {
         isMeter: k.isMeter,
         meterBipolar: k.meterBipolar,
         switchLabels: asSwitchLabels(k.switchLabels),
+        display: asKnobDisplay(k.display),
         pos: k.pos,
       })),
     );
@@ -2956,6 +2989,9 @@ export class JuceEngine implements EngineBridge {
           isMeter: k.isMeter,
           meterBipolar: k.meterBipolar,
           switchLabels: k.switchLabels,
+          display: k.display,
+          unit: ap?.unit,
+          zero: this.zeros.get(n.id)?.get(k.paramIndex),
           pos: k.pos,
           midi: k.midi,
         };
@@ -3092,11 +3128,18 @@ export class JuceEngine implements EngineBridge {
 
   /** C++ re-sends the complete table set on every watch change, so replacing
       the whole cache also drops entries for unmapped params and removed
-      modules. No rebuild: tables affect only future optimistic writes. */
+      modules. */
   private applyTexts(mods: TextUpdate[]): void {
     this.texts = new Map(
       mods.map((upd) => [upd.id, new Map(upd.params.map((p) => [p.paramIndex, p.texts]))]),
     );
+    this.zeros = new Map(
+      mods.map((upd) => [
+        upd.id,
+        new Map(upd.params.map((p) => [p.paramIndex, knobZero(undefined, p.texts)])),
+      ]),
+    );
+    this.rebuild();
   }
 
   /** The plugin's formatted string for a normalised value, from the cached
@@ -3177,6 +3220,7 @@ export class JuceEngine implements EngineBridge {
             isMeter: k.isMeter,
             meterBipolar: k.meterBipolar,
             switchLabels: asSwitchLabels(k.switchLabels),
+            display: asKnobDisplay(k.display),
             pos: k.pos,
           })),
         ),
@@ -3469,6 +3513,7 @@ export class JuceEngine implements EngineBridge {
         knobId: uid('knob'),
         midi: sanitizeTrigger(k.midi),
         switchLabels: asSwitchLabels(k.switchLabels),
+        display: asKnobDisplay(k.display),
       }));
       nextMeta.set(clientId, {
         displayName: m.displayName,
@@ -3744,6 +3789,7 @@ export class JuceEngine implements EngineBridge {
           knobId: uid('knob'),
           midi: sanitizeTrigger(k.midi),
           switchLabels: asSwitchLabels(k.switchLabels),
+          display: asKnobDisplay(k.display),
         })),
       });
     }

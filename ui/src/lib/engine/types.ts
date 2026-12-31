@@ -27,6 +27,9 @@ export interface ParamRef {
       parameter itself, reported by the engine. */
   isBoolean?: boolean;
 
+  /** The unit the plugin reports beside its text, such as "dB". */
+  unit?: string;
+
   /** True when the parameter is a read-only readout (a meter / tuner / level
       output the plugin drives, not an automatable control). Reported by the
       engine from the plugin's automatable flag. Used to default a newly mapped
@@ -39,6 +42,19 @@ export interface ParamRef {
 export interface SwitchLabels {
   off?: string;
   on?: string;
+}
+
+/** How a knob reads and moves, where the user changed it (see knobDisplay.ts). */
+export interface KnobDisplay {
+  /** The numbers shown at either end, spread evenly between. Always set
+      together; without them the plugin's own text is shown. */
+  min?: number;
+  max?: number;
+  decimals?: number;
+  /** With the plugin's own text, only fills in a unit it left out. */
+  unit?: string;
+  /** How far one step moves, in the numbers shown. */
+  step?: number;
 }
 
 /** A user-mapped knob: a hosted plugin parameter surfaced with a friendly
@@ -66,6 +82,12 @@ export interface MappedParam {
   meterBipolar?: boolean;
   /** The user's own text for a switch's two positions. */
   switchLabels?: SwitchLabels;
+  /** The user's own readout and step for a knob. */
+  display?: KnobDisplay;
+  /** The plugin's unit. See `ParamRef.unit`. */
+  unit?: string;
+  /** Where the plugin's own text reads 0, when it runs either side of it. */
+  zero?: number;
   /** Column-major cell index on the module's 2-row knob grid. Sparse: a knob
       keeps its cell when siblings change. See `knobLayout.ts`. */
   pos?: number;
@@ -286,6 +308,8 @@ export interface KnobDef {
   meterBipolar?: boolean;
   /** The saved switch's own text. See `MappedParam.switchLabels`. */
   switchLabels?: SwitchLabels;
+  /** The saved knob's readout and step. See `MappedParam.display`. */
+  display?: KnobDisplay;
   /** Grid cell to restore the knob to when the patch is applied. */
   pos?: number;
 }

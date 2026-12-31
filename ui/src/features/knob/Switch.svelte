@@ -39,7 +39,9 @@
   }
 </script>
 
-<div class="flex w-(--ctl-cell) flex-col items-center gap-2 text-center select-none">
+<div
+  class="flex w-(--ctl-cell) flex-col items-center gap-2 pt-(--ctl-readout) text-center select-none"
+>
   <div class="flex size-(--ctl-face) items-center justify-center">
     <button
       type="button"

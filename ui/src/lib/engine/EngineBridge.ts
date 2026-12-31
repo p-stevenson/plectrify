@@ -18,6 +18,7 @@ import type {
   RoutingState,
   SceneState,
   StatusState,
+  KnobDisplay,
   SwitchLabels,
 } from './types';
 import type { BackupState, SafetyCopy } from './backup';
@@ -216,6 +217,14 @@ export interface EngineBridge {
   /** Set what a switch reads in each position. A blank side falls back to the
       plugin's own text. */
   setKnobSwitchLabels(moduleId: string, knobId: string, labels: SwitchLabels): void;
+  /** Set how a knob reads and steps. An empty object goes back to the plugin's own. */
+  setKnobDisplay(moduleId: string, knobId: string, display: KnobDisplay): void;
+  /** The plugin's text for a mapped parameter, sampled evenly across 0..1.
+      Undefined until it is known, or when the plugin only formats its current value. */
+  paramTexts(moduleId: string, paramIndex: number): string[] | undefined;
+  /** Sample those texts again, for a plugin whose parameter now reads differently.
+      Safe to call often. */
+  refreshParamTexts(): void;
   /** Bind (or clear with null) the MIDI trigger driving a knob's parameter.
       Meters never carry a binding. Persisted with the rig content; patches
       never carry it. */

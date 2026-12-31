@@ -117,6 +117,8 @@ namespace
             // Read-only readouts (meters, tuner/level outputs) are non-automatable;
             // the UI defaults a knob mapped onto one to a meter display.
             po->setProperty ("isReadOnly", ! p->isAutomatable());
+            if (const auto unit = p->getLabel().trim(); unit.isNotEmpty())
+                po->setProperty ("unit", unit);
             available.add (juce::var (po));
         }
         return available;
@@ -1408,6 +1410,11 @@ void PlectrifyEngine::emitParamTexts()
             // Meters and other read-only readouts have no value→text mapping
             // worth caching; their text streams live via paramValues.
             if (! p->isAutomatable())
+                continue;
+
+            // Most older plugins can only format their current value. JUCE then
+            // answers any other with a bare 0..1, which is not the plugin's scale.
+            if (p->getText (p->getValue(), 64) != p->getCurrentValueAsText().substring (0, 64))
                 continue;
 
             juce::Array<juce::var> texts;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Patch, RackModule } from './types';
 
 const LABELS = { off: 'Jazz', on: 'Rock' };
+const DISPLAY = { min: 0, max: 10, decimals: 1, step: 0.5 };
 const store = new Map<string, string>();
 const globals = globalThis as unknown as Record<string, unknown>;
 globals.localStorage = {
@@ -40,6 +41,27 @@ describe('switch labels in the mock engine', () => {
 
     engine.remapKnob(module.id, knob().knobId, module.availableParams[1].index);
     expect(knob().switchLabels).toBeUndefined();
+  });
+
+  it('go with a knob’s own readout, which behaves the same', async () => {
+    globals.window = { setInterval: () => 0, setTimeout };
+    const { MockEngine } = await import('./MockEngine');
+    const engine = new MockEngine();
+    let rack: RackModule[] = [];
+    engine.subscribeRack((next) => (rack = next));
+    engine.insertModule('Mock Amp', { serialPosition: 0 });
+    const { id, availableParams } = rack[0];
+    engine.addKnob(id, availableParams[0].index);
+    const knob = () => rack[0].params[0];
+
+    engine.setKnobDisplay(id, knob().knobId, DISPLAY);
+    const patchId = await engine.savePatch(id, 'Zero to ten');
+    engine.setKnobDisplay(id, knob().knobId, {});
+    expect(knob().display).toBeUndefined();
+    engine.loadPatch(id, patchId!);
+    expect(knob().display).toEqual(DISPLAY);
+    engine.remapKnob(id, knob().knobId, availableParams[1].index);
+    expect(knob().display).toBeUndefined();
   });
 });
 
@@ -112,10 +134,13 @@ describe('switch labels in the real engine', () => {
 
     engine.addKnob('m1', 0);
     engine.setKnobSwitchLabels('m1', rack[0].params[0].knobId, LABELS);
+    engine.setKnobDisplay('m1', rack[0].params[0].knobId, DISPLAY);
     const rigId = await engine.saveRig('Lead');
     engine.setKnobSwitchLabels('m1', rack[0].params[0].knobId, {});
+    engine.setKnobDisplay('m1', rack[0].params[0].knobId, {});
     expect(rack[0].params[0].switchLabels).toBeUndefined();
     expect(await engine.loadRig(rigId!)).toBe(true);
     expect(rack[0].params[0].switchLabels).toEqual(LABELS);
+    expect(rack[0].params[0].display).toEqual(DISPLAY);
   });
 });
