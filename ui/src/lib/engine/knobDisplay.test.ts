@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   asKnobDisplay,
+  fittingRanges,
   knobReadout,
   knobScale,
   knobZero,
   parseReading,
+  probeValue,
   READOUT_PRESETS,
   readoutKind,
+  scaleAgrees,
   snapToStep,
   stepBy,
 } from './knobDisplay';
@@ -101,6 +104,46 @@ describe('knobScale', () => {
     const scale = knobScale(READOUT_PRESETS.ten, undefined)!;
     expect(scale.parse('6.5')).toBeCloseTo(0.65);
     expect(scale.parse('99')).toBe(1);
+  });
+});
+
+describe('a plugin whose table is no use', () => {
+  it('is caught when the table disagrees with what the plugin shows', () => {
+    const scale = knobScale(undefined, table(db))!;
+    expect(scaleAgrees(scale, 0.25, '-12.0 dB')).toBe(true);
+    expect(scaleAgrees(scale, 0.25, '25.0')).toBe(false);
+    expect(scaleAgrees(scale, 0, '-inf dB')).toBe(true);
+    const coarse = knobScale(
+      undefined,
+      table((v) => `${Math.round(v * 4)}`),
+    )!;
+    expect(scaleAgrees(coarse, 0.37, '1')).toBe(true);
+  });
+
+  it('has its range recognised from what it shows', () => {
+    expect(fittingRanges(0.4, '40 %')).toEqual([{ min: 0, max: 100 }]);
+    expect(fittingRanges(0.5, '0%')).toEqual([{ min: -100, max: 100 }]);
+    expect(fittingRanges(0.72, '7.2')).toEqual([{ min: 0, max: 10 }]);
+    expect(fittingRanges(0.72, '0.72')).toEqual([{ min: 0, max: 1 }]);
+    for (const text of ['0.0 dB', '440 Hz', 'Room', undefined])
+      expect(fittingRanges(0.5, text)).toEqual([]);
+  });
+
+  it('is told apart from others by a small move when several ranges fit', () => {
+    for (const { min, max } of [
+      { min: 0, max: 1 },
+      { min: 0, max: 10 },
+      { min: -10, max: 10 },
+      { min: 0, max: 100 },
+    ])
+      for (const value of [0, 0.5, 1]) {
+        const reads = (v: number) => (min + v * (max - min)).toFixed(max === 1 ? 2 : 1);
+        const fits = fittingRanges(value, reads(value));
+        const probe = probeValue(value, 0.7, fits);
+        expect(probe).toBeGreaterThanOrEqual(0);
+        expect(probe).toBeLessThanOrEqual(1);
+        expect(fittingRanges(probe, reads(probe), fits)).toEqual([{ min, max }]);
+      }
   });
 });
 

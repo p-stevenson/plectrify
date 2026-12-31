@@ -222,6 +222,9 @@ export interface EngineBridge {
   /** The plugin's text for a mapped parameter, sampled evenly across 0..1.
       Undefined until it is known, or when the plugin only formats its current value. */
   paramTexts(moduleId: string, paramIndex: number): string[] | undefined;
+  /** Sample those texts again, for a plugin whose parameter now reads differently.
+      Safe to call often. */
+  refreshParamTexts(): void;
   /** Bind (or clear with null) the MIDI trigger driving a knob's parameter.
       Meters never carry a binding. Persisted with the rig content; patches
       never carry it. */

@@ -58,8 +58,8 @@ Use **Plugin** there. The settings are saved with your rigs and patches. Pointin
 different parameter clears them.
 
 To set an exact value, fold the editor away, click the number above the knob and type.
-With the knob selected, Enter does the same. Some older plugins can't be typed into until you give
-the knob a range.
+With the knob selected, Enter does the same. If a plugin doesn't give Plectrify enough to work out
+where a number belongs, the number says so when you point at it: give the knob a range first.
 
 Mapped knobs and the plugin's own editor stay in sync in both directions. Turn a dial in the
 plugin's window and your mapped knob follows it, because the app polls the plugin's parameters

@@ -2099,6 +2099,8 @@ export class MockEngine implements EngineBridge {
     return ref && mockTexts(ref.name);
   }
 
+  refreshParamTexts(): void {}
+
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
     this.rack = this.rack.map((m) =>
       m.id !== moduleId

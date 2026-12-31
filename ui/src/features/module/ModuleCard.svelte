@@ -111,6 +111,8 @@
     onSetKnobDisplay: (knobId: string, display: KnobDisplay) => void;
     /** The plugin's text for a parameter across its range. See `EngineBridge.paramTexts`. */
     paramTexts: (paramIndex: number) => string[] | undefined;
+    /** Those texts no longer match what a plugin shows. */
+    onStaleTexts: () => void;
     onRenameModule: (name: string) => void;
     /** Apply a partial update to the card's look — colour, style variant,
         icon, texture. See `ModuleStyleUpdate` for the undefined/null rules. */
@@ -225,6 +227,7 @@
     onSetSwitchLabels,
     onSetKnobDisplay,
     paramTexts,
+    onStaleTexts,
     onRenameModule,
     onSetStyle,
     knobMidiLearningId = null,
@@ -1085,7 +1088,7 @@
             <div
               class="grid min-h-(--ctl-cell) items-start justify-center gap-x-2 gap-y-2"
               style={`grid-template-columns: repeat(${cols}, var(--ctl-cell)); grid-template-rows: repeat(${rows}, auto)`}
-              style:--ctl-readout={showsReadouts ? '18px' : '0px'}
+              style:--ctl-readout={showsReadouts ? '19px' : '0px'}
             >
               <!-- Empty cells double as drop targets (park a dragged knob here) and as
          "+" placeholders that open the param picker in place to add a knob. -->
@@ -1164,6 +1167,7 @@
                       display={p.display}
                       zero={p.zero}
                       getTexts={() => paramTexts(p.paramIndex)}
+                      {onStaleTexts}
                       onChange={(v) => onParam(p.paramIndex, v)}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />

@@ -2,7 +2,16 @@
   import ControlLabel from './ControlLabel.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import { onEnterEscape, selectOnMount } from '../../lib/components/textInputBehaviors';
-  import { knobScale, knobZero, snapToStep, stepBy } from '../../lib/engine/knobDisplay';
+  import {
+    fittingRanges,
+    knobScale,
+    knobZero,
+    parseReading,
+    probeValue,
+    scaleAgrees,
+    snapToStep,
+    stepBy,
+  } from '../../lib/engine/knobDisplay';
   import type { KnobDisplay } from '../../lib/engine/types';
 
   interface Props {
@@ -17,6 +26,7 @@
     /** The plugin's text across the range: what typing and stepping work from
         when the knob has no range of its own. */
     getTexts?: () => string[] | undefined;
+    onStaleTexts?: () => void;
     onChange: (v: number) => void;
     /** When provided, the label becomes click-to-edit. */
     onRename?: (label: string) => void;
@@ -31,6 +41,7 @@
     display,
     zero,
     getTexts,
+    onStaleTexts,
     onChange,
     onRename,
   }: Props = $props();
@@ -53,7 +64,17 @@
   let dragVal = 0;
   let container: HTMLButtonElement;
 
-  const currentScale = () => knobScale(display, getTexts?.());
+  function currentScale() {
+    if (display?.min !== undefined) return knobScale(display, undefined);
+    const texts = getTexts?.();
+    const scale = knobScale(undefined, texts);
+    if (scale && scaleAgrees(scale, value, text)) return scale;
+    if (texts) onStaleTexts?.();
+    const ranges = fittingRanges(value, text);
+    return ranges.length === 1 ? knobScale(ranges[0], undefined) : undefined;
+  }
+
+  const stepScale = () => (display?.step && !isDiscrete ? currentScale() : undefined);
   let dragScale: ReturnType<typeof currentScale>;
 
   /** The readout is a text field while a value is being typed. */
@@ -62,10 +83,11 @@
   // Read when the pointer or focus arrives, not live: the plugin's text can
   // come after the knob has drawn, and nothing announces it.
   let canType = $state(false);
-  const checkCanType = () => (canType = !!currentScale());
+  const checkCanType = () => (canType = !!currentScale() || fittingRanges(value, text).length > 0);
 
   function startTyping() {
-    if (!currentScale()) return;
+    checkCanType();
+    if (!canType) return;
     typed = text ?? '';
     typing = true;
   }
@@ -73,8 +95,28 @@
   function finishTyping(commit: boolean) {
     if (!typing) return;
     typing = false;
-    const next = commit && typed !== text ? currentScale()?.parse(typed, text) : undefined;
+    if (!commit || typed === text) return;
+    const scale = currentScale();
+    if (!scale) return void findAndSet(typed);
+    const next = scale.parse(typed, text);
     if (next !== undefined) onChange(snap(next));
+  }
+
+  /** Longer than the engine takes to send back what the plugin now shows. */
+  const SETTLE_MS = 250;
+
+  /** Sets a typed value while more than one range fits what the plugin shows,
+      as at either end of the knob: a small move first, to see which it is. */
+  async function findAndSet(entry: string) {
+    const number = parseReading(entry)?.number;
+    const ranges = fittingRanges(value, text);
+    if (number === undefined || ranges.length === 0) return;
+    const before = value;
+    onChange(probeValue(value, number, ranges));
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    if (dragging || typing) return;
+    const [range] = fittingRanges(value, text, ranges);
+    onChange(range ? snap(knobScale(range, undefined)!.toValue(number)) : before);
   }
 
   const onTypingKey = onEnterEscape(
@@ -135,7 +177,7 @@
     // Discrete drags measure from the detent, not the plugin's raw value, so a
     // value sitting slightly off a step can't bias every step of the gesture.
     dragVal = displayValue;
-    dragScale = currentScale();
+    dragScale = stepScale();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   }
 
@@ -151,6 +193,7 @@
     dragVal += ((lastY - e.clientY) / sweepPx) * (isFine ? FINE_RATE : 1); // up = increase
     lastY = e.clientY;
     const step = isDiscrete ? undefined : display?.step;
+    dragScale ??= stepScale();
     const next = Math.max(0, Math.min(1, dragVal));
     onChange(step && dragScale ? snapToStep(next, step, dragScale) : snap(next));
   }
@@ -183,7 +226,7 @@
       onChange(logicalSteps[next]);
       return;
     }
-    const scale = display?.step ? currentScale() : undefined;
+    const scale = stepScale();
     if (display?.step && scale) {
       onChange(stepBy(value, direction, display.step, scale));
     } else {
@@ -266,12 +309,15 @@
         onblur={() => finishTyping(true)}
         aria-label="{label} value"
       />
-    {:else if text && canType && !onRename}
+    {:else if text && !onRename && parseReading(text)}
       <button
         type="button"
         class="knob-value knob-readout"
         tabindex="-1"
         onclick={startTyping}
+        {@attach tooltip(
+          canType ? undefined : 'To type a value, give this knob a range in its settings',
+        )}
         aria-label="Type a value for {label}">{text}</button
       >
     {:else if text}
@@ -398,11 +444,11 @@
 
   .knob-value {
     position: absolute;
-    bottom: calc(100% + 3px);
+    bottom: calc(100% + 5px);
     left: 50%;
     max-width: calc(var(--ctl-cell) + 6px);
     transform: translateX(-50%);
-    padding: 3px 0;
+    padding: 2px 0;
     overflow: hidden;
     border-radius: 6px;
     border: 1px solid transparent;

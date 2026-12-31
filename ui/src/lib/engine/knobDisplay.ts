@@ -188,6 +188,61 @@ function pluginScale(texts: string[] | undefined): KnobScale | undefined {
   };
 }
 
+/** Whether a sampled scale still describes the plugin: it reads `text` at
+    `value`. A plugin may ignore the value it is asked to format, or change what
+    a parameter means after the table was taken. */
+export function scaleAgrees(scale: KnobScale, value: number, text: string | undefined): boolean {
+  const reading = text ? parseReading(text) : undefined;
+  if (!reading) return true;
+  const parsed = scale.parse(text!, text);
+  if (parsed === undefined) return false;
+  const tolerance = (scale.max - scale.min) * 0.02 + precisionOf(reading);
+  return Math.abs(scale.toNumber(parsed) - scale.toNumber(value)) <= tolerance;
+}
+
+type Range = { min: number; max: number };
+
+const COMMON_RANGES: Range[] = [1, 10, 100].flatMap((max) => [
+  { min: 0, max },
+  { min: -max, max },
+]);
+
+/** Which common ranges put the plugin's current text at the knob's current
+    value: what is left to go on when its table is no use. Only bare numbers and
+    percentages, since other units have no usual range. */
+export function fittingRanges(
+  value: number,
+  text: string | undefined,
+  among: Range[] = COMMON_RANGES,
+): Range[] {
+  const reading = text ? parseReading(text) : undefined;
+  if (!reading || !['', '%'].includes(reading.suffix)) return [];
+  return among.filter(
+    ({ min, max }) =>
+      (reading.suffix !== '%' || max === 100) &&
+      Math.abs(min + value * (max - min) - reading.number) <= precisionOf(reading) * 1.01,
+  );
+}
+
+/** Where to move a knob to tell several fitting ranges apart: towards the typed
+    number, by the least any of them would. */
+export function probeValue(value: number, number: number, ranges: Range[]): number {
+  const smallestMove = 0.02;
+  const moves = ranges
+    .map(({ min, max }) => clamp01((number - min) / (max - min)) - value)
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  if (Math.abs(moves[0]) >= smallestMove) return value + moves[0];
+  const direction = Math.sign(moves[moves.length - 1]) || 1;
+  const probe = value + direction * smallestMove;
+  return probe > 1 || probe < 0 ? value - direction * smallestMove : probe;
+}
+
+/** Half of the last digit shown. */
+function precisionOf(reading: Reading): number {
+  const decimals = /[.,](\d+)$/.exec(reading.digits)?.[1].length ?? 0;
+  return 0.5 / 10 ** decimals;
+}
+
 /** The knob value that reads 0, for a scale that runs either side of it. */
 export function knobZero(display?: KnobDisplay, texts?: string[]): number | undefined {
   const scale = knobScale(display, texts);

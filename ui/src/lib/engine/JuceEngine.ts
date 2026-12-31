@@ -457,6 +457,8 @@ export function juceAvailable(): boolean {
 
 type ValueUpdate = { id: string; params: Array<{ paramIndex: number } & ParamValue> };
 
+const TEXTS_REFRESH_MS = 10_000;
+
 /** Value→text lookup tables pushed via `paramTexts` for every watched param. */
 type TextUpdate = { id: string; params: Array<{ paramIndex: number; texts: string[] }> };
 
@@ -506,6 +508,7 @@ export class JuceEngine implements EngineBridge {
   // Lets optimistic writes show the plugin's formatted value immediately
   // instead of a stale string that lags the knob until the next stream tick.
   private texts = new Map<string, Map<number, string[]>>();
+  private textsRefreshedAt = -Infinity;
   /** Where each of those tables reads 0. See `MappedParam.zero`. */
   private zeros = new Map<string, Map<number, number | undefined>>();
   // Guards the one-shot migration for racks created by older builds whose
@@ -1182,6 +1185,15 @@ export class JuceEngine implements EngineBridge {
 
   paramTexts(moduleId: string, paramIndex: number): string[] | undefined {
     return this.texts.get(moduleId)?.get(paramIndex);
+  }
+
+  refreshParamTexts(): void {
+    // Every watched parameter is sampled again, so a plugin that never agrees
+    // with its own table must not cause it on each hover.
+    const now = performance.now();
+    if (now - this.textsRefreshedAt < TEXTS_REFRESH_MS) return;
+    this.textsRefreshedAt = now;
+    this.emitWatch();
   }
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
