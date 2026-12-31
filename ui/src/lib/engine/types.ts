@@ -86,6 +86,8 @@ export interface MappedParam {
   display?: KnobDisplay;
   /** The plugin's unit. See `ParamRef.unit`. */
   unit?: string;
+  /** Where the plugin's own text reads 0, when it runs either side of it. */
+  zero?: number;
   /** Column-major cell index on the module's 2-row knob grid. Sparse: a knob
       keeps its cell when siblings change. See `knobLayout.ts`. */
   pos?: number;

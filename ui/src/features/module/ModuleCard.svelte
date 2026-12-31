@@ -376,6 +376,9 @@
   // True while the patch menu is open. Both keep the docks revealed after the
   // pointer leaves the card, so an open menu never floats over hidden controls.
   let patchMenuOpen = $state(false);
+  /** Knobs carry their value above them, so everything beside one is drawn
+      that much lower to line up. */
+  const showsReadouts = $derived(module.params.some((p) => !p.isMeter && !p.isBoolean));
   /** The knob whose settings, or the switch whose text, is being edited. */
   let settingsKnobId = $state<string | null>(null);
   // Knob drag state (see the drag handlers below): the knob being dragged,
@@ -1082,6 +1085,7 @@
             <div
               class="grid min-h-(--ctl-cell) items-start justify-center gap-x-2 gap-y-2"
               style={`grid-template-columns: repeat(${cols}, var(--ctl-cell)); grid-template-rows: repeat(${rows}, auto)`}
+              style:--ctl-readout={showsReadouts ? '18px' : '0px'}
             >
               <!-- Empty cells double as drop targets (park a dragged knob here) and as
          "+" placeholders that open the param picker in place to add a knob. -->
@@ -1158,6 +1162,7 @@
                       text={knobReadout(p.value, p.text, p.display, p.unit)}
                       valueStrings={p.valueStrings}
                       display={p.display}
+                      zero={p.zero}
                       getTexts={() => paramTexts(p.paramIndex)}
                       onChange={(v) => onParam(p.paramIndex, v)}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
@@ -2423,9 +2428,10 @@
 
   /* Centred on the control widget itself, not on the cell: Knob/Switch/Meter all
      render a fixed 44px widget at the top of their column with the label below,
-     so the widget's midline sits 22px down from the cell's top edge. */
+     so the widget's midline sits 22px down from the cell's top edge, or from the
+     row of knob values above it. */
   .knob-option-mid {
-    top: 22px;
+    top: calc(22px + var(--ctl-readout));
     transform: translateY(-50%);
   }
 
@@ -2730,7 +2736,7 @@
   /* Stacked under .knob-option-mid: that button's 28px box ends 14px past the
      midline, so this clears it by 4px. */
   .knob-option-below {
-    top: 40px;
+    top: calc(40px + var(--ctl-readout));
   }
 
   /* Hover controls fade normally with no delayed-hide grace period. */
@@ -2794,7 +2800,7 @@
   /* Empty cells are add controls at rest and drop targets during a drag. */
   .knob-slot {
     align-self: stretch;
-    min-height: var(--ctl-cell);
+    min-height: calc(var(--ctl-cell) + var(--ctl-readout));
     border: 1px dashed transparent;
     border-radius: 8px;
     transition: all 0.2s ease;
@@ -2803,7 +2809,7 @@
     display: flex;
     width: 100%;
     height: 100%;
-    min-height: var(--ctl-cell);
+    min-height: calc(var(--ctl-cell) + var(--ctl-readout));
     align-items: center;
     justify-content: center;
     border: 1px dashed color-mix(in srgb, var(--color-ink) 20%, transparent);

@@ -188,6 +188,12 @@ function pluginScale(texts: string[] | undefined): KnobScale | undefined {
   };
 }
 
+/** The knob value that reads 0, for a scale that runs either side of it. */
+export function knobZero(display?: KnobDisplay, texts?: string[]): number | undefined {
+  const scale = knobScale(display, texts);
+  return scale && scale.min < 0 && scale.max > 0 ? scale.toValue(0) : undefined;
+}
+
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 
 /** The knob value nearest `value` that lands on a multiple of `step`. Both ends

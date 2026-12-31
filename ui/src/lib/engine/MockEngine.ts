@@ -57,7 +57,7 @@ import {
   type CardPicture,
   type UnusedCardPictures,
 } from './moduleAppearance';
-import { asKnobDisplay } from './knobDisplay';
+import { asKnobDisplay, knobZero } from './knobDisplay';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import { moveModuleInRack, resolveInsert, swapModulesInRack } from './rackMove';
@@ -268,6 +268,8 @@ const valueText = (name: string, v: number) => {
 };
 /** Mix reports its unit apart from its text, as many plugins do. */
 const mockUnit = (name: string) => (/mix/i.test(name) ? '%' : undefined);
+const mockTexts = (name: string) => Array.from({ length: 257 }, (_, i) => valueText(name, i / 256));
+const mockZero = (name: string) => knobZero(undefined, mockTexts(name));
 
 const NO_ROUTING: RoutingState = { groups: [] };
 
@@ -529,6 +531,7 @@ function knobsFromPatch(patch: StoredPatch): MappedParam[] {
       switchLabels: asSwitchLabels(k.switchLabels),
       display: asKnobDisplay(k.display),
       unit: mockUnit(k.label),
+      zero: mockZero(k.label),
       pos: k.pos,
     })),
   );
@@ -1968,6 +1971,7 @@ export class MockEngine implements EngineBridge {
         text: valueText(ref.name, value),
         isBoolean: bool,
         unit: ref.unit,
+        zero: mockZero(ref.name),
         // Read-only params (meters/readouts) default to a meter display.
         isMeter: isReadOnlyParam(ref.name) || undefined,
         pos: pos ?? firstFreePos(params.map((p) => p.pos!)),
@@ -2001,6 +2005,7 @@ export class MockEngine implements EngineBridge {
                 switchLabels: undefined,
                 display: undefined,
                 unit: ref.unit,
+                zero: mockZero(ref.name),
                 value: isBooleanParam(ref.name) ? 0 : 0.5,
                 text: valueText(ref.name, isBooleanParam(ref.name) ? 0 : 0.5),
                 isBoolean: isBooleanParam(ref.name),
@@ -2091,7 +2096,7 @@ export class MockEngine implements EngineBridge {
   paramTexts(moduleId: string, paramIndex: number): string[] | undefined {
     const module = this.rack.find((m) => m.id === moduleId);
     const ref = module?.availableParams.find((p) => p.index === paramIndex);
-    return ref && Array.from({ length: 257 }, (_, i) => valueText(ref.name, i / 256));
+    return ref && mockTexts(ref.name);
   }
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {

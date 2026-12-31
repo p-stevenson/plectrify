@@ -40,8 +40,9 @@ at a different parameter clears it.
 
 ### Matching the plugin's range
 
-A knob shows the plugin's own text, with its unit, when you point at it. If that text is missing or
-unhelpful, hover the knob while the editor is open, click the gear, and choose what it reads:
+The value above a knob is the plugin's own text, with its unit. The ring shows how far it is turned.
+On a knob that runs from minus to plus, such as dB, the ring fills from zero. If the text is
+missing or unhelpful, hover the knob while the editor is open, click the gear, and choose what it reads:
 
 - **Plugin**: the plugin's own text, the default. You can set the decimals and add a unit the
   plugin leaves out.
@@ -56,7 +57,7 @@ ends, so where a plugin's own control is uneven, as frequency often is, only the
 Use **Plugin** there. The settings are saved with your rigs and patches. Pointing the knob at a
 different parameter clears them.
 
-To set an exact value, fold the editor away, point at the knob, click the number above it and type.
+To set an exact value, fold the editor away, click the number above the knob and type.
 With the knob selected, Enter does the same. Some older plugins can't be typed into until you give
 the knob a range.
 

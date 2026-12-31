@@ -3,6 +3,7 @@ import {
   asKnobDisplay,
   knobReadout,
   knobScale,
+  knobZero,
   parseReading,
   READOUT_PRESETS,
   readoutKind,
@@ -101,6 +102,14 @@ describe('knobScale', () => {
     expect(scale.parse('6.5')).toBeCloseTo(0.65);
     expect(scale.parse('99')).toBe(1);
   });
+});
+
+it('finds zero only on a scale with both signs', () => {
+  expect(knobZero(READOUT_PRESETS.db)).toBe(0.5);
+  expect(knobZero(READOUT_PRESETS.ten)).toBeUndefined();
+  expect(knobZero(undefined, table(db))).toBeCloseTo(0.5);
+  expect(knobZero(undefined, ['-inf dB', '-20 dB', '0 dB', '20 dB'])).toBeCloseTo(2 / 3);
+  expect(knobZero(undefined, ['Room', 'Hall'])).toBeUndefined();
 });
 
 describe('stepping', () => {

@@ -91,7 +91,7 @@ import {
   type ThumbnailFailure,
 } from './pluginThumbnails';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
-import { asKnobDisplay } from './knobDisplay';
+import { asKnobDisplay, knobZero } from './knobDisplay';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import {
@@ -506,6 +506,8 @@ export class JuceEngine implements EngineBridge {
   // Lets optimistic writes show the plugin's formatted value immediately
   // instead of a stale string that lags the knob until the next stream tick.
   private texts = new Map<string, Map<number, string[]>>();
+  /** Where each of those tables reads 0. See `MappedParam.zero`. */
+  private zeros = new Map<string, Map<number, number | undefined>>();
   // Guards the one-shot migration for racks created by older builds whose
   // page-local id counter could collide after a WebView reload.
   private repairingDuplicateNodeIds = false;
@@ -2977,6 +2979,7 @@ export class JuceEngine implements EngineBridge {
           switchLabels: k.switchLabels,
           display: k.display,
           unit: ap?.unit,
+          zero: this.zeros.get(n.id)?.get(k.paramIndex),
           pos: k.pos,
           midi: k.midi,
         };
@@ -3113,11 +3116,18 @@ export class JuceEngine implements EngineBridge {
 
   /** C++ re-sends the complete table set on every watch change, so replacing
       the whole cache also drops entries for unmapped params and removed
-      modules. No rebuild: tables affect only future optimistic writes. */
+      modules. */
   private applyTexts(mods: TextUpdate[]): void {
     this.texts = new Map(
       mods.map((upd) => [upd.id, new Map(upd.params.map((p) => [p.paramIndex, p.texts]))]),
     );
+    this.zeros = new Map(
+      mods.map((upd) => [
+        upd.id,
+        new Map(upd.params.map((p) => [p.paramIndex, knobZero(undefined, p.texts)])),
+      ]),
+    );
+    this.rebuild();
   }
 
   /** The plugin's formatted string for a normalised value, from the cached

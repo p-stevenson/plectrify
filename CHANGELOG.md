@@ -34,6 +34,9 @@ request. Always list removals. Leave out refactors, tests and changes merged fro
 
 ## Changed
 
+- **Knobs always show their value**, with a ring around them for how far they are turned. The ring
+  fills from zero on knobs that have one, such as dB. Cards with knobs are a little taller.
+  ([#17](https://github.com/p-stevenson/plectrify/pull/17))
 - Knobs and meters show the plugin's unit, such as dB or %, when its text leaves it out.
   ([#17](https://github.com/p-stevenson/plectrify/pull/17))
 - **The splash screen follows the theme.** Its background, pick and lettering use the colours of the

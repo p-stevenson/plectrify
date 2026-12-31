@@ -2,7 +2,7 @@
   import ControlLabel from './ControlLabel.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
   import { onEnterEscape, selectOnMount } from '../../lib/components/textInputBehaviors';
-  import { knobScale, snapToStep, stepBy } from '../../lib/engine/knobDisplay';
+  import { knobScale, knobZero, snapToStep, stepBy } from '../../lib/engine/knobDisplay';
   import type { KnobDisplay } from '../../lib/engine/types';
 
   interface Props {
@@ -12,6 +12,8 @@
     text?: string;
     valueStrings?: string[];
     display?: KnobDisplay;
+    /** Where the plugin's own text reads 0, when it runs either side of it. */
+    zero?: number;
     /** The plugin's text across the range: what typing and stepping work from
         when the knob has no range of its own. */
     getTexts?: () => string[] | undefined;
@@ -27,6 +29,7 @@
     text,
     valueStrings,
     display,
+    zero,
     getTexts,
     onChange,
     onRename,
@@ -41,6 +44,8 @@
   // Hold Shift to stretch the sweep for fine adjustment. Shift because Ctrl/Cmd
   // is already page zoom (App.svelte) and Shift is the convention plugin UIs use.
   const FINE_RATE = 0.25;
+
+  const RING_PATH = 'M-17.32 17.32A24.5 24.5 0 1 1 17.32 17.32';
 
   let dragging = $state(false);
   let shiftHeld = $state(false);
@@ -90,6 +95,11 @@
   );
   const displayValue = $derived(isDiscrete ? logicalSteps[activeDetent()] : value);
   const angle = $derived(-135 + displayValue * 270);
+
+  /** The ring fills from here to the value. */
+  const ringFrom = $derived((display?.min === undefined ? zero : knobZero(display)) ?? 0);
+  const ringStart = $derived(Math.min(ringFrom, value) * 270);
+  const ringLength = $derived(Math.abs(value - ringFrom) * 270);
 
   function snap(v: number) {
     const clamped = Math.max(0, Math.min(1, v));
@@ -183,7 +193,9 @@
   }
 </script>
 
-<div class="flex w-(--ctl-cell) flex-col items-center gap-2 text-center select-none">
+<div
+  class="flex w-(--ctl-cell) flex-col items-center gap-2 pt-(--ctl-readout) text-center select-none"
+>
   <div
     role="presentation"
     class={['knob-hold relative', { dragging, typing }]}
@@ -213,8 +225,8 @@
       aria-valuenow={isDiscrete ? activeDetent() : value}
       aria-valuetext={text}
     >
-      <span class={['knob-ring', { discrete: isDiscrete }]}>
-        {#if isDiscrete}
+      {#if isDiscrete}
+        <span class="knob-ring">
           {#each logicalSteps as stepValue, index (index)}
             <span
               class={['detent', { active: index === activeDetent() }]}
@@ -222,8 +234,22 @@
               {@attach tooltip(valueStrings?.[index])}
             ></span>
           {/each}
-        {/if}
-      </span>
+        </span>
+      {:else}
+        <!-- 270 long, so lengths along it are the knob's own degrees. -->
+        <svg class="knob-arc" viewBox="-28 -28 56 56" aria-hidden="true">
+          <path d={RING_PATH} pathLength="270" />
+          {#if ringLength > 0.5}
+            <path
+              class="knob-arc-fill"
+              d={RING_PATH}
+              pathLength="270"
+              stroke-dasharray="{ringLength} 540"
+              stroke-dashoffset={-ringStart}
+            />
+          {/if}
+        </svg>
+      {/if}
       <span class="knob">
         <span class="knob-indicator" style="transform: rotate({angle}deg);"></span>
       </span>
@@ -232,7 +258,7 @@
          being edited it lets the pointer through to what it covers. -->
     {#if typing}
       <input
-        class="knob-tooltip knob-entry"
+        class="knob-value knob-entry"
         type="text"
         bind:value={typed}
         {@attach selectOnMount}
@@ -243,20 +269,20 @@
     {:else if text && canType && !onRename}
       <button
         type="button"
-        class="knob-tooltip knob-readout"
+        class="knob-value knob-readout"
         tabindex="-1"
         onclick={startTyping}
         aria-label="Type a value for {label}">{text}</button
       >
     {:else if text}
-      <span class="knob-tooltip" role="tooltip">{text}</span>
+      <span class="knob-value" aria-hidden="true">{text}</span>
     {/if}
   </div>
   <ControlLabel {label} {onRename} />
 </div>
 
 <style>
-  /* The knob face, detents, rotating indicator and tooltip arrow form one
+  /* The knob face, detents, rotating indicator, ring and value form one
      custom-drawn control. Keeping their coupled geometry here is clearer than
      distributing it across deeply nested arbitrary utility variants. */
   .knob {
@@ -309,13 +335,22 @@
     position: absolute;
     inset: -4px;
     border-radius: 50%;
-    /* No ring at rest: the face's own border is the knob's one outline. The
-       ring exists to carry the detents and the fine-adjust cue below. */
+    /* Carries the detents; a knob without them has the arc instead. */
     border: 1px solid transparent;
     pointer-events: none;
-    transition:
-      border-color 0.3s ease,
-      inset 150ms ease;
+  }
+  .knob-arc {
+    position: absolute;
+    inset: -8px;
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-ink) 14%, transparent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    pointer-events: none;
+    transition: stroke-width 150ms ease;
+  }
+  .knob-arc-fill {
+    stroke: var(--color-accent);
   }
   .detent {
     position: absolute;
@@ -348,9 +383,8 @@
   }
 
   /* Fine adjust reads as the control getting sharper: the pointer narrows to a
-     hairline and a solid ring appears, pulled out clear of the face. Geometry
-     rather than a badge, so the cue never competes with the value readout
-     sitting directly above. Only continuous knobs can enter this state (see
+     hairline and the ring thins. Geometry rather than a badge, so the cue never
+     competes with the value sitting directly above. Only continuous knobs can enter this state (see
      `fine`). */
   .knob-container.fine .knob-indicator::after {
     width: 1px;
@@ -358,67 +392,53 @@
     top: 3px;
     border-radius: 1px;
   }
-  .knob-container.fine .knob-ring:not(.discrete) {
-    inset: -7px;
-    border-color: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  .knob-container.fine .knob-arc {
+    stroke-width: 1.25;
   }
 
-  .knob-tooltip {
+  .knob-value {
     position: absolute;
-    bottom: calc(100% + 14px);
+    bottom: calc(100% + 3px);
     left: 50%;
-    transform: translate(-50%, 4px);
-    padding: 3px 8px;
+    max-width: calc(var(--ctl-cell) + 6px);
+    transform: translateX(-50%);
+    padding: 3px 0;
+    overflow: hidden;
     border-radius: 6px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 50%, transparent);
-    background: color-mix(in srgb, var(--color-void) 90%, transparent);
-    color: var(--color-accent);
+    border: 1px solid transparent;
+    color: var(--color-ink);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
+    text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;
-    opacity: 0;
-    z-index: 10;
     transition:
-      opacity 0.2s ease,
-      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color 0.2s ease,
+      border-color 0.2s ease;
   }
-  .knob-tooltip::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 4px solid transparent;
-    border-top-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
+  /* In use, it lifts off the card and shows in full, over its neighbours if it
+     has to. */
+  .knob-hold:hover .knob-value,
+  .knob-hold:has(:focus-visible) .knob-value,
+  .knob-hold.dragging .knob-value,
+  .knob-hold.typing .knob-value {
+    z-index: 10;
+    max-width: none;
+    padding-inline: 8px;
+    border-color: color-mix(in srgb, var(--color-accent) 50%, transparent);
+    background: color-mix(in srgb, var(--color-void) 90%, transparent);
+    color: var(--color-accent);
   }
-  /* Pinned for the whole drag: pointer capture keeps the gesture alive after
-     the pointer leaves the knob, where :hover alone would hide the readout.
-     Keyboard focus shows it too — the arrow keys move the value, so the reading
-     has to be visible without a pointer. */
-  .knob-hold:hover .knob-tooltip,
-  .knob-hold:has(:focus-visible) .knob-tooltip,
-  .knob-hold.dragging .knob-tooltip,
-  .knob-hold.typing .knob-tooltip {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  .knob-hold:hover .knob-readout,
-  .knob-hold:has(:focus-visible) .knob-readout {
+  .knob-readout {
     pointer-events: auto;
     cursor: text;
   }
   .knob-hold.dragging .knob-readout {
     pointer-events: none;
   }
-  /* Bridges the gap to the knob, so the pointer can reach the readout. */
-  .knob-readout::before {
-    content: '';
-    position: absolute;
-    inset: 100% 0 -14px;
-  }
-  .knob-readout:hover {
+  .knob-hold .knob-readout:hover {
     border-color: var(--color-accent);
   }
   .knob-entry {
@@ -432,7 +452,10 @@
   /* --color-void carries its own alpha in light, so the dark theme's near-opaque
      backing lands there as a mid-grey wash with the dark-teal accent text
      unreadable on it. Light uses the same surface as every other popover. */
-  :global(:root[data-theme='light']) .knob-tooltip {
+  :global(:root[data-theme='light']) .knob-hold:hover .knob-value,
+  :global(:root[data-theme='light']) .knob-hold:has(:focus-visible) .knob-value,
+  :global(:root[data-theme='light']) .knob-hold.dragging .knob-value,
+  :global(:root[data-theme='light']) .knob-hold.typing .knob-value {
     background: var(--color-menu);
   }
 
