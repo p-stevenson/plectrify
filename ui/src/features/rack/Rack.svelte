@@ -1791,6 +1791,8 @@
                   engine.setKnobMeterBipolar(m.id, knobId, bipolar)}
                 onSetSwitchLabels={(knobId, labels) =>
                   engine.setKnobSwitchLabels(m.id, knobId, labels)}
+                onSetKnobDisplay={(knobId, display) => engine.setKnobDisplay(m.id, knobId, display)}
+                paramTexts={(paramIndex) => engine.paramTexts(m.id, paramIndex)}
                 onRenameModule={(name) => engine.renameModule(m.id, name)}
                 onSetStyle={(style) => engine.setModuleStyle(m.id, style)}
                 knobMidiLearningId={contentLearn?.kind === 'knob' && contentLearn.moduleId === m.id

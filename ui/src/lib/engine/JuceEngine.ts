@@ -32,6 +32,7 @@ import type {
   Scene,
   SceneState,
   StatusState,
+  KnobDisplay,
   SwitchLabels,
 } from './types';
 import type { PluginFormat } from './legacyPlugins';
@@ -90,6 +91,7 @@ import {
   type ThumbnailFailure,
 } from './pluginThumbnails';
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from './appSettings';
+import { asKnobDisplay } from './knobDisplay';
 import { asSwitchLabels, firstFreePos, moveKnobToPos, normalizePositions } from './knobLayout';
 import { laneName, makeLane, nextLaneName, normalizeRoutingState } from './routing';
 import {
@@ -233,6 +235,8 @@ interface KnobMeta {
   meterBipolar?: boolean;
   /** A switch's own text. See `MappedParam.switchLabels`. */
   switchLabels?: SwitchLabels;
+  /** A knob's readout and step. See `MappedParam.display`. */
+  display?: KnobDisplay;
   /** Column-major cell on the module's 2-row knob grid. See `knobLayout.ts`. */
   pos?: number;
   /** Learned MIDI trigger driving this knob's parameter. See `MappedParam.midi`. */
@@ -1118,7 +1122,9 @@ export class JuceEngine implements EngineBridge {
     const m = this.meta.get(moduleId);
     if (!m) return;
     m.knobs = m.knobs.map((k) =>
-      k.knobId === knobId ? { ...k, paramIndex, label: ap.name, switchLabels: undefined } : k,
+      k.knobId === knobId
+        ? { ...k, paramIndex, label: ap.name, switchLabels: undefined, display: undefined }
+        : k,
     );
     this.afterMetaChange(moduleId, true);
   }
@@ -1162,6 +1168,18 @@ export class JuceEngine implements EngineBridge {
     const switchLabels = asSwitchLabels(labels);
     m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, switchLabels } : k));
     this.afterMetaChange(moduleId, false);
+  }
+
+  setKnobDisplay(moduleId: string, knobId: string, settings: KnobDisplay): void {
+    const m = this.meta.get(moduleId);
+    if (!m) return;
+    const display = asKnobDisplay(settings);
+    m.knobs = m.knobs.map((k) => (k.knobId === knobId ? { ...k, display } : k));
+    this.afterMetaChange(moduleId, false);
+  }
+
+  paramTexts(moduleId: string, paramIndex: number): string[] | undefined {
+    return this.texts.get(moduleId)?.get(paramIndex);
   }
 
   setKnobMidi(moduleId: string, knobId: string, trigger: MidiTrigger | null): void {
@@ -1390,6 +1408,7 @@ export class JuceEngine implements EngineBridge {
         isMeter: k.isMeter,
         meterBipolar: k.meterBipolar,
         switchLabels: asSwitchLabels(k.switchLabels),
+        display: asKnobDisplay(k.display),
         pos: k.pos,
       })),
     );
@@ -2956,6 +2975,8 @@ export class JuceEngine implements EngineBridge {
           isMeter: k.isMeter,
           meterBipolar: k.meterBipolar,
           switchLabels: k.switchLabels,
+          display: k.display,
+          unit: ap?.unit,
           pos: k.pos,
           midi: k.midi,
         };
@@ -3177,6 +3198,7 @@ export class JuceEngine implements EngineBridge {
             isMeter: k.isMeter,
             meterBipolar: k.meterBipolar,
             switchLabels: asSwitchLabels(k.switchLabels),
+            display: asKnobDisplay(k.display),
             pos: k.pos,
           })),
         ),
@@ -3469,6 +3491,7 @@ export class JuceEngine implements EngineBridge {
         knobId: uid('knob'),
         midi: sanitizeTrigger(k.midi),
         switchLabels: asSwitchLabels(k.switchLabels),
+        display: asKnobDisplay(k.display),
       }));
       nextMeta.set(clientId, {
         displayName: m.displayName,
@@ -3744,6 +3767,7 @@ export class JuceEngine implements EngineBridge {
           knobId: uid('knob'),
           midi: sanitizeTrigger(k.midi),
           switchLabels: asSwitchLabels(k.switchLabels),
+          display: asKnobDisplay(k.display),
         })),
       });
     }

@@ -210,6 +210,7 @@ export function rigSignature(rack: RackModule[], routing: RoutingState, scenes: 
         isMeter: p.isMeter,
         meterBipolar: p.meterBipolar,
         switchLabels: p.switchLabels,
+        display: p.display,
         pos: p.pos,
         midi: p.midi,
       })),

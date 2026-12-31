@@ -1,6 +1,9 @@
 <script lang="ts">
   import ControlLabel from './ControlLabel.svelte';
   import { tooltip } from '../../lib/components/tooltip.svelte';
+  import { onEnterEscape, selectOnMount } from '../../lib/components/textInputBehaviors';
+  import { knobScale, snapToStep, stepBy } from '../../lib/engine/knobDisplay';
+  import type { KnobDisplay } from '../../lib/engine/types';
 
   interface Props {
     label: string;
@@ -8,12 +11,26 @@
     defaultValue: number; // normalised 0..1
     text?: string;
     valueStrings?: string[];
+    display?: KnobDisplay;
+    /** The plugin's text across the range: what typing and stepping work from
+        when the knob has no range of its own. */
+    getTexts?: () => string[] | undefined;
     onChange: (v: number) => void;
     /** When provided, the label becomes click-to-edit. */
     onRename?: (label: string) => void;
   }
 
-  let { label, value, defaultValue, text, valueStrings, onChange, onRename }: Props = $props();
+  let {
+    label,
+    value,
+    defaultValue,
+    text,
+    valueStrings,
+    display,
+    getTexts,
+    onChange,
+    onRename,
+  }: Props = $props();
 
   // Drag travel for the full 0..1 sweep. A continuous knob wants the whole
   // budget for fine control, but spending it on a handful of detents makes each
@@ -29,6 +46,36 @@
   let shiftHeld = $state(false);
   let lastY = 0;
   let dragVal = 0;
+  let container: HTMLButtonElement;
+
+  const currentScale = () => knobScale(display, getTexts?.());
+  let dragScale: ReturnType<typeof currentScale>;
+
+  /** The readout is a text field while a value is being typed. */
+  let typing = $state(false);
+  let typed = $state('');
+  // Read when the pointer or focus arrives, not live: the plugin's text can
+  // come after the knob has drawn, and nothing announces it.
+  let canType = $state(false);
+  const checkCanType = () => (canType = !!currentScale());
+
+  function startTyping() {
+    if (!currentScale()) return;
+    typed = text ?? '';
+    typing = true;
+  }
+
+  function finishTyping(commit: boolean) {
+    if (!typing) return;
+    typing = false;
+    const next = commit && typed !== text ? currentScale()?.parse(typed, text) : undefined;
+    if (next !== undefined) onChange(snap(next));
+  }
+
+  const onTypingKey = onEnterEscape(
+    () => (finishTyping(true), container.focus()),
+    () => (finishTyping(false), container.focus()),
+  );
 
   const detentCount = $derived(valueStrings?.length ?? 0);
   const isDiscrete = $derived(detentCount > 1);
@@ -78,6 +125,7 @@
     // Discrete drags measure from the detent, not the plugin's raw value, so a
     // value sitting slightly off a step can't bias every step of the gesture.
     dragVal = displayValue;
+    dragScale = currentScale();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   }
 
@@ -92,7 +140,9 @@
     syncModifier(e); // heals the cue if a key event was missed
     dragVal += ((lastY - e.clientY) / sweepPx) * (isFine ? FINE_RATE : 1); // up = increase
     lastY = e.clientY;
-    onChange(snap(dragVal));
+    const step = isDiscrete ? undefined : display?.step;
+    const next = Math.max(0, Math.min(1, dragVal));
+    onChange(step && dragScale ? snapToStep(next, step, dragScale) : snap(next));
   }
 
   function up(e: PointerEvent) {
@@ -110,12 +160,22 @@
 
   function keydown(e: KeyboardEvent) {
     syncModifier(e); // before the early return: Shift alone is not an arrow key
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      startTyping();
+      return;
+    }
     if (!['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(e.key)) return;
     e.preventDefault();
     const direction = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 1 : -1;
     if (isDiscrete) {
       const next = Math.max(0, Math.min(detentCount - 1, activeDetent() + direction));
       onChange(logicalSteps[next]);
+      return;
+    }
+    const scale = display?.step ? currentScale() : undefined;
+    if (display?.step && scale) {
+      onChange(stepBy(value, direction, display.step, scale));
     } else {
       // Shift is the same fine modifier as the drag, so the two agree.
       onChange(snap(value + direction * 0.01 * (e.shiftKey ? FINE_RATE : 1)));
@@ -124,48 +184,74 @@
 </script>
 
 <div class="flex w-(--ctl-cell) flex-col items-center gap-2 text-center select-none">
-  <button
-    type="button"
-    class={[
-      'knob-container relative grid size-(--ctl-face) cursor-ns-resize place-items-center transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] hover:scale-[1.08] focus:outline-none focus-visible:scale-[1.08] focus-visible:outline-none',
-      { dragging, fine },
-    ]}
-    onkeyup={syncModifier}
-    onblur={() => (shiftHeld = false)}
-    onpointerdown={down}
-    onpointermove={move}
-    onpointerup={up}
-    onpointercancel={up}
-    onlostpointercapture={up}
-    ondblclick={reset}
-    onkeydown={keydown}
-    aria-label={label}
-    role="slider"
-    aria-valuemin="0"
-    aria-valuemax={isDiscrete ? detentCount - 1 : 1}
-    aria-valuenow={isDiscrete ? activeDetent() : value}
-    aria-valuetext={text}
+  <div
+    role="presentation"
+    class={['knob-hold relative', { dragging, typing }]}
+    onpointerenter={checkCanType}
+    onfocusin={checkCanType}
   >
-    <!-- Readout shows only the plugin's own formatted text (streamed via
-         paramValues); no tooltip until the first value arrives. -->
-    {#if text}
+    <button
+      type="button"
+      bind:this={container}
+      class={[
+        'knob-container relative grid size-(--ctl-face) cursor-ns-resize place-items-center transition-transform duration-300 ease-[cubic-bezier(.34,1.56,.64,1)] hover:scale-[1.08] focus:outline-none focus-visible:scale-[1.08] focus-visible:outline-none',
+        { dragging, fine },
+      ]}
+      onkeyup={syncModifier}
+      onblur={() => (shiftHeld = false)}
+      onpointerdown={down}
+      onpointermove={move}
+      onpointerup={up}
+      onpointercancel={up}
+      onlostpointercapture={up}
+      ondblclick={reset}
+      onkeydown={keydown}
+      aria-label={label}
+      role="slider"
+      aria-valuemin="0"
+      aria-valuemax={isDiscrete ? detentCount - 1 : 1}
+      aria-valuenow={isDiscrete ? activeDetent() : value}
+      aria-valuetext={text}
+    >
+      <span class={['knob-ring', { discrete: isDiscrete }]}>
+        {#if isDiscrete}
+          {#each logicalSteps as stepValue, index (index)}
+            <span
+              class={['detent', { active: index === activeDetent() }]}
+              style="--detent-angle: {-135 + stepValue * 270}deg"
+              {@attach tooltip(valueStrings?.[index])}
+            ></span>
+          {/each}
+        {/if}
+      </span>
+      <span class="knob">
+        <span class="knob-indicator" style="transform: rotate({angle}deg);"></span>
+      </span>
+    </button>
+    <!-- No readout until the first value arrives. While the card's controls are
+         being edited it lets the pointer through to what it covers. -->
+    {#if typing}
+      <input
+        class="knob-tooltip knob-entry"
+        type="text"
+        bind:value={typed}
+        {@attach selectOnMount}
+        onkeydown={onTypingKey}
+        onblur={() => finishTyping(true)}
+        aria-label="{label} value"
+      />
+    {:else if text && canType && !onRename}
+      <button
+        type="button"
+        class="knob-tooltip knob-readout"
+        tabindex="-1"
+        onclick={startTyping}
+        aria-label="Type a value for {label}">{text}</button
+      >
+    {:else if text}
       <span class="knob-tooltip" role="tooltip">{text}</span>
     {/if}
-    <span class={['knob-ring', { discrete: isDiscrete }]}>
-      {#if isDiscrete}
-        {#each logicalSteps as stepValue, index (index)}
-          <span
-            class={['detent', { active: index === activeDetent() }]}
-            style="--detent-angle: {-135 + stepValue * 270}deg"
-            {@attach tooltip(valueStrings?.[index])}
-          ></span>
-        {/each}
-      {/if}
-    </span>
-    <span class="knob">
-      <span class="knob-indicator" style="transform: rotate({angle}deg);"></span>
-    </span>
-  </button>
+  </div>
   <ControlLabel {label} {onRename} />
 </div>
 
@@ -311,11 +397,36 @@
      the pointer leaves the knob, where :hover alone would hide the readout.
      Keyboard focus shows it too — the arrow keys move the value, so the reading
      has to be visible without a pointer. */
-  .knob-container:hover .knob-tooltip,
-  .knob-container:focus-visible .knob-tooltip,
-  .knob-container.dragging .knob-tooltip {
+  .knob-hold:hover .knob-tooltip,
+  .knob-hold:has(:focus-visible) .knob-tooltip,
+  .knob-hold.dragging .knob-tooltip,
+  .knob-hold.typing .knob-tooltip {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+  .knob-hold:hover .knob-readout,
+  .knob-hold:has(:focus-visible) .knob-readout {
+    pointer-events: auto;
+    cursor: text;
+  }
+  .knob-hold.dragging .knob-readout {
+    pointer-events: none;
+  }
+  /* Bridges the gap to the knob, so the pointer can reach the readout. */
+  .knob-readout::before {
+    content: '';
+    position: absolute;
+    inset: 100% 0 -14px;
+  }
+  .knob-readout:hover {
+    border-color: var(--color-accent);
+  }
+  .knob-entry {
+    width: 76px;
+    pointer-events: auto;
+    text-align: center;
+    user-select: text;
+    outline: none;
   }
 
   /* --color-void carries its own alpha in light, so the dark theme's near-opaque

@@ -18,11 +18,18 @@
     CameraIcon,
     ImageIcon,
     TextAaIcon,
+    GearSixIcon,
     CaretLeftIcon,
     DotsThreeVerticalIcon,
     WarningIcon,
   } from 'phosphor-svelte';
-  import type { Patch, RackModule, RackPictures, SwitchLabels } from '../../lib/engine/types';
+  import type {
+    KnobDisplay,
+    Patch,
+    RackModule,
+    RackPictures,
+    SwitchLabels,
+  } from '../../lib/engine/types';
   import {
     describeThumbnailFailure,
     pictureCopyFor,
@@ -51,7 +58,9 @@
   import Knob from '../knob/Knob.svelte';
   import Switch from '../knob/Switch.svelte';
   import SwitchLabelFields from '../knob/SwitchLabelFields.svelte';
+  import KnobSettings from '../knob/KnobSettings.svelte';
   import Meter from '../knob/Meter.svelte';
+  import { knobReadout } from '../../lib/engine/knobDisplay';
   import Select from '../../lib/components/Select.svelte';
   import IconButton from '../../lib/components/IconButton.svelte';
   import Popover from '../../lib/components/Popover.svelte';
@@ -99,6 +108,9 @@
     onSetKnobMeter: (knobId: string, isMeter: boolean) => void;
     onSetKnobMeterBipolar: (knobId: string, bipolar: boolean) => void;
     onSetSwitchLabels: (knobId: string, labels: SwitchLabels) => void;
+    onSetKnobDisplay: (knobId: string, display: KnobDisplay) => void;
+    /** The plugin's text for a parameter across its range. See `EngineBridge.paramTexts`. */
+    paramTexts: (paramIndex: number) => string[] | undefined;
     onRenameModule: (name: string) => void;
     /** Apply a partial update to the card's look — colour, style variant,
         icon, texture. See `ModuleStyleUpdate` for the undefined/null rules. */
@@ -211,6 +223,8 @@
     onSetKnobMeter,
     onSetKnobMeterBipolar,
     onSetSwitchLabels,
+    onSetKnobDisplay,
+    paramTexts,
     onRenameModule,
     onSetStyle,
     knobMidiLearningId = null,
@@ -362,8 +376,8 @@
   // True while the patch menu is open. Both keep the docks revealed after the
   // pointer leaves the card, so an open menu never floats over hidden controls.
   let patchMenuOpen = $state(false);
-  /** The switch whose text is being edited. */
-  let labellingKnobId = $state<string | null>(null);
+  /** The knob whose settings, or the switch whose text, is being edited. */
+  let settingsKnobId = $state<string | null>(null);
   // Knob drag state (see the drag handlers below): the knob being dragged,
   // which drives the lifted visual and reveals the drop targets, and the cell
   // currently under it. Declared here because `expanded` reads them.
@@ -1122,7 +1136,7 @@
                     <Meter
                       label={p.label}
                       value={p.value}
-                      text={p.text}
+                      text={knobReadout(p.value, p.text, p.display, p.unit)}
                       bipolar={p.meterBipolar}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />
@@ -1141,8 +1155,10 @@
                       value={p.value}
                       defaultValue={module.availableParams.find((ap) => ap.index === p.paramIndex)
                         ?.defaultValue ?? 0.5}
-                      text={p.text}
+                      text={knobReadout(p.value, p.text, p.display, p.unit)}
                       valueStrings={p.valueStrings}
+                      display={p.display}
+                      getTexts={() => paramTexts(p.paramIndex)}
                       onChange={(v) => onParam(p.paramIndex, v)}
                       onRename={editingKnobs ? (label) => onRenameKnob(p.knobId, label) : undefined}
                     />
@@ -1174,7 +1190,7 @@
                   {#if editingKnobs && !draggingKnobId}
                     <!-- The two display options stack down the right edge, under the drag
                handle: the meter toggle, and directly below it the centred-meter
-               toggle (a meter) or the text editor (a switch). -->
+               toggle (a meter), the text editor (a switch) or the settings (a knob). -->
                     <button
                       class={[
                         'knob-hover-control knob-option-btn knob-option-mid absolute -right-7 z-50',
@@ -1207,8 +1223,8 @@
                     {:else if p.isBoolean}
                       <Popover
                         bind:open={
-                          () => labellingKnobId === p.knobId,
-                          (open) => (labellingKnobId = open ? p.knobId : null)
+                          () => settingsKnobId === p.knobId,
+                          (open) => (settingsKnobId = open ? p.knobId : null)
                         }
                         maxHeight={160}
                         gap={6}
@@ -1231,7 +1247,42 @@
                           label={p.label}
                           labels={p.switchLabels}
                           onChange={(labels) => onSetSwitchLabels(p.knobId, labels)}
-                          onDone={() => (labellingKnobId = null)}
+                          onDone={() => (settingsKnobId = null)}
+                        />
+                      </Popover>
+                    {:else}
+                      <Popover
+                        bind:open={
+                          () => settingsKnobId === p.knobId,
+                          (open) => (settingsKnobId = open ? p.knobId : null)
+                        }
+                        maxHeight={340}
+                        gap={6}
+                        ariaHasPopup="dialog"
+                      >
+                        {#snippet trigger(props)}
+                          <button
+                            {...props}
+                            class={[
+                              'knob-hover-control knob-option-btn knob-option-below absolute -right-7 z-50',
+                              { 'knob-option-active': !!p.display },
+                            ]}
+                            aria-label="{p.label} knob settings"
+                            {@attach tooltip('Knob settings', { placement: 'right' })}
+                          >
+                            <GearSixIcon size={15} weight="bold" aria-hidden="true" />
+                          </button>
+                        {/snippet}
+                        <KnobSettings
+                          label={p.label}
+                          value={p.value}
+                          text={p.text}
+                          unit={p.unit}
+                          display={p.display}
+                          discrete={!!p.valueStrings}
+                          getTexts={() => paramTexts(p.paramIndex)}
+                          onChange={(display) => onSetKnobDisplay(p.knobId, display)}
+                          onDone={() => (settingsKnobId = null)}
                         />
                       </Popover>
                     {/if}

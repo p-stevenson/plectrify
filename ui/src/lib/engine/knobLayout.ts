@@ -12,7 +12,8 @@
  * arbitrary slot without disturbing the rest.
  */
 
-import type { SwitchLabels } from './types';
+import { asKnobDisplay } from './knobDisplay';
+import type { KnobDisplay, SwitchLabels } from './types';
 
 export const ROWS = 2;
 
@@ -42,6 +43,7 @@ export interface SignableKnob {
   isMeter?: boolean;
   meterBipolar?: boolean;
   switchLabels?: SwitchLabels;
+  display?: KnobDisplay;
   pos?: number;
 }
 
@@ -57,6 +59,7 @@ export function knobSignature(knobs: SignableKnob[]): string {
         isMeter: !!k.isMeter,
         meterBipolar: !!k.meterBipolar,
         switchLabels: asSwitchLabels(k.switchLabels),
+        display: asKnobDisplay(k.display),
         pos: k.pos ?? null,
       }))
       .sort((a, b) => (a.pos ?? 0) - (b.pos ?? 0) || a.paramIndex - b.paramIndex),
